@@ -1,0 +1,399 @@
+/* ==========================================================
+   🃏 CARTAS HOLOGRÁFICAS (cartas.html)
+   O brilho segue o mouse/dedo pelas variáveis --mx, --my, --rx, --ry
+   ========================================================== */
+.card-filters {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    list-style: none;
+}
+.card-count { text-align: center; color: var(--text-2); margin-bottom: 22px; }
+
+.tcg-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+    gap: clamp(18px, 3vw, 30px);
+    margin-bottom: 48px;
+    perspective: 1200px;
+}
+
+.tcg {
+    --rc: #808080;
+    --mx: 50%;
+    --my: 50%;
+    --rx: 0deg;
+    --ry: 0deg;
+    --holo: 0.35;
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 5 / 7;
+    padding: 0;
+    border: none;
+    background: none;
+    color: white;
+    cursor: pointer;
+    perspective: 900px;
+    text-align: left;
+    animation: cardIn 0.5s var(--ease) both;
+    animation-delay: calc(var(--i, 0) * 45ms);
+}
+.tcg:focus-visible { outline: none; }
+.tcg:focus-visible .tcg-inner { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--teal); }
+
+.tcg-inner {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 18px;
+    transform-style: preserve-3d;
+    transform: rotateX(var(--rx)) rotateY(var(--ry));
+    transition: transform 0.6s var(--ease), box-shadow 0.3s var(--ease);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.tcg.is-live .tcg-inner { transition: transform 0.08s linear, box-shadow 0.3s var(--ease); }
+.tcg.is-flipped .tcg-inner { transform: rotateX(var(--rx)) rotateY(calc(180deg + var(--ry))); }
+.tcg:hover .tcg-inner,
+.tcg.is-live .tcg-inner {
+    box-shadow: 0 26px 60px rgba(0, 0, 0, 0.55), 0 0 36px color-mix(in srgb, var(--rc) 55%, transparent);
+}
+
+.tcg-face {
+    position: absolute;
+    display: block;
+    inset: 0;
+    border-radius: inherit;
+    overflow: hidden;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}
+
+/* ---------- frente ---------- */
+.tcg-front {
+    padding: 4.5%;
+    background: linear-gradient(140deg,
+        color-mix(in srgb, var(--rc) 55%, #fff) 0%,
+        var(--rc) 35%,
+        color-mix(in srgb, var(--rc) 55%, #000) 70%,
+        color-mix(in srgb, var(--rc) 80%, #fff) 100%);
+}
+.tcg-panel {
+    position: relative;
+    height: 100%;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #121633 0%, #0a0d24 100%);
+    display: flex;
+    flex-direction: column;
+    padding: 6% 6% 5%;
+    gap: 4%;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.tcg-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+.tcg-name {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: clamp(0.85rem, 2.2vw, 1.05rem);
+    line-height: 1.15;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+.tcg-gem {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff, var(--rc) 45%, color-mix(in srgb, var(--rc) 50%, #000));
+    box-shadow: 0 0 10px var(--rc);
+}
+.tcg-art {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    border-radius: 8px;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--rc) 45%, transparent), #070a1f 70%);
+    display: grid;
+    place-items: center;
+    font-size: 3.2rem;
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--rc) 60%, transparent);
+}
+.tcg-art img { width: 100%; height: 100%; object-fit: cover; object-position: center 18%; }
+.tcg-form {
+    position: absolute;
+    right: 6px;
+    top: 6px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(10, 13, 36, 0.85);
+    font-size: 0.65rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+}
+.tcg-type {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--rc) 45%, white);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    padding-bottom: 4%;
+}
+.tcg-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    text-align: center;
+}
+.tcg-stat { display: grid; gap: 1px; }
+.tcg-stat b { font-family: var(--font-display); font-size: 0.95rem; }
+.tcg-stat span { font-size: 0.7rem; }
+.tcg-foot {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.6rem;
+    color: var(--text-3);
+    letter-spacing: 0.06em;
+}
+
+/* ---------- camadas de brilho ---------- */
+.tcg-holo,
+.tcg-glare {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+}
+.tcg-glare {
+    background: radial-gradient(farthest-corner circle at var(--mx) var(--my), rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.12) 25%, transparent 55%);
+    mix-blend-mode: overlay;
+    opacity: 0.35;
+    transition: opacity 0.3s var(--ease);
+}
+.tcg:hover .tcg-glare,
+.tcg.is-live .tcg-glare { opacity: 1; }
+
+.tcg-holo {
+    opacity: 0;
+    mix-blend-mode: color-dodge;
+    transition: opacity 0.3s var(--ease);
+    background-size: 200% 200%;
+    background-position: var(--mx) var(--my);
+}
+.tcg:hover .tcg-holo,
+.tcg.is-live .tcg-holo { opacity: var(--holo); }
+
+/* Incomum / Raro: faixa de brilho */
+.tcg[data-rarity="incomum"] .tcg-holo,
+.tcg[data-rarity="raro"] .tcg-holo {
+    --holo: 0.5;
+    opacity: 0.12;
+    background-image: linear-gradient(115deg, transparent 25%, rgba(255, 255, 255, 0.5) 45%, rgba(170, 220, 255, 0.4) 52%, transparent 70%);
+}
+/* Épico: holográfico arco-íris em faixas */
+.tcg[data-rarity="epico"] .tcg-holo {
+    --holo: 0.65;
+    opacity: 0.2;
+    background-image:
+        repeating-linear-gradient(110deg,
+            hsl(0 90% 70% / 0.6) 0%, hsl(60 90% 70% / 0.6) 5%, hsl(120 90% 70% / 0.6) 10%,
+            hsl(180 90% 70% / 0.6) 15%, hsl(240 90% 75% / 0.6) 20%, hsl(300 90% 75% / 0.6) 25%, hsl(360 90% 70% / 0.6) 30%);
+    filter: brightness(0.75) contrast(1.4);
+}
+/* Mítico: lâmina vermelha e laranja */
+.tcg[data-rarity="mitico"] .tcg-holo {
+    --holo: 0.7;
+    opacity: 0.25;
+    background-image:
+        repeating-linear-gradient(125deg, rgba(255, 60, 40, 0.7) 0%, rgba(255, 170, 60, 0.6) 6%, rgba(255, 40, 90, 0.6) 12%, rgba(255, 60, 40, 0.7) 18%),
+        radial-gradient(circle at var(--mx) var(--my), rgba(255, 220, 180, 0.6), transparent 40%);
+    filter: brightness(0.75) contrast(1.3);
+}
+/* Lendário: folha de ouro com cintilância */
+.tcg[data-rarity="lendario"] .tcg-holo {
+    --holo: 0.8;
+    opacity: 0.3;
+    background-image:
+        radial-gradient(circle at 20% 30%, #fff 0 1px, transparent 2px),
+        radial-gradient(circle at 70% 60%, #fff 0 1px, transparent 2px),
+        radial-gradient(circle at 40% 80%, #fff 0 1px, transparent 2px),
+        repeating-linear-gradient(120deg, rgba(255, 215, 110, 0.8) 0%, rgba(255, 180, 40, 0.5) 5%, rgba(255, 250, 210, 0.8) 10%, rgba(255, 190, 60, 0.6) 15%);
+    background-size: 40px 40px, 55px 55px, 70px 70px, 200% 200%;
+    filter: brightness(0.8) contrast(1.3);
+}
+/* Calamidades: arco-íris total + galáxia */
+.tcg[data-rarity="calamidades"] .tcg-holo {
+    --holo: 1;
+    opacity: 0.4;
+    background-image:
+        radial-gradient(circle at var(--mx) var(--my), rgba(255, 255, 255, 0.5), transparent 35%),
+        repeating-linear-gradient(0deg,
+            rgb(255, 119, 115) 0%, rgb(255, 237, 95) 7%, rgb(168, 255, 95) 14%,
+            rgb(131, 255, 247) 21%, rgb(120, 148, 255) 28%, rgb(216, 117, 255) 35%, rgb(255, 119, 115) 42%),
+        repeating-linear-gradient(133deg, #0e152e 0%, hsl(180, 10%, 60%) 3.8%, hsl(180, 29%, 66%) 4.5%, hsl(180, 10%, 60%) 5.2%, #0e152e 10%, #0e152e 12%);
+    background-size: 100% 100%, 200% 700%, 300% 300%;
+    filter: brightness(0.65) contrast(1.5) saturate(1.4);
+}
+/* Ao passar o mouse/dedo, o holográfico acende com a força da raridade */
+.tcg[data-rarity]:hover .tcg-holo,
+.tcg[data-rarity].is-live .tcg-holo { opacity: var(--holo); }
+
+.tcg[data-rarity="calamidades"] .tcg-front {
+    background: conic-gradient(from var(--angle, 0deg), #8B00FF, #FF00FF, #00FFFF, #8B00FF);
+    animation: calamityFrame 6s linear infinite;
+}
+@property --angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes calamityFrame { to { --angle: 360deg; } }
+
+/* ---------- verso ---------- */
+.tcg-back {
+    transform: rotateY(180deg);
+    padding: 4.5%;
+    background: linear-gradient(140deg, color-mix(in srgb, var(--rc) 50%, #000), #0a0d24 60%, color-mix(in srgb, var(--rc) 40%, #000));
+}
+.tcg-back-panel {
+    height: 100%;
+    border-radius: 12px;
+    background:
+        radial-gradient(circle at 50% 18%, color-mix(in srgb, var(--rc) 30%, transparent), transparent 55%),
+        repeating-radial-gradient(circle at 50% 18%, rgba(255, 255, 255, 0.04) 0 2px, transparent 2px 12px),
+        #0a0d24;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+    padding: 8% 7%;
+    display: flex;
+    flex-direction: column;
+    gap: 5%;
+}
+.tcg-emblem {
+    align-self: center;
+    width: 26%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: clamp(1.2rem, 4vw, 1.8rem);
+    border: 2px solid var(--rc);
+    box-shadow: 0 0 20px color-mix(in srgb, var(--rc) 60%, transparent);
+}
+.tcg-back h3 {
+    text-align: center;
+    font-family: var(--font-display);
+    font-size: 0.9rem;
+}
+.tcg-bars { display: grid; gap: 5px; }
+.tcg-bar {
+    display: grid;
+    grid-template-columns: 1fr 26px;
+    gap: 2px 6px;
+    font-size: 0.66rem;
+    align-items: center;
+}
+.tcg-bar i {
+    grid-column: 1 / -1;
+    height: 4px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+}
+.tcg-bar i::before {
+    content: '';
+    display: block;
+    height: 100%;
+    width: var(--v);
+    background: linear-gradient(90deg, var(--rc), var(--teal));
+}
+.tcg-bar b { text-align: right; }
+.tcg-abilities { font-size: 0.66rem; color: var(--text-2); line-height: 1.4; }
+.tcg-abilities strong { color: var(--text); }
+
+/* ---------- visualizador ---------- */
+.card-viewer {
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+    display: grid;
+    place-items: center;
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+    background: radial-gradient(circle at 50% 40%, rgba(40, 30, 90, 0.85), rgba(3, 5, 18, 0.96));
+    animation: modalFadeIn 0.25s ease;
+}
+.card-viewer[hidden] { display: none; }
+.viewer-stage {
+    display: grid;
+    justify-items: center;
+    gap: 18px;
+    width: 100%;
+}
+.viewer-stage .tcg {
+    width: min(78vw, 360px, calc((100vh - 200px) * 5 / 7));
+    animation: viewerIn 0.5s var(--ease);
+    touch-action: none;
+    cursor: grab;
+}
+.viewer-stage .tcg-name { font-size: clamp(1rem, 4.5vw, 1.4rem); }
+.viewer-stage .tcg-stat b { font-size: 1.2rem; }
+.viewer-stage .tcg-stat span { font-size: 0.85rem; }
+.viewer-stage .tcg-type, .viewer-stage .tcg-bar, .viewer-stage .tcg-abilities { font-size: 0.8rem; }
+.viewer-stage .tcg-foot { font-size: 0.7rem; }
+@keyframes viewerIn {
+    from { opacity: 0; transform: translateY(30px) scale(0.85) rotateY(-25deg); }
+    to { opacity: 1; transform: none; }
+}
+.viewer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+}
+.viewer-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
+    font-size: 1.6rem;
+    cursor: pointer;
+}
+.viewer-nav {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.08);
+    color: white;
+    font-size: 1.4rem;
+    cursor: pointer;
+}
+.viewer-nav.prev { left: 12px; }
+.viewer-nav.next { right: 12px; }
+.viewer-tip { color: var(--text-3); font-size: 0.82rem; text-align: center; }
+.viewer-status { color: var(--text-2); font-size: 0.9rem; min-height: 1.2em; text-align: center; }
+@media (max-width: 640px) {
+    .viewer-nav { top: auto; bottom: 14px; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tcg-inner, .tcg.is-live .tcg-inner { transition: none; }
+    .tcg[data-rarity="calamidades"] .tcg-front { animation: none; }
+    .viewer-stage .tcg { animation: none; }
+}

@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Mapa interativo do universo do Character Codex.">
+    <meta name="theme-color" content="#0a0e27">
+    <title>Mapa - Character Codex</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="codex.css">
+    <link rel="stylesheet" href="mundo.css">
+</head>
+<body>
+    <a class="skip-link" href="#placeList">Pular para a lista de lugares</a>
+    <nav class="site-nav" id="siteNav" aria-label="Menu principal"></nav>
+
+    <div class="container">
+        <header class="page-hero">
+            <h1><span class="h1-icon" aria-hidden="true">🗺️</span><span class="h1-text">Mapa do universo</span></h1>
+            <p class="hero-lead">Toque num marcador para ver quem vive lá e o que aconteceu.</p>
+        </header>
+
+        <main class="map-layout">
+            <div class="map-view" id="mapView" tabindex="0" role="application" aria-label="Mapa. Arraste para mover; use as teclas mais e menos para zoom e as setas para mover.">
+                <div class="map-canvas" id="mapCanvas"></div>
+                <div class="map-controls">
+                    <button type="button" id="zoomIn" aria-label="Aproximar">+</button>
+                    <button type="button" id="zoomOut" aria-label="Afastar">−</button>
+                    <button type="button" id="zoomReset" aria-label="Ver o mapa inteiro">⟲</button>
+                </div>
+                <p class="map-hint" id="mapHint">Arraste para mover · role ou pince para zoom</p>
+            </div>
+
+            <aside class="map-side">
+                <div class="map-panel" id="mapPanel" hidden aria-live="polite"></div>
+                <div class="place-list-box">
+                    <h2>Lugares</h2>
+                    <ul class="place-list" id="placeList"></ul>
+                </div>
+            </aside>
+        </main>
+
+        <footer class="site-footer">
+            <p class="footer-note">⚔️ Character Codex · <a class="footer-link" href="editor.html#mapa">Editar o mapa</a></p>
+        </footer>
+    </div>
+
+    <script src="shared.js"></script>
+    <script>
+        const { escapeHtml } = Codex;
+        Codex.renderNav('mapa');
+
+        let world = Codex.emptyWorld();
+        let characters = [];
+        let selected = null;
+
+        const view = document.getElementById('mapView');
+        const canvas = document.getElementById('mapCanvas');
+        const cam = { s: 1, tx: 0, ty: 0, w: 1600, h: 1000 };
+
+        function hasPos(p) {
+            return p.x !== '' && p.y !== '' && p.x != null && p.y != null && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y));
+        }
+
+        // ---------- câmera (arrastar e zoom) ----------
+        function baseFit() {
+            // escala que faz o mapa inteiro caber na área
+            const vw = view.clientWidth, vh = view.clientHeight;
+            return Math.min(vw / cam.w, vh / cam.h);
+        }
+        function clamp() {
+            const vw = view.clientWidth, vh = view.clientHeight;
+            const sw = cam.w * cam.s, sh = cam.h * cam.s;
+            cam.tx = sw <= vw ? (vw - sw) / 2 : Math.min(0, Math.max(vw - sw, cam.tx));
+            cam.ty = sh <= vh ? (vh - sh) / 2 : Math.min(0, Math.max(vh - sh, cam.ty));
+        }
+        function apply(animate) {
+            clamp();
+            canvas.style.transition = animate && !Codex.reducedMotion.matches ? 'transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
+            canvas.style.transform = `translate(${cam.tx}px, ${cam.ty}px) scale(${cam.s})`;
+            canvas.style.setProperty('--inv', String(1 / cam.s));
+        }
+        function zoomAt(factor, cx, cy, animate) {
+            const min = baseFit(), max = min * 6;
+            const s = Math.max(min, Math.min(max, cam.s * factor));
+            const k = s / cam.s;
+            cam.tx = cx - (cx - cam.tx) * k;
+            cam.ty = cy - (cy - cam.ty) * k;
+            cam.s = s;
+            apply(animate);
+        }
+        function reset(animate) {
+            cam.s = baseFit();
+            cam.tx = 0; cam.ty = 0;
+            apply(animate);
+        }
+        function centerOn(xPct, yPct, scaleMul) {
+            cam.s = Math.min(baseFit() * 6, baseFit() * (scaleMul || 2.2));
+            cam.tx = view.clientWidth / 2 - (xPct / 100) * cam.w * cam.s;
+            cam.ty = view.clientHeight / 2 - (yPct / 100) * cam.h * cam.s;
+            apply(true);
+        }
+
+        const pointers = new Map();
+        let drag = null;
+        let moved = false;
+        view.addEventListener('pointerdown', e => {
+            if (e.target.closest('.map-controls')) return;
+            pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            moved = false;
+            if (pointers.size === 1) drag = { x: e.clientX, y: e.clientY, tx: cam.tx, ty: cam.ty };
+            if (pointers.size === 2) {
+                const [a, b] = [...pointers.values()];
+                drag = { pinch: Math.hypot(a.x - b.x, a.y - b.y), s: cam.s };
+            }
+        });
+        view.addEventListener('pointermove', e => {
+            if (!pointers.has(e.pointerId)) return;
+            pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            const rect = view.getBoundingClientRect();
+            if (pointers.size === 1 && drag && drag.x !== undefined) {
+                const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+                if (!moved && Math.abs(dx) + Math.abs(dy) > 5) {
+                    moved = true;
+                    view.classList.add('is-dragging');
+                    // só "segura" o ponteiro quando virou arraste, para o toque nos marcadores continuar funcionando
+                    try { view.setPointerCapture(e.pointerId); } catch {}
+                }
+                if (!moved) return;
+                cam.tx = drag.tx + dx;
+                cam.ty = drag.ty + dy;
+                apply(false);
+            } else if (pointers.size === 2 && drag && drag.pinch) {
+                moved = true;
+                const [a, b] = [...pointers.values()];
+                const dist = Math.hypot(a.x - b.x, a.y - b.y);
+                const cx = (a.x + b.x) / 2 - rect.left, cy = (a.y + b.y) / 2 - rect.top;
+                zoomAt((drag.s * dist / drag.pinch) / cam.s, cx, cy, false);
+            }
+        });
+        const endPointer = e => {
+            pointers.delete(e.pointerId);
+            view.classList.remove('is-dragging');
+            if (pointers.size === 1) {
+                const [p] = [...pointers.values()];
+                drag = { x: p.x, y: p.y, tx: cam.tx, ty: cam.ty };
+            } else if (!pointers.size) drag = null;
+        };
+        view.addEventListener('pointerup', endPointer);
+        view.addEventListener('pointercancel', endPointer);
+        view.addEventListener('wheel', e => {
+            e.preventDefault();
+            const rect = view.getBoundingClientRect();
+            zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - rect.left, e.clientY - rect.top, false);
+        }, { passive: false });
+        view.addEventListener('keydown', e => {
+            const step = 60;
+            const c = [view.clientWidth / 2, view.clientHeight / 2];
+            if (e.key === '+' || e.key === '=') { zoomAt(1.3, ...c, true); }
+            else if (e.key === '-' || e.key === '_') { zoomAt(1 / 1.3, ...c, true); }
+            else if (e.key === 'ArrowLeft') { cam.tx += step; apply(true); }
+            else if (e.key === 'ArrowRight') { cam.tx -= step; apply(true); }
+            else if (e.key === 'ArrowUp') { cam.ty += step; apply(true); }
+            else if (e.key === 'ArrowDown') { cam.ty -= step; apply(true); }
+            else return;
+            e.preventDefault();
+        });
+        document.getElementById('zoomIn').addEventListener('click', () => zoomAt(1.4, view.clientWidth / 2, view.clientHeight / 2, true));
+        document.getElementById('zoomOut').addEventListener('click', () => zoomAt(1 / 1.4, view.clientWidth / 2, view.clientHeight / 2, true));
+        document.getElementById('zoomReset').addEventListener('click', () => reset(true));
+        window.addEventListener('resize', () => { const keep = cam.s / baseFit(); cam.s = baseFit() * Math.max(1, keep); apply(false); });
+
+        // ---------- desenho ----------
+        function renderMap() {
+            const places = world.places.filter(hasPos);
+            const bg = world.map && world.map.image
+                ? `<img class="map-img" src="${escapeHtml(world.map.image)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'), {className: 'map-stars'}))">`
+                : '<div class="map-stars"></div>';
+            canvas.style.width = cam.w + 'px';
+            canvas.style.height = cam.h + 'px';
+            canvas.innerHTML = bg + places.map(p => `
+                <button type="button" class="map-pin" data-id="${escapeHtml(p.id)}" style="left: ${Number(p.x)}%; top: ${Number(p.y)}%;" aria-pressed="false" aria-label="${escapeHtml(p.name)}">
+                    <span class="pin-icon"><span aria-hidden="true">${escapeHtml(p.emoji || '🏰')}</span></span>
+                    <span class="pin-label">${escapeHtml(p.name)}</span>
+                </button>`).join('');
+            reset(false);
+
+            const list = document.getElementById('placeList');
+            list.innerHTML = world.places.length
+                ? world.places.map(p => `
+                    <li><button type="button" data-id="${escapeHtml(p.id)}" aria-pressed="false">
+                        <span aria-hidden="true">${escapeHtml(p.emoji || '🏰')}</span> ${escapeHtml(p.name)}
+                        ${hasPos(p) ? '' : '<small>sem posição</small>'}
+                    </button></li>`).join('')
+                : `<li class="none-note">Nenhum local ainda. <a class="footer-link" href="editor.html#mundo">Crie no editor</a>.</li>`;
+        }
+
+        function personChip(c) {
+            return `<a class="person-chip" href="${Codex.characterUrl(c.id)}">
+                <span class="av">${c.image ? `<img src="${escapeHtml(c.image)}" alt="" loading="lazy">` : escapeHtml(c.emoji || '👤')}</span>
+                ${escapeHtml(c.name.trim())}
+            </a>`;
+        }
+
+        function select(id, fromList) {
+            const p = world.places.find(x => x.id === id);
+            if (!p) return;
+            selected = id;
+            document.querySelectorAll('.map-pin, #placeList button').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.id === id)));
+            const residents = Codex.charactersLinkedTo(characters, 'places', id);
+            const creatures = world.creatures.filter(c => c.habitat === id);
+            const panel = document.getElementById('mapPanel');
+            panel.hidden = false;
+            panel.innerHTML = `
+                <div class="art">${p.image ? `<img src="${escapeHtml(p.image)}" alt="">` : `<span aria-hidden="true">${escapeHtml(p.emoji || '🏰')}</span>`}</div>
+                <div class="content">
+                    <div>
+                        <button type="button" class="map-panel-close" id="panelClose" aria-label="Fechar detalhes">×</button>
+                        <h2>${escapeHtml(p.name)}</h2>
+                        ${p.region ? `<span class="region">📍 ${escapeHtml(p.region)}</span>` : ''}
+                    </div>
+                    ${p.summary ? `<p>${escapeHtml(p.summary)}</p>` : ''}
+                    <h3>Quem vive aqui</h3>
+                    ${residents.length ? `<div class="chip-list">${residents.map(personChip).join('')}</div>` : '<p class="none-note">Ninguém ligado a este local ainda.</p>'}
+                    ${creatures.length ? `<h3>Criaturas</h3><div class="chip-list">${creatures.map(c => `<a class="world-chip" href="${Codex.entityUrl('creatures', c.id)}">${escapeHtml(c.emoji || '🐉')} ${escapeHtml(c.name)}</a>`).join('')}</div>` : ''}
+                    <a class="btn btn-primary btn-sm" href="${Codex.entityUrl('places', p.id)}">Abrir ficha completa</a>
+                </div>`;
+            if (hasPos(p)) centerOn(Number(p.x), Number(p.y));
+            else if (fromList) document.getElementById('mapHint').textContent = 'Este local ainda não tem posição no mapa.';
+            try { history.replaceState(null, '', `#local/${encodeURIComponent(id)}`); } catch {}
+        }
+
+        canvas.addEventListener('click', e => {
+            const pin = e.target.closest('.map-pin');
+            if (!pin) return;
+            if (moved) { e.preventDefault(); return; }
+            select(pin.dataset.id);
+        });
+        document.getElementById('placeList').addEventListener('click', e => {
+            const b = e.target.closest('button[data-id]');
+            if (b) select(b.dataset.id, true);
+        });
+        document.getElementById('mapPanel').addEventListener('click', e => {
+            if (!e.target.closest('#panelClose')) return;
+            document.getElementById('mapPanel').hidden = true;
+            document.querySelectorAll('[aria-pressed="true"]').forEach(el => el.setAttribute('aria-pressed', 'false'));
+            selected = null;
+            try { history.replaceState(null, '', location.pathname); } catch {}
+        });
+
+        async function load() {
+            try {
+                const [w, c] = await Promise.all([
+                    Codex.loadJSON('./world.json', Codex.emptyWorld()),
+                    Codex.loadJSON('./characters.json', [])
+                ]);
+                world = Codex.normalizeWorld(w);
+                characters = Array.isArray(c) ? c : [];
+            } catch {
+                document.getElementById('mapHint').textContent = 'Não foi possível carregar o mapa.';
+            }
+            // Usa as proporções reais da imagem do mapa, se houver
+            if (world.map && world.map.image) {
+                await new Promise(res => {
+                    const img = new Image();
+                    img.onload = () => { cam.w = 1600; cam.h = Math.round(1600 * img.naturalHeight / img.naturalWidth) || 1000; res(); };
+                    img.onerror = res;
+                    img.src = world.map.image;
+                });
+            }
+            renderMap();
+            selectFromHash();
+        }
+
+        function selectFromHash() {
+            const m = location.hash.match(/^#local\/(.+)$/);
+            if (m && decodeURIComponent(m[1]) !== selected) select(decodeURIComponent(m[1]));
+        }
+        window.addEventListener('hashchange', selectFromHash);
+        load();
+    </script>
+</body>
+</html>

@@ -11,8 +11,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="codex.css">
 </head>
-<body>
+<body class="has-site-nav">
     <a class="skip-link" href="#characterGrid">Pular para os personagens</a>
+    <nav class="site-nav" id="siteNav" aria-label="Menu principal"></nav>
 
     <div class="container">
         <header class="hero">
@@ -112,6 +113,11 @@
                         <span class="theme-mini-disc" aria-hidden="true"></span>
                         <span id="themeMiniText">Tema</span>
                     </button>
+                    <div class="forms-bar" id="formsBar" hidden></div>
+                    <div class="world-links" id="worldLinks"></div>
+                    <div class="card-actions">
+                        <a class="btn btn-sm" id="cardLink" href="cartas.html"><span aria-hidden="true">🃏</span> Ver carta holográfica</a>
+                    </div>
                 </div>
 
                 <!-- 🖼️ Galeria de fotos (destaque da ficha) -->
@@ -190,6 +196,7 @@
         <button type="button" class="lightbox-nav next" id="lightboxNext" aria-label="Próxima foto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
     </div>
 
+    <script src="shared.js"></script>
     <script>
         // ========================================
         // 🎮 PERSONAGENS
@@ -204,6 +211,22 @@
 
         let currentCharacter = null;
         let lastFocusedElement = null;
+        let currentFormIndex = 0;        // 0 = forma base
+        let world = Codex.emptyWorld();  // locais, itens, facções, criaturas (world.json)
+
+        // O que está na tela agora: a forma base ou uma transformação
+        function currentView() {
+            const base = currentCharacter;
+            const forms = Array.isArray(base.forms) ? base.forms : [];
+            const form = currentFormIndex > 0 ? forms[currentFormIndex - 1] : null;
+            return {
+                formName: form ? form.name : '',
+                image: (form && form.image) || base.image,
+                rarity: (form && form.rarity) || base.rarity,
+                stats: form && form.stats ? Object.assign({}, base.stats, form.stats) : base.stats,
+                description: form ? (form.description || '') : ''
+            };
+        }
 
         // ========================================
         // 🔧 CONFIGURAÇÃO DE EXIBIÇÃO
@@ -386,28 +409,37 @@
             return text.substring(0, 120) + '...';
         }
 
+        function applyHeader(view) {
+            const content = document.getElementById('modalContent');
+            content.style.setProperty('--rarity-color', getRarityColor(view.rarity));
+            const modalImage = document.getElementById('modalImage');
+            if (view.image) {
+                modalImage.innerHTML = `<img src="${escapeHtml(view.image)}" alt="${escapeHtml(currentCharacter.name.trim())}" onerror="handleImgError(this, ${currentCharacter.id})">`;
+            } else {
+                modalImage.innerHTML = `<span aria-hidden="true">${currentCharacter.emoji || '👤'}</span>`;
+            }
+            const modalRarity = document.getElementById('modalRarity');
+            modalRarity.textContent = rarityLabel(view.rarity);
+            modalRarity.className = `rarity-badge rarity-${view.rarity}`;
+        }
+
         function openCharacter(id) {
-            currentCharacter = characters.find(c => c.id === id);
-            if (!currentCharacter) return;
+            const next = characters.find(c => c.id === id);
+            if (!next) return;
+            currentCharacter = next;
+            currentFormIndex = 0;
 
             const modal = document.getElementById('characterModal');
             const content = document.getElementById('modalContent');
 
-            lastFocusedElement = document.activeElement;
-            content.style.setProperty('--rarity-color', getRarityColor(currentCharacter.rarity));
-
-            // Update image
-            const modalImage = document.getElementById('modalImage');
-            if (currentCharacter.image) {
-                modalImage.innerHTML = `<img src="${escapeHtml(currentCharacter.image)}" alt="${escapeHtml(currentCharacter.name.trim())}" onerror="handleImgError(this, ${currentCharacter.id})">`;
-            } else {
-                modalImage.innerHTML = `<span aria-hidden="true">${currentCharacter.emoji || '👤'}</span>`;
-            }
+            // Se já está numa ficha (clicou numa relação), mantém o foco de volta para o cartão original
+            if (!modal.classList.contains('active')) lastFocusedElement = document.activeElement;
 
             document.getElementById('modalTitle').textContent = currentCharacter.name.trim();
-            const modalRarity = document.getElementById('modalRarity');
-            modalRarity.textContent = rarityLabel(currentCharacter.rarity);
-            modalRarity.className = `rarity-badge rarity-${currentCharacter.rarity}`;
+            applyHeader(currentView());
+            renderFormsBar();
+            renderWorldLinks();
+            document.getElementById('cardLink').href = `cartas.html#c/${currentCharacter.id}`;
 
             renderStats();
             renderStory();
@@ -425,6 +457,89 @@
             activateTab('stats');
 
             document.querySelector('#characterModal .close-btn').focus({ preventScroll: true });
+            Codex.rarityFx(content, currentView().rarity);
+            try { history.replaceState(null, '', `#p/${currentCharacter.id}`); } catch {}
+        }
+
+        // ⚡ Formas e transformações
+        function renderFormsBar() {
+            const bar = document.getElementById('formsBar');
+            const forms = Array.isArray(currentCharacter.forms) ? currentCharacter.forms.filter(f => f && f.name) : [];
+            if (!forms.length) { bar.hidden = true; bar.innerHTML = ''; return; }
+            bar.hidden = false;
+            const names = ['Base', ...forms.map(f => f.name)];
+            const isLast = currentFormIndex === names.length - 1;
+            bar.innerHTML = `
+                <div class="form-pills" role="group" aria-label="Formas">
+                    ${names.map((n, i) => `<button type="button" class="form-pill" data-form="${i}" aria-pressed="${i === currentFormIndex}">${escapeHtml(n)}</button>`).join('')}
+                </div>
+                <button type="button" class="transform-btn" id="transformBtn">${isLast ? '↺ Voltar à base' : '⚡ Transformar'}</button>
+                <p class="form-note" id="formNote" aria-live="polite">${escapeHtml(currentView().description)}</p>`;
+        }
+
+        function setForm(index, animate) {
+            const forms = Array.isArray(currentCharacter.forms) ? currentCharacter.forms.filter(f => f && f.name) : [];
+            index = ((index % (forms.length + 1)) + forms.length + 1) % (forms.length + 1);
+            if (index === currentFormIndex) return;
+            const before = currentView().stats;
+            currentFormIndex = index;
+            const view = currentView();
+            applyHeader(view);
+            renderFormsBar();
+            renderStats();
+            const content = document.getElementById('modalContent');
+            const statsVisible = document.getElementById('statsTab').classList.contains('active');
+            if (animate && !Codex.reducedMotion.matches) {
+                const flash = document.createElement('div');
+                flash.className = 'transform-flash';
+                flash.setAttribute('aria-hidden', 'true');
+                content.appendChild(flash);
+                setTimeout(() => flash.remove(), 1000);
+                const avatar = document.getElementById('modalImage');
+                avatar.classList.remove('is-transforming');
+                void avatar.offsetWidth;
+                avatar.classList.add('is-transforming');
+                setTimeout(() => avatar.classList.remove('is-transforming'), 950);
+                Codex.rarityFx(content, view.rarity);
+                if (statsVisible) { animateStatBars(before); tweenRadar(before, view.stats); }
+            } else if (statsVisible) {
+                animateStatBars();
+                drawRadarChart();
+            }
+        }
+
+        function tweenRadar(from, to) {
+            const start = performance.now();
+            const duration = 700;
+            const step = now => {
+                const t = Math.min(1, (now - start) / duration);
+                const e = 1 - Math.pow(1 - t, 3);
+                const mid = {};
+                Object.keys(to).forEach(k => { mid[k] = (from[k] || 0) + ((to[k] || 0) - (from[k] || 0)) * e; });
+                drawRadarChart(mid);
+                if (t < 1) requestAnimationFrame(step);
+            };
+            requestAnimationFrame(step);
+        }
+
+        document.getElementById('formsBar').addEventListener('click', e => {
+            const pill = e.target.closest('[data-form]');
+            if (pill) { setForm(Number(pill.dataset.form), true); return; }
+            if (e.target.closest('#transformBtn')) {
+                setForm(currentFormIndex + 1, true);
+                const btn = document.getElementById('transformBtn');
+                if (btn) btn.focus({ preventScroll: true });
+            }
+        });
+
+        // 🔗 Ligações com o mundo (local, facção, itens)
+        function renderWorldLinks() {
+            const box = document.getElementById('worldLinks');
+            const links = Codex.characterLinks(world, currentCharacter);
+            box.innerHTML = links.map(({ type, entity }) => `
+                <a class="world-chip" href="${Codex.entityUrl(type.key, entity.id)}">
+                    <span aria-hidden="true">${entity.emoji || type.icon}</span> ${escapeHtml(entity.name)} <small>${type.singular}</small>
+                </a>`).join('');
         }
 
         function closeModal() {
@@ -435,6 +550,8 @@
             document.body.classList.remove('modal-open');
             document.getElementById('lightbox').hidden = true;
             stopTheme();
+            document.getElementById('modalContent').classList.remove('fx-pulse', 'fx-glitch');
+            try { history.replaceState(null, '', location.pathname + location.search); } catch {}
             if (lastFocusedElement && document.contains(lastFocusedElement)) {
                 lastFocusedElement.focus({ preventScroll: true });
             }
@@ -465,7 +582,7 @@
 
         function renderStats() {
             const container = document.getElementById('statsDetailed');
-            const stats = currentCharacter.stats;
+            const stats = currentView().stats;
 
             container.innerHTML = Object.entries(stats).map(([key, value]) => `
                 <div class="stat-detailed">
@@ -478,9 +595,10 @@
             `).join('');
         }
 
-        function animateStatBars() {
-            document.querySelectorAll('#statsDetailed .stat-bar-fill').forEach(bar => {
-                bar.style.width = '0%';
+        function animateStatBars(fromStats) {
+            const keys = Object.keys(currentView().stats);
+            document.querySelectorAll('#statsDetailed .stat-bar-fill').forEach((bar, i) => {
+                bar.style.width = fromStats ? Math.max(0, Math.min(100, fromStats[keys[i]] || 0)) + '%' : '0%';
             });
             // força reflow para reiniciar a transição
             void document.getElementById('statsDetailed').offsetWidth;
@@ -546,16 +664,31 @@
                 return;
             }
 
-            container.innerHTML = currentCharacter.relationships.map(rel => `
+            const findLinked = name => {
+                const n = String(name || '').trim().toLowerCase();
+                if (n.length < 3) return null;
+                return characters.find(c => c !== currentCharacter &&
+                    (c.name.trim().toLowerCase() === n || c.name.trim().toLowerCase().startsWith(n + ' '))) || null;
+            };
+            container.innerHTML = currentCharacter.relationships.map(rel => {
+                const linked = findLinked(rel.name);
+                return `
                 <div class="relationship-item">
                     <span class="relationship-avatar" aria-hidden="true">${escapeHtml((rel.name || '?').trim().charAt(0).toUpperCase())}</span>
                     <div>
-                        <div class="relationship-name">${escapeHtml(rel.name)}</div>
+                        <div class="relationship-name">${linked
+                            ? `<button type="button" class="relationship-link" data-char="${linked.id}" aria-label="Abrir ficha de ${escapeHtml(linked.name.trim())}">${escapeHtml(rel.name)}</button>`
+                            : escapeHtml(rel.name)}</div>
                         <div class="relationship-type">${escapeHtml(rel.type)}</div>
                     </div>
-                </div>
-            `).join('');
+                </div>`;
+            }).join('');
         }
+
+        document.getElementById('relationshipsContent').addEventListener('click', e => {
+            const link = e.target.closest('[data-char]');
+            if (link) openCharacter(Number(link.dataset.char));
+        });
 
         function hexToRgba(hex, alpha) {
             const clean = hex.replace('#', '');
@@ -564,11 +697,11 @@
             return `rgba(${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}, ${alpha})`;
         }
 
-        function drawRadarChart() {
+        function drawRadarChart(statsOverride) {
             if (!currentCharacter) return;
             const canvas = document.getElementById('radarChart');
             const ctx = canvas.getContext('2d');
-            const stats = currentCharacter.stats;
+            const stats = statsOverride || currentView().stats;
 
             // Ajusta a resolução para telas de alta densidade
             const cssSize = Math.round(canvas.getBoundingClientRect().width) || 400;
@@ -638,7 +771,7 @@
             }
 
             // Desenhar dados do personagem
-            const color = getRarityColor(currentCharacter.rarity);
+            const color = getRarityColor(currentView().rarity);
             ctx.strokeStyle = color;
             ctx.fillStyle = hexToRgba(color, 0.3);
             ctx.lineWidth = 3;
@@ -1257,6 +1390,7 @@
 
         async function loadCharacters() {
             showLoadingState();
+            const worldPromise = Codex.loadWorld();
             try {
                 const response = await fetch('./characters.json', { cache: 'no-cache' });
                 if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -1279,12 +1413,27 @@
             document.getElementById('heroCount').innerHTML =
                 `<strong>${characters.length}</strong> ${characters.length === 1 ? 'personagem catalogado' : 'personagens catalogados'}`;
             renderCharacters();
+            world = await worldPromise;
+            openFromHash();
             console.log('✅ Site inicializado com sucesso!');
         }
 
         document.getElementById('retryLoad').addEventListener('click', loadCharacters);
 
+        // Link direto para um personagem: index.html#p/3
+        function openFromHash() {
+            const m = location.hash.match(/^#p\/(\d+)/);
+            if (!m) return;
+            const id = Number(m[1]);
+            if (characters.some(c => c.id === id) &&
+                !(document.getElementById('characterModal').classList.contains('active') && currentCharacter && currentCharacter.id === id)) {
+                openCharacter(id);
+            }
+        }
+        window.addEventListener('hashchange', openFromHash);
+
         // Inicializar
+        Codex.renderNav('personagens');
         renderRarityLegend();
         loadCharacters();
     </script>

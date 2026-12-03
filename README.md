@@ -7,8 +7,14 @@
 | Arquivo | O que é |
 | --- | --- |
 | `index.html` | O site (lista, filtros e ficha de cada personagem) |
-| `editor.html` | Editor para criar, editar e excluir personagens |
+| `editor.html` | Editor para criar, editar e excluir personagens, o mundo e o mapa |
+| `mundo.html` | Locais, itens, facções e criaturas |
+| `mapa.html` | Mapa interativo com os locais |
+| `cartas.html` | Cartas holográficas de cada personagem e forma |
 | `characters.json` | Os dados de todos os personagens |
+| `world.json` | Locais, itens, facções, criaturas e a imagem do mapa |
+| `shared.js` | Código usado por todas as páginas (menu, ligações, efeitos) |
+| `mundo.css`, `cartas.css` | Visual das páginas novas |
 | `codex.css` | O visual, usado pelas duas páginas |
 | `images/` | As imagens dos personagens |
 
@@ -16,7 +22,7 @@
 
 1. Abra o site e clique em **Editor de personagens** no rodapé (ou vá direto em `/editor.html`).
 2. Na primeira vez, conecte ao GitHub (veja abaixo).
-3. Clique em **Novo personagem** e siga as 8 etapas: Identidade, Imagens (principal + galeria), Atributos, História, Habilidades, Relações, Tema musical e Revisar.
+3. Clique em **Novo personagem** e siga as 9 etapas: Identidade, Imagens (principal + galeria), Atributos, Formas, História, Habilidades, Relações e mundo, Tema musical e Revisar.
 4. Clique em **Salvar no site**. A foto e a ficha vão para este repositório em um único commit e o site atualiza em cerca de 1 minuto.
 
 O editor guarda um rascunho no aparelho enquanto você preenche. Se fechar a página, é só voltar e tocar em **Continuar**.
@@ -44,3 +50,24 @@ Alguns navegadores (principalmente no iPhone) não deixam tocar som sozinho; nes
 ## Galeria de fotos
 
 Cada personagem pode ter até 12 fotos extras, que aparecem em destaque no topo da ficha (com setas, miniaturas, deslizar no celular e foto ampliada ao tocar). A imagem principal é sempre a primeira foto. No editor, fica na etapa **Imagens**, em "Galeria de fotos".
+
+## Formas e transformações
+
+Na etapa **Formas** do editor, cada personagem pode ganhar formas (ex.: Desperto, Forma Final), cada uma com nome, raridade, imagem, descrição e atributos próprios. Na ficha aparece o botão **⚡ Transformar**, com clarão e animação dos atributos, e cada forma vira uma carta própria.
+
+## Mundo e mapa
+
+Na tela inicial do editor, aba **Mundo**, você cria **Locais**, **Itens e armas**, **Facções** e **Criaturas**. Na etapa **Relações e mundo** de cada personagem, você escolhe onde ele vive, a facção e os itens que usa. Tudo fica ligado: a ficha do personagem mostra o local, a facção e os itens, e a ficha do local mostra quem vive lá.
+
+Na aba **Mapa** do editor, você envia a imagem do mapa e posiciona cada local tocando no mapa. Sem imagem, o site usa um céu estrelado.
+
+## Cartas holográficas
+
+A página **Cartas** mostra cada personagem (e cada forma) como uma carta colecionável, com brilho holográfico pela raridade. Dá para inclinar, virar e baixar a imagem da carta.
+
+## Links diretos
+
+- Personagem: `index.html#p/1`
+- Ficha do mundo: `mundo.html#locais/academia-arcana`
+- Local no mapa: `mapa.html#local/academia-arcana`
+- Carta: `cartas.html#c/1`

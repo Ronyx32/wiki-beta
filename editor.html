@@ -5,11 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#0a0e27">
     <meta name="robots" content="noindex">
-    <title>Editor de Personagens - Character Codex</title>
+    <title>Editor - Character Codex</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="codex.css">
+    <link rel="stylesheet" href="mundo.css">
     <style>
         /* ========================================
            ✏️ ESTILOS DO EDITOR (complementam o codex.css)
@@ -248,7 +249,7 @@
         .wizard-meta span { color: var(--text-2); }
         .steps {
             display: grid;
-            grid-template-columns: repeat(8, 1fr);
+            grid-template-columns: repeat(9, 1fr);
             gap: 6px;
             list-style: none;
         }
@@ -686,6 +687,89 @@
 
         .screen[hidden] { display: none; }
 
+        /* Abas da tela inicial */
+        .home-tabs {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            padding: 5px;
+            margin-bottom: 18px;
+            border-radius: 16px;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid var(--border);
+        }
+        .home-tab {
+            min-height: 46px;
+            border: none;
+            border-radius: 12px;
+            background: transparent;
+            color: var(--text-2);
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .home-tab:hover { color: var(--text); }
+        .home-tab[aria-selected="true"] { background: var(--surface-3); color: var(--text); box-shadow: inset 0 -2px 0 var(--teal); }
+        .world-type-pick { display: flex; width: 100%; }
+        .world-type-pick .choice { flex: 1; }
+        .world-type-pick .choice span { width: 100%; justify-content: center; }
+
+        /* Seletor de posição no mapa */
+        .map-picker { border-radius: 14px; overflow: hidden; border: 1px solid var(--border-strong); }
+        .picker-inner {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 10;
+            cursor: crosshair;
+            background: #050716;
+        }
+        .picker-inner img { position: absolute; inset: 0; width: 100%; height: 100%; }
+        .picker-pin {
+            position: absolute;
+            transform: translate(-50%, -100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            pointer-events: none;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: white;
+            white-space: nowrap;
+            z-index: 2;
+        }
+        .picker-pin b {
+            width: 26px;
+            height: 26px;
+            border-radius: 50% 50% 50% 3px;
+            transform: rotate(-45deg);
+            display: grid;
+            place-items: center;
+            background: rgba(120, 130, 170, 0.9);
+            box-shadow: 0 0 0 2px rgba(255,255,255,0.7);
+        }
+        .picker-pin b i { transform: rotate(45deg); font-style: normal; font-size: 0.8rem; }
+        .picker-pin span { margin-top: 3px; padding: 1px 6px; border-radius: 999px; background: rgba(5,7,22,0.8); }
+        .picker-pin.is-active b { background: linear-gradient(135deg, #ffd36b, #ff6b6b); box-shadow: 0 0 0 2px #fff, 0 0 16px rgba(255,211,107,0.8); }
+        .picker-pin.is-active { z-index: 3; }
+
+        /* Formas (editor) */
+        .form-image-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .form-thumb {
+            width: 72px;
+            height: 72px;
+            border-radius: 12px;
+            overflow: hidden;
+            display: grid;
+            place-items: center;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid var(--border);
+            font-size: 1.6rem;
+        }
+        .form-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
+        .file-btn { position: relative; overflow: hidden; }
+        .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+        .file-btn:focus-within { box-shadow: var(--focus); }
+        .check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 4px 12px; }
+
         /* Galeria (editor) */
         .sub-title {
             font-family: var(--font-display);
@@ -812,9 +896,18 @@
 
         <!-- ===================== TELA INICIAL ===================== -->
         <section class="screen" id="homeScreen" aria-labelledby="homeTitle">
-            <h1 class="page-title" id="homeTitle">Editor de personagens</h1>
-            <p class="page-lead">Crie ou edite personagens em etapas. Ao salvar, a foto e a ficha vão direto para o seu repositório no GitHub e o site se atualiza sozinho.</p>
+            <h1 class="page-title" id="homeTitle">Editor do Codex</h1>
+            <p class="page-lead">Crie ou edite personagens, locais, itens, facções, criaturas e o mapa. Ao salvar, tudo vai direto para o seu repositório no GitHub e o site se atualiza sozinho.</p>
 
+            <div class="panel" id="connectPanelHome"></div>
+
+            <div class="home-tabs" role="tablist" aria-label="O que editar" id="homeTabs">
+                <button type="button" role="tab" class="home-tab" id="htab-chars" data-home="chars" aria-controls="homeChars" aria-selected="true">⚔️ Personagens</button>
+                <button type="button" role="tab" class="home-tab" id="htab-world" data-home="world" aria-controls="homeWorld" aria-selected="false" tabindex="-1">🌍 Mundo</button>
+                <button type="button" role="tab" class="home-tab" id="htab-map" data-home="map" aria-controls="homeMap" aria-selected="false" tabindex="-1">🗺️ Mapa</button>
+            </div>
+
+            <div id="homeChars" role="tabpanel" aria-labelledby="htab-chars">
             <div class="draft-banner" id="draftBanner" hidden>
                 <span>📝 Você tem um rascunho: <strong id="draftName"></strong></span>
                 <span class="actions-row">
@@ -827,13 +920,43 @@
                 <span aria-hidden="true">＋</span> Novo personagem
             </button>
 
-            <div class="panel" id="connectPanelHome"></div>
 
             <div class="panel">
                 <h2 class="panel-title">Personagens no site</h2>
                 <p class="panel-sub" id="listSource">Carregando…</p>
                 <ul class="char-list" id="charList" aria-live="polite"></ul>
                 <div class="notice error" id="listError" role="alert" hidden></div>
+            </div>
+            </div>
+
+            <div id="homeWorld" role="tabpanel" aria-labelledby="htab-world" hidden>
+                <div class="segmented world-type-pick" role="group" aria-label="Tipo de ficha" id="worldTypePick"></div>
+                <button type="button" class="btn btn-primary btn-block" id="newEntity" style="min-height: 52px; margin: 14px 0 18px;"></button>
+                <div class="panel">
+                    <h2 class="panel-title" id="worldListTitle">Locais</h2>
+                    <p class="panel-sub" id="worldListSource"></p>
+                    <ul class="char-list" id="entityList" aria-live="polite"></ul>
+                    <div class="notice" id="worldNotice" role="status" hidden></div>
+                </div>
+            </div>
+
+            <div id="homeMap" role="tabpanel" aria-labelledby="htab-map" hidden>
+                <div class="panel">
+                    <h2 class="panel-title">Imagem do mapa</h2>
+                    <p class="panel-sub">Envie o desenho do mapa do seu universo (pode ser foto de um desenho no papel). Sem imagem, o site usa um céu estrelado.</p>
+                    <div class="map-picker" id="mapPreview"></div>
+                    <div class="actions-row" style="margin-top: 14px;">
+                        <label class="btn file-btn"><span aria-hidden="true">🖼️</span> Escolher imagem do mapa<input type="file" accept="image/*" id="mapFile"></label>
+                        <button type="button" class="btn btn-ghost" id="mapUseStars">Usar céu estrelado</button>
+                        <button type="button" class="btn btn-primary" id="mapSave" hidden>Salvar mapa</button>
+                    </div>
+                    <div class="notice" id="mapNotice" role="status" hidden></div>
+                </div>
+                <div class="panel">
+                    <h2 class="panel-title">Locais no mapa</h2>
+                    <p class="panel-sub">Toque em "Posicionar" para escolher onde cada local fica.</p>
+                    <ul class="char-list" id="mapPlaceList"></ul>
+                </div>
             </div>
         </section>
 
@@ -902,30 +1025,41 @@
                     </div>
                 </section>
 
-                <!-- 4. História -->
-                <section class="step" data-step="4" data-name="História" hidden>
+                <!-- 4. Formas -->
+                <section class="step" data-step="4" data-name="Formas" hidden>
+                    <h2 class="step-title" tabindex="-1">Formas e transformações</h2>
+                    <p class="step-lead">Opcional. Cada forma (ex.: Desperto, Forma Final) pode ter imagem, raridade e atributos próprios. No site aparece o botão "⚡ Transformar", e cada forma vira uma carta.</p>
+                    <div class="item-list" id="formList"></div>
+                    <button type="button" class="add-btn" data-action="add-form">＋ Adicionar forma</button>
+                </section>
+
+                <!-- 5. História -->
+                <section class="step" data-step="5" data-name="História" hidden>
                     <h2 class="step-title" tabindex="-1">História</h2>
                     <p class="step-lead">Divida em partes (ex.: Origem, Jornada, Presente). Deixe uma linha em branco para começar um novo parágrafo.</p>
                     <div class="item-list" id="storyList"></div>
                     <button type="button" class="add-btn" data-action="add-story">＋ Adicionar parte da história</button>
                 </section>
 
-                <!-- 5. Habilidades -->
-                <section class="step" data-step="5" data-name="Habilidades" hidden>
+                <!-- 6. Habilidades -->
+                <section class="step" data-step="6" data-name="Habilidades" hidden>
                     <h2 class="step-title" tabindex="-1">Habilidades</h2>
                     <p class="step-lead">Ataques, passivas e o golpe máximo (ultimate).</p>
                     <div class="item-list" id="abilityList"></div>
                     <button type="button" class="add-btn" data-action="add-ability">＋ Adicionar habilidade</button>
                 </section>
 
-                <!-- 6. Relações -->
-                <section class="step" data-step="6" data-name="Relações" hidden>
-                    <h2 class="step-title" tabindex="-1">Relações</h2>
-                    <p class="step-lead">Aliados, rivais, mentores…</p>
+                <!-- 7. Relações e mundo -->
+                <section class="step" data-step="7" data-name="Relações e mundo" hidden>
+                    <h2 class="step-title" tabindex="-1">Relações e mundo</h2>
+                    <p class="step-lead">Aliados, rivais, mentores… e onde o personagem vive, de que facção é e que itens usa.</p>
                     <div class="panel">
                         <div class="item-list" id="relList" style="margin-bottom: 8px;"></div>
                         <button type="button" class="add-btn" data-action="add-rel">＋ Adicionar relação</button>
                     </div>
+                    <h3 class="sub-title">🌍 Ligações com o mundo</h3>
+                    <p class="panel-sub">Os locais, facções e itens são criados na tela inicial do editor, na aba Mundo.</p>
+                    <div class="panel" id="worldLinkPanel"></div>
                     <datalist id="relTypes">
                         <option value="Aliado(a)"></option>
                         <option value="Arqui-inimigo"></option>
@@ -938,8 +1072,8 @@
                     </datalist>
                 </section>
 
-                <!-- 7. Tema musical -->
-                <section class="step" data-step="7" data-name="Tema musical" hidden>
+                <!-- 8. Tema musical -->
+                <section class="step" data-step="8" data-name="Tema musical" hidden>
                     <h2 class="step-title" tabindex="-1">Tema musical</h2>
                     <p class="step-lead">Cole o link de uma música do YouTube. Ela começa a tocar quando alguém abre a ficha do personagem. É opcional.</p>
                     <div class="panel">
@@ -968,8 +1102,8 @@
                     </div>
                 </section>
 
-                <!-- 8. Revisar -->
-                <section class="step" data-step="8" data-name="Revisar e salvar" hidden>
+                <!-- 9. Revisar -->
+                <section class="step" data-step="9" data-name="Revisar e salvar" hidden>
                     <h2 class="step-title" tabindex="-1">Revisar e salvar</h2>
                     <p class="step-lead">Confira como o cartão vai aparecer no site.</p>
                     <div class="review-grid">
@@ -981,6 +1115,54 @@
                     <div class="panel" id="connectPanelReview" style="margin-top: 18px;"></div>
                     <div class="notice error" id="saveError" role="alert" hidden></div>
                 </section>
+            </form>
+        </section>
+
+        <!-- ===================== FICHA DO MUNDO ===================== -->
+        <section class="screen" id="entityScreen" hidden>
+            <h1 class="page-title" id="entityHeading" tabindex="-1">Novo local</h1>
+            <p class="page-lead" id="entityLead"></p>
+            <form id="entityForm" novalidate>
+                <div class="panel">
+                    <div class="field-block">
+                        <label class="field-label" for="e-name">Nome</label>
+                        <input type="text" id="e-name" maxlength="80" autocomplete="off" aria-describedby="err-e-name">
+                        <p class="field-error" id="err-e-name" aria-live="polite"></p>
+                    </div>
+                    <div class="two-cols">
+                        <div class="field-block">
+                            <label class="field-label" for="e-emoji">Emoji <span class="opt">(ícone)</span></label>
+                            <input type="text" id="e-emoji" maxlength="8" autocomplete="off" style="max-width: 120px; font-size: 1.3rem; text-align: center;">
+                        </div>
+                        <div class="field-block">
+                            <label class="field-label" for="e-summary">Resumo <span class="opt">(uma frase)</span></label>
+                            <input type="text" id="e-summary" maxlength="160" autocomplete="off">
+                        </div>
+                    </div>
+                    <div class="field-block">
+                        <label class="field-label" for="e-description">Descrição <span class="opt">(linha em branco = novo parágrafo)</span></label>
+                        <textarea id="e-description" rows="6"></textarea>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <span class="field-label">Imagem <span class="opt">(opcional)</span></span>
+                    <div class="form-image-row">
+                        <div class="form-thumb" id="e-thumb"><span aria-hidden="true">🖼️</span></div>
+                        <div class="actions-row">
+                            <label class="btn btn-sm file-btn" id="e-image-label">Escolher imagem<input type="file" accept="image/*" id="e-image"></label>
+                            <button type="button" class="btn btn-sm btn-ghost" id="e-image-remove" hidden>Remover</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel" id="entityTypeFields"></div>
+
+                <div class="notice" id="entityNotice" role="status" hidden></div>
+                <div class="actions-row" style="justify-content: flex-end; margin-top: 6px;">
+                    <button type="button" class="btn" id="entityCancel">Cancelar</button>
+                    <button type="submit" class="btn btn-primary" id="entitySave">Salvar no site</button>
+                </div>
             </form>
         </section>
 
@@ -1064,6 +1246,7 @@
         </div>
     </template>
 
+    <script src="shared.js"></script>
     <script>
         // ========================================
         // ⚙️ CONFIGURAÇÃO
@@ -1071,6 +1254,7 @@
         const DEFAULT_REPO = 'Ronyx32/wiki-beta';
         const DEFAULT_BRANCH = 'main';
         const DATA_PATH = 'characters.json';
+        const WORLD_PATH = 'world.json';
         const IMAGE_DIR = 'images';
         const MAX_IMAGE_SIDE = 1200;
         const KEYS = {
@@ -1115,7 +1299,7 @@
         ];
         const DETAIL_LABEL = Object.fromEntries(DETAIL_KEYS.map(([k, l]) => [k, l]));
         const EMOJIS = ['👤', '⚔️', '🗡️', '🛡️', '🔥', '🌙', '⭐', '🐉', '👑', '💀', '⚡', '🌊', '🌀', '🧙', '🦊'];
-        const TOTAL_STEPS = 8;
+        const TOTAL_STEPS = 9;
 
         // ========================================
         // 🧰 UTILITÁRIOS
@@ -1187,6 +1371,10 @@
                 relationships: [],
                 theme: { youtube: '', title: '', artist: '', start: '' },
                 gallery: [],
+                forms: [],
+                place: '',
+                faction: '',
+                items: [],
                 extra: {}
             };
         }
@@ -1204,6 +1392,7 @@
                     const copy = JSON.parse(JSON.stringify(state));
                     if (copy.image.kind === 'upload') copy.image = { kind: 'none', src: '', dataUrl: '', ext: 'jpg', originalSize: 0, newSize: 0 };
                     copy.gallery = (copy.gallery || []).filter(g => g.kind !== 'upload');
+                    (copy.forms || []).forEach(f => { if (f.image && f.image.kind === 'upload') f.image = { kind: 'none', src: '', dataUrl: '', ext: 'jpg' }; });
                     store.set(KEYS.draft, JSON.stringify({ state: copy, step: currentStep, savedAt: Date.now() }));
                 }
             }, 400);
@@ -1260,7 +1449,7 @@
         }
 
         function characterToState(ch) {
-            const known = ['id', 'name', 'rarity', 'image', 'emoji', 'stats', 'story', 'relationships', 'abilities', 'theme', 'gallery'];
+            const known = ['id', 'name', 'rarity', 'image', 'emoji', 'stats', 'story', 'relationships', 'abilities', 'theme', 'gallery', 'forms', 'place', 'faction', 'items'];
             const extra = Object.fromEntries(Object.entries(ch).filter(([k]) => !known.includes(k)));
             return {
                 id: ch.id,
@@ -1281,6 +1470,16 @@
                         .map(([key, value]) => ({ key, value: String(value) }))
                 })),
                 relationships: (ch.relationships || []).map(r => ({ name: r.name || '', type: r.type || '' })),
+                forms: (Array.isArray(ch.forms) ? ch.forms : []).filter(f => f && f.name).map(f => ({
+                    name: f.name || '',
+                    rarity: f.rarity || '',
+                    description: f.description || '',
+                    stats: Object.fromEntries(STATS.map(([k]) => [k, clampStat(f.stats && f.stats[k] !== undefined ? f.stats[k] : (ch.stats && ch.stats[k]))])),
+                    image: f.image ? { kind: 'existing', src: f.image, dataUrl: '', ext: 'jpg' } : { kind: 'none', src: '', dataUrl: '', ext: 'jpg' }
+                })),
+                place: ch.place || '',
+                faction: ch.faction || '',
+                items: Array.isArray(ch.items) ? ch.items.slice() : [],
                 gallery: (Array.isArray(ch.gallery) ? ch.gallery : [])
                     .map(g => typeof g === 'string' ? { src: g, caption: '' } : { src: (g && g.src) || '', caption: (g && g.caption) || '' })
                     .filter(g => g.src)
@@ -1317,6 +1516,20 @@
                     }),
                 // undefined remove o tema ao editar (o JSON não guarda campos undefined)
                 theme: themeFromState(s.theme),
+                forms: (s.forms || []).filter(f => f.name.trim()).length
+                    ? s.forms.filter(f => f.name.trim()).map(f => {
+                        const out = { name: f.name.trim() };
+                        if (f.rarity) out.rarity = f.rarity;
+                        if (f.description && f.description.trim()) out.description = f.description.trim();
+                        out.stats = Object.fromEntries(STATS.map(([k]) => [k, clampStat(f.stats[k])]));
+                        if (f.image.kind === 'upload') out.image = f.image.dataUrl; // trocado pelo arquivo ao salvar
+                        else if (f.image.kind !== 'none' && f.image.src) out.image = f.image.src;
+                        return out;
+                    })
+                    : undefined,
+                place: s.place || undefined,
+                faction: s.faction || undefined,
+                items: (s.items || []).length ? s.items.slice() : undefined,
                 // Prévia: fotos novas usam a imagem local; ao salvar viram arquivos em images/
                 gallery: (s.gallery || []).length
                     ? s.gallery.map(g => {
@@ -1531,30 +1744,47 @@
             loadCharacterList();
         }
 
-        async function readRepoCharacters(ref) {
+        async function readRepoJSON(path, ref, empty) {
             try {
-                const file = await ghRequest(`/repos/${gh.repo}/contents/${DATA_PATH}?ref=${encodeURIComponent(ref)}`);
+                const file = await ghRequest(`/repos/${gh.repo}/contents/${path}?ref=${encodeURIComponent(ref)}`);
                 return JSON.parse(base64ToUtf8(file.content));
             } catch (error) {
-                if (error.status === 404) return [];
-                if (error instanceof SyntaxError) throw new GitHubError(-1, 'O arquivo characters.json no GitHub está com erro de formato.');
+                if (error.status === 404) return JSON.parse(JSON.stringify(empty));
+                if (error instanceof SyntaxError) throw new GitHubError(-1, `O arquivo ${path} no GitHub está com erro de formato.`);
                 throw error;
             }
+        }
+
+        function readRepoCharacters(ref) {
+            return readRepoJSON(DATA_PATH, ref, []);
         }
 
         /**
          * Salva tudo em UM commit (foto + characters.json), usando a API Git do GitHub.
          * Se outra alteração chegar no meio, lê de novo e tenta outra vez.
          */
-        async function commitToGitHub({ apply, message, images = [], onStep }) {
+        async function commitToGitHub({ apply, edits, message, images = [], onStep }) {
             const blobShas = {};
+            // "apply" sozinho = só characters.json (jeito antigo); "edits" = qualquer conjunto de arquivos JSON
+            if (!edits) {
+                edits = [{
+                    path: DATA_PATH, empty: [],
+                    apply: list => { const r = apply(list); return { data: r.list, result: r.result }; }
+                }];
+            }
             for (let attempt = 1; attempt <= 3; attempt++) {
                 onStep && onStep('read');
                 const ref = await ghRequest(`/repos/${gh.repo}/git/ref/heads/${encodeURIComponent(gh.branch)}`);
                 const headSha = ref.object.sha;
                 const headCommit = await ghRequest(`/repos/${gh.repo}/git/commits/${headSha}`);
-                const list = await readRepoCharacters(headSha);
-                const { list: newList, result } = apply(list);
+                const outputs = [];
+                let result;
+                for (const edit of edits) {
+                    const current = await readRepoJSON(edit.path, headSha, edit.empty);
+                    const out = edit.apply(current);
+                    outputs.push({ path: edit.path, data: out.data });
+                    if (result === undefined) result = out.result;
+                }
 
                 const tree = [];
                 if (images.length) {
@@ -1571,7 +1801,7 @@
                 }
 
                 onStep && onStep('data');
-                tree.push({ path: DATA_PATH, mode: '100644', type: 'blob', content: JSON.stringify(newList, null, 2) + '\n' });
+                outputs.forEach(o => tree.push({ path: o.path, mode: '100644', type: 'blob', content: JSON.stringify(o.data, null, 2) + '\n' }));
                 const newTree = await ghRequest(`/repos/${gh.repo}/git/trees`, {
                     method: 'POST',
                     body: { base_tree: headCommit.tree.sha, tree }
@@ -1637,6 +1867,9 @@
                         await connect(token, repo, branch, remember);
                         renderConnection();
                         loadCharacterList();
+                        worldData = null;
+                        if (homeTab === 'world') renderWorldHome(true);
+                        if (homeTab === 'map') renderMapHome(true);
                     } catch (error) {
                         showNotice(msg, 'error', friendlyError(error));
                     } finally {
@@ -1749,7 +1982,7 @@
         // 🧭 ASSISTENTE: NAVEGAÇÃO
         // ========================================
         function showScreen(name) {
-            ['home', 'wizard', 'result'].forEach(s => { $(`#${s}Screen`).hidden = s !== name; });
+            ['home', 'wizard', 'result', 'entity'].forEach(s => { $(`#${s}Screen`).hidden = s !== name; });
             $('#actionBar').hidden = name !== 'wizard';
             window.scrollTo(0, 0);
         }
@@ -1773,11 +2006,12 @@
 
             if (currentStep === 2) { renderImagePanel(); renderGalleryEditor(); }
             if (currentStep === 3) renderStats();
-            if (currentStep === 4) renderStory();
-            if (currentStep === 5) renderAbilities();
-            if (currentStep === 6) renderRelations();
-            if (currentStep === 7) renderTheme();
-            if (currentStep === 8) renderReview();
+            if (currentStep === 4) renderForms();
+            if (currentStep === 5) renderStory();
+            if (currentStep === 6) renderAbilities();
+            if (currentStep === 7) { renderRelations(); renderWorldLinkEditor(); }
+            if (currentStep === 8) renderTheme();
+            if (currentStep === 9) renderReview();
 
             $('#prevBtn').textContent = currentStep === 1 ? 'Cancelar' : '← Voltar';
             $('#nextBtn').textContent = currentStep === TOTAL_STEPS ? (state.id ? 'Salvar alterações' : 'Salvar no site') : 'Continuar →';
@@ -1919,7 +2153,7 @@
             });
         }
 
-        async function processImageFile(file) {
+        async function processImageFile(file, maxSide = MAX_IMAGE_SIDE) {
             if (!file.type.startsWith('image/')) {
                 throw new Error('Esse arquivo não é uma imagem. Escolha um JPG, PNG, WEBP ou GIF.');
             }
@@ -1938,7 +2172,7 @@
                 catch { throw new Error('Não foi possível ler essa imagem (formatos como HEIC podem não funcionar). Tente um JPG ou PNG.'); }
             }
             const w = source.width, h = source.height;
-            const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(w, h));
+            const scale = Math.min(1, maxSide / Math.max(w, h));
             const canvas = document.createElement('canvas');
             canvas.width = Math.round(w * scale);
             canvas.height = Math.round(h * scale);
@@ -1967,6 +2201,121 @@
                 renderImagePanel();
                 showNotice($('#imageError'), 'error', error.message);
             }
+        }
+
+        // ⚡ Formas (transformações)
+        const MAX_FORMS = 6;
+
+        function renderForms() {
+            const list = $('#formList');
+            const rarityOptions = sel => `<option value="" ${!sel ? 'selected' : ''}>Mesma da base</option>` +
+                RARITIES.map(([k, l]) => `<option value="${k}" ${sel === k ? 'selected' : ''}>${l}</option>`).join('');
+            list.innerHTML = state.forms.length ? state.forms.map((f, i) => {
+                const img = f.image.kind === 'upload' ? f.image.dataUrl : f.image.src;
+                return `
+                <div class="item form-item" style="--rarity-color: ${RARITY_COLOR[f.rarity || state.rarity] || '#4ecdc4'}">
+                    <div class="item-head">
+                        <h3>Forma ${i + 1}${f.name ? ` · ${escapeHtml(f.name)}` : ''}</h3>
+                        <div class="item-tools">
+                            <button type="button" class="icon-btn" data-action="move-form" data-index="${i}" data-dir="-1" aria-label="Mover forma ${i + 1} para cima" ${i === 0 ? 'disabled' : ''}>↑</button>
+                            <button type="button" class="icon-btn" data-action="move-form" data-index="${i}" data-dir="1" aria-label="Mover forma ${i + 1} para baixo" ${i === state.forms.length - 1 ? 'disabled' : ''}>↓</button>
+                            <button type="button" class="icon-btn danger" data-action="remove-form" data-index="${i}" aria-label="Remover forma ${i + 1}">🗑️</button>
+                        </div>
+                    </div>
+                    <div class="two-cols">
+                        <div class="field-block">
+                            <label class="field-label" for="form-name-${i}">Nome da forma</label>
+                            <input type="text" id="form-name-${i}" data-form="${i}" data-field="name" value="${escapeHtml(f.name)}" maxlength="40" placeholder="Ex.: Desperto, Forma Final">
+                        </div>
+                        <div class="field-block">
+                            <label class="field-label" for="form-rarity-${i}">Raridade</label>
+                            <select id="form-rarity-${i}" data-form="${i}" data-field="rarity">${rarityOptions(f.rarity)}</select>
+                        </div>
+                    </div>
+                    <div class="field-block">
+                        <span class="field-label">Imagem da forma <span class="opt">(opcional; sem imagem usa a principal)</span></span>
+                        <div class="form-image-row">
+                            <div class="form-thumb">${img ? `<img src="${escapeHtml(img)}" alt="">` : '<span aria-hidden="true">🖼️</span>'}</div>
+                            <div class="actions-row">
+                                <label class="btn btn-sm file-btn">${img ? 'Trocar imagem' : 'Escolher imagem'}<input type="file" accept="image/*" data-form-image="${i}"></label>
+                                ${img ? `<button type="button" class="btn btn-sm btn-ghost" data-action="remove-form-image" data-index="${i}">Remover</button>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="field-block">
+                        <label class="field-label" for="form-desc-${i}">Descrição <span class="opt">(aparece ao transformar)</span></label>
+                        <textarea id="form-desc-${i}" data-form="${i}" data-field="description" rows="2" maxlength="300" placeholder="Ex.: A energia da supernova transborda.">${escapeHtml(f.description)}</textarea>
+                    </div>
+                    <div class="field-block">
+                        <span class="field-label">Atributos nesta forma</span>
+                        <div class="stat-editor">
+                            ${STATS.map(([key, label]) => `
+                                <div class="stat-row">
+                                    <label for="fstat-${i}-${key}">${label}</label>
+                                    <input type="range" id="fstat-${i}-${key}" min="0" max="100" step="1" value="${f.stats[key]}" data-form="${i}" data-fstat="${key}" style="--fill: ${f.stats[key]}%">
+                                    <input type="number" id="fstatnum-${i}-${key}" min="0" max="100" step="1" inputmode="numeric" value="${f.stats[key]}" data-form="${i}" data-fstat="${key}" aria-label="${label.replace(/^\S+\s/, '')} na forma ${i + 1} (número)">
+                                </div>`).join('')}
+                        </div>
+                    </div>
+                </div>`;
+            }).join('') : '<p class="empty-hint">Nenhuma forma ainda. O personagem aparece só na forma base.</p>';
+            $('[data-action="add-form"]').hidden = state.forms.length >= MAX_FORMS;
+        }
+
+        async function setFormImage(i, file) {
+            if (!file) return;
+            try {
+                const result = await processImageFile(file);
+                state.forms[i].image = { kind: 'upload', src: '', ...result };
+            } catch (error) {
+                alert(error.message);
+            }
+            renderForms();
+            saveDraft();
+        }
+
+        // 🌍 Ligações com o mundo (local, facção, itens)
+        let worldData = null;
+
+        async function loadWorldData(force) {
+            if (worldData && !force) return worldData;
+            try {
+                worldData = Codex.normalizeWorld(gh.connected
+                    ? await readRepoJSON(WORLD_PATH, gh.branch, Codex.emptyWorld())
+                    : await Codex.loadJSON('./world.json', Codex.emptyWorld()));
+            } catch {
+                worldData = worldData || Codex.emptyWorld();
+            }
+            return worldData;
+        }
+
+        async function renderWorldLinkEditor() {
+            const panel = $('#worldLinkPanel');
+            panel.innerHTML = '<div class="busy"><span class="spinner" aria-hidden="true"></span>Carregando o mundo…</div>';
+            const w = await loadWorldData();
+            if (!w.places.length && !w.factions.length && !w.items.length) {
+                panel.innerHTML = '<p class="empty-hint" style="margin: 0;">Ainda não há locais, facções nem itens. Crie na tela inicial do editor → aba <b>Mundo</b>, depois volte aqui.</p>';
+                return;
+            }
+            const opts = (list, sel, none) => `<option value="">${none}</option>` +
+                list.map(e => `<option value="${escapeHtml(e.id)}" ${sel === e.id ? 'selected' : ''}>${escapeHtml(e.emoji ? e.emoji + ' ' : '')}${escapeHtml(e.name)}</option>`).join('');
+            panel.innerHTML = `
+                <div class="two-cols">
+                    <div class="field-block">
+                        <label class="field-label" for="link-place">🏰 Onde vive</label>
+                        <select id="link-place" data-link="place">${opts(w.places, state.place, 'Nenhum local')}</select>
+                    </div>
+                    <div class="field-block">
+                        <label class="field-label" for="link-faction">🛡️ Facção</label>
+                        <select id="link-faction" data-link="faction">${opts(w.factions, state.faction, 'Nenhuma facção')}</select>
+                    </div>
+                </div>
+                <fieldset class="field-block">
+                    <legend class="field-label">🗡️ Itens e armas que usa</legend>
+                    ${w.items.length ? `<div class="check-grid">${w.items.map(it => `
+                        <label class="check"><input type="checkbox" data-link-item="${escapeHtml(it.id)}" ${state.items.includes(it.id) ? 'checked' : ''}> ${escapeHtml(it.emoji ? it.emoji + ' ' : '')}${escapeHtml(it.name)}</label>`).join('')}</div>`
+                        : '<p class="field-hint">Nenhum item criado ainda.</p>'}
+                </fieldset>`;
         }
 
         // 🖼️ Galeria (várias fotos)
@@ -2233,10 +2582,12 @@
                 ['Nome e raridade', ch.name && ch.rarity, ch.name && ch.rarity ? 'OK' : 'Faltando', 1],
                 ['Imagem principal', state.image.kind !== 'none', state.image.kind === 'upload' ? 'Nova foto' : state.image.kind === 'none' ? 'Usará o emoji' : 'OK', 2],
                 ['Galeria', state.gallery.length > 0, state.gallery.length ? `${state.gallery.length} foto(s)` : 'Sem fotos extras', 2],
-                ['História', storyParts > 0, storyParts ? `${storyParts} parte(s)` : 'Vazia', 4],
-                ['Habilidades', ch.abilities.length > 0, `${ch.abilities.length}`, 5],
-                ['Relações', ch.relationships.length > 0, `${ch.relationships.length}`, 6],
-                ['Tema musical', Boolean(ch.theme), ch.theme ? (ch.theme.title || 'Música do YouTube') : (state.theme.youtube.trim() ? 'Link inválido' : 'Sem música'), 7]
+                ['Formas', (ch.forms || []).length > 0, (ch.forms || []).length ? (ch.forms || []).map(f => f.name).join(', ') : 'Só a base', 4],
+                ['História', storyParts > 0, storyParts ? `${storyParts} parte(s)` : 'Vazia', 5],
+                ['Habilidades', ch.abilities.length > 0, `${ch.abilities.length}`, 6],
+                ['Relações', ch.relationships.length > 0, `${ch.relationships.length}`, 7],
+                ['Mundo', Boolean(ch.place || ch.faction || (ch.items || []).length), [ch.place && 'local', ch.faction && 'facção', (ch.items || []).length && `${ch.items.length} item(ns)`].filter(Boolean).join(', ') || 'Sem ligações', 7],
+                ['Tema musical', Boolean(ch.theme), ch.theme ? (ch.theme.title || 'Música do YouTube') : (state.theme.youtube.trim() ? 'Link inválido' : 'Sem música'), 8]
             ];
             $('#reviewChecklist').innerHTML = items.map(([label, ok, value, step]) => `
                 <li>
@@ -2303,6 +2654,17 @@
                 });
             } else {
                 character.gallery = undefined;
+            }
+            if (character.forms) {
+                const named = state.forms.filter(f => f.name.trim());
+                character.forms.forEach((f, i) => {
+                    const src = named[i];
+                    if (src && src.image.kind === 'upload' && src.image.dataUrl) {
+                        const fileName = `${slug}-${stamp}-f${i + 1}.${src.image.ext}`;
+                        images.push({ path: `${IMAGE_DIR}/${fileName}`, base64: src.image.dataUrl.split(',')[1] });
+                        f.image = `./${IMAGE_DIR}/${fileName}`;
+                    }
+                });
             }
             const isEdit = state.id != null;
             const skip = images.length ? [] : ['image'];
@@ -2477,6 +2839,23 @@
                 } else {
                     ab[t.dataset.field] = t.value;
                 }
+            } else if (t.dataset.form !== undefined && t.dataset.fstat) {
+                const f = state.forms[Number(t.dataset.form)];
+                const v = clampStat(t.value === '' ? 0 : t.value);
+                f.stats[t.dataset.fstat] = v;
+                const range = $(`#fstat-${t.dataset.form}-${t.dataset.fstat}`);
+                const num = $(`#fstatnum-${t.dataset.form}-${t.dataset.fstat}`);
+                if (t !== range) range.value = v;
+                if (t !== num) num.value = v;
+                range.style.setProperty('--fill', v + '%');
+            } else if (t.dataset.form !== undefined && t.dataset.field) {
+                state.forms[Number(t.dataset.form)][t.dataset.field] = t.value;
+                if (t.dataset.field === 'rarity') t.closest('.form-item').style.setProperty('--rarity-color', RARITY_COLOR[t.value || state.rarity] || '#4ecdc4');
+            } else if (t.dataset.link) {
+                state[t.dataset.link] = t.value;
+            } else if (t.dataset.linkItem !== undefined) {
+                const id = t.dataset.linkItem;
+                state.items = t.checked ? [...new Set([...state.items, id])] : state.items.filter(x => x !== id);
             } else if (t.dataset.gallery !== undefined) {
                 state.gallery[Number(t.dataset.gallery)].caption = t.value;
             } else if (t.dataset.theme) {
@@ -2497,6 +2876,8 @@
             const t = e.target;
             if (t.id === 'imageFile') handleImageFile(t.files[0]);
             if (t.id === 'galleryFiles') { addGalleryFiles([...t.files]); t.value = ''; }
+            if (t.dataset.formImage !== undefined) { setFormImage(Number(t.dataset.formImage), t.files[0]); t.value = ''; }
+            if (t.dataset.form !== undefined && t.dataset.fstat && t.type === 'number') t.value = state.forms[Number(t.dataset.form)].stats[t.dataset.fstat];
             if (t.dataset.stat && t.type === 'number') t.value = state.stats[t.dataset.stat];
             if (t.dataset.detail !== undefined && t.dataset.field === 'key') renderAbilities();
         });
@@ -2625,6 +3006,25 @@
                     $('#imagePicker').hidden = false;
                     $('#imageFile').click();
                     break;
+                case 'add-form':
+                    state.forms.push({ name: '', rarity: '', description: '', stats: { ...state.stats }, image: { kind: 'none', src: '', dataUrl: '', ext: 'jpg' } });
+                    renderForms();
+                    focusLast('[data-form][data-field="name"]');
+                    break;
+                case 'remove-form':
+                    state.forms.splice(i, 1);
+                    renderForms();
+                    break;
+                case 'move-form': {
+                    const j = i + Number(btn.dataset.dir);
+                    [state.forms[i], state.forms[j]] = [state.forms[j], state.forms[i]];
+                    renderForms();
+                    break;
+                }
+                case 'remove-form-image':
+                    state.forms[i].image = { kind: 'none', src: '', dataUrl: '', ext: 'jpg' };
+                    renderForms();
+                    break;
                 case 'remove-gallery':
                     state.gallery.splice(i, 1);
                     renderGalleryEditor();
@@ -2736,6 +3136,445 @@
         }
 
         // ========================================
+        // 🌍 MUNDO E 🗺️ MAPA (tela inicial)
+        // ========================================
+        let homeTab = 'chars';
+        let worldType = 'places';
+        let ent = null;          // ficha do mundo sendo editada
+        let mapDraft = null;     // nova imagem do mapa ainda não salva
+        let mapRatio = null;     // proporção da imagem do mapa (largura / altura)
+
+        function setHomeTab(tab, focus) {
+            homeTab = tab;
+            $$('.home-tab').forEach(b => {
+                const on = b.dataset.home === tab;
+                b.setAttribute('aria-selected', String(on));
+                b.tabIndex = on ? 0 : -1;
+                if (on && focus) b.focus();
+            });
+            $('#homeChars').hidden = tab !== 'chars';
+            $('#homeWorld').hidden = tab !== 'world';
+            $('#homeMap').hidden = tab !== 'map';
+            try { history.replaceState(null, '', tab === 'chars' ? location.pathname : `#${tab === 'world' ? 'mundo' : 'mapa'}`); } catch {}
+            if (tab === 'world') renderWorldHome(true);
+            if (tab === 'map') renderMapHome(true);
+        }
+
+        $('#homeTabs').addEventListener('click', e => {
+            const b = e.target.closest('[data-home]');
+            if (b) setHomeTab(b.dataset.home);
+        });
+        $('#homeTabs').addEventListener('keydown', e => {
+            const order = ['chars', 'world', 'map'];
+            const i = order.indexOf(homeTab);
+            if (e.key === 'ArrowRight') { e.preventDefault(); setHomeTab(order[(i + 1) % 3], true); }
+            if (e.key === 'ArrowLeft') { e.preventDefault(); setHomeTab(order[(i + 2) % 3], true); }
+        });
+
+        function entityIcon(typeKey, e) {
+            return (e && e.emoji) || Codex.typeOf(typeKey).icon;
+        }
+
+        async function renderWorldHome(reload) {
+            const type = Codex.typeOf(worldType);
+            $('#worldTypePick').innerHTML = Codex.WORLD_TYPES.map(t => `
+                <label class="choice"><input type="radio" name="wtype" value="${t.key}" ${t.key === worldType ? 'checked' : ''}><span>${t.icon} ${t.label.split(' ')[0]}</span></label>`).join('');
+            $('#newEntity').innerHTML = `<span aria-hidden="true">＋</span> ${type.key === 'factions' || type.key === 'creatures' ? 'Nova' : 'Novo'} ${type.singular.toLowerCase()}`;
+            $('#worldListTitle').textContent = type.label;
+            const list = $('#entityList');
+            list.innerHTML = '<li class="busy"><span class="spinner" aria-hidden="true"></span> Carregando…</li>';
+            const w = await loadWorldData(reload);
+            $('#worldListSource').textContent = gh.connected ? 'Lido direto do GitHub (versão mais recente).' : 'Conecte ao GitHub para criar, editar ou excluir.';
+            const items = w[worldType];
+            list.innerHTML = items.length ? items.map(e => `
+                <li class="char-row" style="--rarity-color: #4ecdc4">
+                    <span class="char-avatar" aria-hidden="true">${e.image ? `<img src="${escapeHtml(e.image)}" alt="" loading="lazy">` : escapeHtml(entityIcon(worldType, e))}</span>
+                    <span style="min-width: 0;">
+                        <span class="char-name">${escapeHtml(e.name)}</span>
+                        ${e.summary ? `<span class="field-hint" style="display: block; margin-top: 2px;">${escapeHtml(e.summary)}</span>` : ''}
+                    </span>
+                    <span class="char-actions">
+                        <button type="button" class="btn btn-sm" data-edit-entity="${escapeHtml(e.id)}" aria-label="Editar ${escapeHtml(e.name)}">✏️<span class="btn-text"> Editar</span></button>
+                        <button type="button" class="btn btn-sm btn-danger" data-delete-entity="${escapeHtml(e.id)}" aria-label="Excluir ${escapeHtml(e.name)}" ${gh.connected ? '' : 'disabled title="Conecte ao GitHub para excluir"'}>🗑️<span class="btn-text"> Excluir</span></button>
+                    </span>
+                </li>`).join('') : `<li class="empty-hint">Nenhum ${type.singular.toLowerCase()} ainda. Crie o primeiro!</li>`;
+        }
+
+        $('#worldTypePick').addEventListener('change', e => {
+            if (e.target.name === 'wtype') { worldType = e.target.value; renderWorldHome(false); }
+        });
+        $('#newEntity').addEventListener('click', () => openEntityEditor(worldType, null));
+        $('#entityList').addEventListener('click', e => {
+            const edit = e.target.closest('[data-edit-entity]');
+            const del = e.target.closest('[data-delete-entity]');
+            if (edit) openEntityEditor(worldType, edit.dataset.editEntity);
+            if (del && !del.disabled) deleteEntity(worldType, del.dataset.deleteEntity);
+        });
+
+        // ---------- formulário da ficha do mundo ----------
+        async function openEntityEditor(typeKey, id, focusPicker) {
+            const w = await loadWorldData();
+            const type = Codex.typeOf(typeKey);
+            const existing = id ? Codex.findEntity(w, typeKey, id) : null;
+            ent = {
+                type: typeKey,
+                origId: existing ? existing.id : null,
+                data: existing ? JSON.parse(JSON.stringify(existing)) : { name: '', emoji: '', summary: '', description: '' },
+                image: existing && existing.image ? { kind: 'existing', src: existing.image, dataUrl: '', ext: 'jpg' } : { kind: 'none', src: '', dataUrl: '', ext: 'jpg' }
+            };
+            $('#entityHeading').textContent = existing ? `Editar: ${existing.name}` : `${typeKey === 'factions' || typeKey === 'creatures' ? 'Nova' : 'Novo'} ${type.singular.toLowerCase()}`;
+            $('#entityLead').textContent = `${type.icon} ${type.label}`;
+            $('#e-name').value = ent.data.name || '';
+            $('#e-name').placeholder = { places: 'Ex.: Academia Arcana', items: 'Ex.: Lança do Trovão', factions: 'Ex.: Ordem da Nebulosa', creatures: 'Ex.: Dragões sombrios' }[typeKey];
+            $('#e-emoji').value = ent.data.emoji || '';
+            $('#e-emoji').placeholder = type.icon;
+            $('#e-summary').value = ent.data.summary || '';
+            $('#e-description').value = ent.data.description || '';
+            $('#err-e-name').textContent = '';
+            $('#e-name').removeAttribute('aria-invalid');
+            $('#entityNotice').hidden = true;
+            $('#entitySave').disabled = false;
+            renderEntityImage();
+            renderEntityTypeFields(w);
+            showScreen('entity');
+            if (focusPicker && $('#placePicker')) $('#placePicker').scrollIntoView({ block: 'center' });
+            else $('#entityHeading').focus();
+        }
+
+        function renderEntityImage() {
+            const src = ent.image.kind === 'upload' ? ent.image.dataUrl : ent.image.src;
+            $('#e-thumb').innerHTML = src ? `<img src="${escapeHtml(src)}" alt="">` : '<span aria-hidden="true">🖼️</span>';
+            $('#e-image-label').firstChild.textContent = src ? 'Trocar imagem' : 'Escolher imagem';
+            $('#e-image-remove').hidden = !src;
+        }
+
+        function renderEntityTypeFields(w) {
+            const d = ent.data;
+            const box = $('#entityTypeFields');
+            if (ent.type === 'places') {
+                box.innerHTML = `
+                    <div class="field-block">
+                        <label class="field-label" for="e-region">Região <span class="opt">(opcional)</span></label>
+                        <input type="text" id="e-region" data-ent="region" value="${escapeHtml(d.region || '')}" maxlength="60" placeholder="Ex.: Reino do Norte">
+                    </div>
+                    <div class="field-block">
+                        <span class="field-label">Posição no mapa <span class="opt">(toque no mapa)</span></span>
+                        <div class="map-picker" id="placePicker"></div>
+                        <div class="actions-row" style="margin-top: 8px;">
+                            <span class="field-hint" id="pickerInfo"></span>
+                            <button type="button" class="btn btn-sm btn-ghost" id="pickerClear">Tirar do mapa</button>
+                        </div>
+                    </div>`;
+                drawPicker($('#placePicker'), w, true);
+            } else if (ent.type === 'items') {
+                box.innerHTML = `
+                    <div class="two-cols">
+                        <div class="field-block">
+                            <label class="field-label" for="e-kind">Tipo</label>
+                            <input type="text" id="e-kind" data-ent="kind" value="${escapeHtml(d.kind || '')}" maxlength="40" list="itemKinds" placeholder="Ex.: Arma">
+                            <datalist id="itemKinds"><option value="Arma"></option><option value="Armadura"></option><option value="Artefato"></option><option value="Relíquia"></option><option value="Poção"></option><option value="Joia"></option></datalist>
+                        </div>
+                        <div class="field-block">
+                            <label class="field-label" for="e-rarity">Raridade</label>
+                            <select id="e-rarity" data-ent="rarity"><option value="">Sem raridade</option>${RARITIES.map(([k, l]) => `<option value="${k}" ${d.rarity === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+                        </div>
+                    </div>
+                    <div class="field-block">
+                        <label class="field-label" for="e-power">Poder <span class="opt">(opcional)</span></label>
+                        <input type="text" id="e-power" data-ent="power" value="${escapeHtml(d.power || '')}" maxlength="80" placeholder="Ex.: +40% de dano elétrico">
+                    </div>`;
+            } else if (ent.type === 'factions') {
+                box.innerHTML = `
+                    <div class="two-cols">
+                        <div class="field-block">
+                            <label class="field-label" for="e-motto">Lema <span class="opt">(opcional)</span></label>
+                            <input type="text" id="e-motto" data-ent="motto" value="${escapeHtml(d.motto || '')}" maxlength="100" placeholder="Ex.: Do caos, a ordem">
+                        </div>
+                        <div class="field-block">
+                            <label class="field-label" for="e-color">Cor da facção</label>
+                            <input type="color" id="e-color" data-ent="color" value="${escapeHtml(d.color || '#8b5cf6')}" style="height: 46px; padding: 4px; cursor: pointer;">
+                        </div>
+                    </div>`;
+            } else if (ent.type === 'creatures') {
+                const danger = Number(d.danger) || 3;
+                box.innerHTML = `
+                    <div class="field-block">
+                        <label class="field-label" for="e-danger">Nível de perigo: <span id="e-danger-out">${'☠️'.repeat(danger)}</span></label>
+                        <input type="range" id="e-danger" data-ent="danger" min="1" max="5" step="1" value="${danger}" style="--fill: ${(danger - 1) * 25}%">
+                    </div>
+                    <div class="field-block">
+                        <label class="field-label" for="e-habitat">Habitat</label>
+                        <select id="e-habitat" data-ent="habitat"><option value="">Nenhum local</option>${w.places.map(p => `<option value="${escapeHtml(p.id)}" ${d.habitat === p.id ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('')}</select>
+                    </div>`;
+            }
+        }
+
+        function hasPos(e) {
+            return e && e.x !== '' && e.y !== '' && e.x != null && e.y != null && Number.isFinite(Number(e.x)) && Number.isFinite(Number(e.y));
+        }
+
+        // Desenha o mapa (imagem ou céu estrelado) com os marcadores dos locais
+        function drawPicker(el, w, editable) {
+            const image = mapDraft ? mapDraft.dataUrl : (w.map && w.map.image);
+            const others = w.places.filter(p => hasPos(p) && (!editable || !ent || ent.type !== 'places' || p.id !== ent.origId));
+            const mine = editable && hasPos(ent.data) ? [{ x: ent.data.x, y: ent.data.y, name: ent.data.name || 'Aqui', emoji: ent.data.emoji, active: true }] : [];
+            const pins = [...others.map(p => ({ x: p.x, y: p.y, name: p.name, emoji: p.emoji })), ...mine];
+            el.innerHTML = `<div class="picker-inner" ${editable ? 'role="button" tabindex="0" aria-label="Toque no mapa para posicionar o local"' : ''}>
+                ${image ? `<img src="${escapeHtml(image)}" alt="">` : '<div class="map-stars"></div>'}
+                ${pins.map(p => `<span class="picker-pin ${p.active ? 'is-active' : ''}" style="left: ${Number(p.x)}%; top: ${Number(p.y)}%"><b><i>${escapeHtml(p.emoji || '🏰')}</i></b><span>${escapeHtml(p.name)}</span></span>`).join('')}
+            </div>`;
+            const inner = el.firstElementChild;
+            if (image) {
+                const img = inner.querySelector('img');
+                const setRatio = () => { if (img.naturalWidth) { mapRatio = img.naturalWidth / img.naturalHeight; inner.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`; } };
+                if (img.complete) setRatio(); else img.onload = setRatio;
+            }
+            if (editable) {
+                const info = $('#pickerInfo');
+                if (info) info.textContent = hasPos(ent.data) ? `Posição: ${Number(ent.data.x).toFixed(1)}% × ${Number(ent.data.y).toFixed(1)}%` : 'Ainda sem posição.';
+                inner.addEventListener('click', ev => {
+                    const r = inner.getBoundingClientRect();
+                    ent.data.x = Math.round(((ev.clientX - r.left) / r.width) * 1000) / 10;
+                    ent.data.y = Math.round(((ev.clientY - r.top) / r.height) * 1000) / 10;
+                    drawPicker(el, w, true);
+                });
+                inner.addEventListener('keydown', ev => {
+                    const step = ev.shiftKey ? 5 : 1;
+                    const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[ev.key];
+                    if (!d) return;
+                    ev.preventDefault();
+                    if (!hasPos(ent.data)) { ent.data.x = 50; ent.data.y = 50; }
+                    ent.data.x = Math.max(0, Math.min(100, Number(ent.data.x) + d[0]));
+                    ent.data.y = Math.max(0, Math.min(100, Number(ent.data.y) + d[1]));
+                    drawPicker(el, w, true);
+                    el.firstElementChild.focus();
+                });
+            }
+        }
+
+        $('#entityTypeFields').addEventListener('input', e => {
+            const t = e.target;
+            if (!t.dataset.ent) return;
+            ent.data[t.dataset.ent] = t.type === 'range' ? Number(t.value) : t.value;
+            if (t.id === 'e-danger') {
+                $('#e-danger-out').textContent = '☠️'.repeat(Number(t.value));
+                t.style.setProperty('--fill', `${(Number(t.value) - 1) * 25}%`);
+            }
+        });
+        $('#entityTypeFields').addEventListener('click', e => {
+            if (e.target.id !== 'pickerClear') return;
+            delete ent.data.x;
+            delete ent.data.y;
+            drawPicker($('#placePicker'), worldData, true);
+        });
+        $('#e-image').addEventListener('change', async e => {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+            try {
+                const result = await processImageFile(file);
+                ent.image = { kind: 'upload', src: '', ...result };
+                renderEntityImage();
+            } catch (error) {
+                showNotice($('#entityNotice'), 'error', error.message);
+            }
+        });
+        $('#e-image-remove').addEventListener('click', () => {
+            ent.image = { kind: 'none', src: '', dataUrl: '', ext: 'jpg' };
+            renderEntityImage();
+        });
+        $('#entityCancel').addEventListener('click', () => backToHome());
+
+        function backToHome() {
+            showScreen('home');
+            setHomeTab(homeTab);
+        }
+
+        function uniqueId(list, base, keepId) {
+            let id = base, n = 2;
+            while (list.some(e => e.id === id && e.id !== keepId)) id = `${base}-${n++}`;
+            return id;
+        }
+
+        $('#entityForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            const name = $('#e-name').value.trim();
+            if (!name) {
+                $('#err-e-name').textContent = 'Dê um nome.';
+                $('#e-name').setAttribute('aria-invalid', 'true');
+                $('#e-name').focus();
+                return;
+            }
+            $('#err-e-name').textContent = '';
+            $('#e-name').removeAttribute('aria-invalid');
+            if (!gh.connected) {
+                showNotice($('#entityNotice'), 'error', 'Conecte ao GitHub na tela inicial do editor para salvar.');
+                return;
+            }
+            const type = Codex.typeOf(ent.type);
+            const data = Object.assign({}, ent.data, {
+                name,
+                emoji: $('#e-emoji').value.trim(),
+                summary: $('#e-summary').value.trim(),
+                description: $('#e-description').value.trim()
+            });
+            const images = [];
+            if (ent.image.kind === 'upload') {
+                const fileName = `${type.slug}-${slugify(name)}-${Date.now().toString(36)}.${ent.image.ext}`;
+                images.push({ path: `${IMAGE_DIR}/${fileName}`, base64: ent.image.dataUrl.split(',')[1] });
+                data.image = `./${IMAGE_DIR}/${fileName}`;
+            } else {
+                data.image = ent.image.kind === 'none' ? '' : ent.image.src;
+            }
+            Object.keys(data).forEach(k => { if (data[k] === '' && !['image', 'name'].includes(k)) delete data[k]; });
+
+            $('#entitySave').disabled = true;
+            showNotice($('#entityNotice'), 'info', 'Salvando no GitHub…');
+            try {
+                const res = await commitToGitHub({
+                    images,
+                    message: `${ent.origId ? 'Atualiza' : 'Adiciona'} ${type.singular.toLowerCase()}: ${name} (via editor)`,
+                    edits: [{
+                        path: WORLD_PATH,
+                        empty: Codex.emptyWorld(),
+                        apply(raw) {
+                            const w = Codex.normalizeWorld(raw);
+                            const list = w[ent.type];
+                            const idx = ent.origId ? list.findIndex(x => x.id === ent.origId) : -1;
+                            const saved = Object.assign({}, idx >= 0 ? list[idx] : {}, data);
+                            ['x', 'y'].forEach(k => { if (!(k in data)) delete saved[k]; });
+                            saved.id = idx >= 0 ? list[idx].id : uniqueId(list, slugify(name), null);
+                            if (idx >= 0) list[idx] = saved; else list.push(saved);
+                            return { data: w, result: saved };
+                        }
+                    }]
+                });
+                worldData = null;
+                showNotice($('#entityNotice'), 'success', `✅ Salvo! O site atualiza em cerca de 1 minuto.`);
+                setTimeout(() => { worldType = ent.type; backToHome(); showNotice($('#worldNotice'), 'success', `✅ “${res.result.name}” salvo. O site atualiza em cerca de 1 minuto.`); }, 900);
+            } catch (error) {
+                $('#entitySave').disabled = false;
+                showNotice($('#entityNotice'), 'error', error instanceof GitHubError ? friendlyError(error) : 'Erro inesperado: ' + error.message);
+            }
+        });
+
+        async function deleteEntity(typeKey, id) {
+            const w = await loadWorldData();
+            const e = Codex.findEntity(w, typeKey, id);
+            if (!e) return;
+            const type = Codex.typeOf(typeKey);
+            const ok = await confirmDialog(`Excluir “${e.name}”?`, `A ficha sai do site e as ligações dos personagens com ${type.key === 'factions' ? 'esta facção' : type.key === 'creatures' ? 'esta criatura' : `este ${type.singular.toLowerCase()}`} são removidas. Dá para recuperar pelo histórico do GitHub.`, 'Excluir');
+            if (!ok) return;
+            showNotice($('#worldNotice'), 'info', 'Excluindo…');
+            try {
+                await commitToGitHub({
+                    message: `Remove ${type.singular.toLowerCase()}: ${e.name} (via editor)`,
+                    edits: [
+                        {
+                            path: WORLD_PATH, empty: Codex.emptyWorld(),
+                            apply(raw) {
+                                const nw = Codex.normalizeWorld(raw);
+                                nw[typeKey] = nw[typeKey].filter(x => x.id !== id);
+                                if (typeKey === 'places') nw.creatures.forEach(c => { if (c.habitat === id) delete c.habitat; });
+                                return { data: nw, result: { id, deleted: true } };
+                            }
+                        },
+                        {
+                            path: DATA_PATH, empty: [],
+                            apply(list) {
+                                list.forEach(c => {
+                                    if (typeKey === 'places' && c.place === id) delete c.place;
+                                    if (typeKey === 'factions' && c.faction === id) delete c.faction;
+                                    if (typeKey === 'items' && Array.isArray(c.items)) {
+                                        c.items = c.items.filter(x => x !== id);
+                                        if (!c.items.length) delete c.items;
+                                    }
+                                });
+                                return { data: list };
+                            }
+                        }
+                    ]
+                });
+                worldData = null;
+                await renderWorldHome(true);
+                showNotice($('#worldNotice'), 'success', `🗑️ “${e.name}” excluído. O site atualiza em cerca de 1 minuto.`);
+            } catch (error) {
+                showNotice($('#worldNotice'), 'error', error instanceof GitHubError ? friendlyError(error) : 'Erro inesperado: ' + error.message);
+            }
+        }
+
+        // ---------- aba Mapa ----------
+        async function renderMapHome(reload) {
+            const w = await loadWorldData(reload);
+            drawPicker($('#mapPreview'), w, false);
+            $('#mapSave').hidden = !mapDraft;
+            $('#mapUseStars').hidden = !(mapDraft || (w.map && w.map.image));
+            const list = $('#mapPlaceList');
+            list.innerHTML = w.places.length ? w.places.map(p => `
+                <li class="char-row">
+                    <span class="char-avatar" aria-hidden="true">${escapeHtml(p.emoji || '🏰')}</span>
+                    <span style="min-width: 0;"><span class="char-name">${escapeHtml(p.name)}</span>
+                        <span class="field-hint" style="display: block; margin-top: 2px;">${hasPos(p) ? '📍 No mapa' : 'Sem posição'}</span></span>
+                    <span class="char-actions"><button type="button" class="btn btn-sm" data-position="${escapeHtml(p.id)}">📍<span class="btn-text"> Posicionar</span></button></span>
+                </li>`).join('') : '<li class="empty-hint">Nenhum local ainda. Crie na aba Mundo.</li>';
+        }
+
+        $('#mapPlaceList').addEventListener('click', e => {
+            const b = e.target.closest('[data-position]');
+            if (b) { worldType = 'places'; openEntityEditor('places', b.dataset.position, true); }
+        });
+        $('#mapFile').addEventListener('change', async e => {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+            showNotice($('#mapNotice'), 'info', 'Preparando a imagem do mapa…');
+            try {
+                mapDraft = Object.assign({ kind: 'upload' }, await processImageFile(file, 2400));
+                showNotice($('#mapNotice'), 'info', `Prévia pronta (${formatBytes(mapDraft.originalSize)} → ${formatBytes(mapDraft.newSize)}). Toque em "Salvar mapa" para publicar.`);
+            } catch (error) {
+                showNotice($('#mapNotice'), 'error', error.message);
+            }
+            renderMapHome(false);
+        });
+        $('#mapUseStars').addEventListener('click', async () => {
+            if (mapDraft) { mapDraft = null; $('#mapNotice').hidden = true; renderMapHome(false); return; }
+            const ok = await confirmDialog('Voltar ao céu estrelado?', 'A imagem atual do mapa deixa de aparecer no site (o arquivo continua no GitHub).', 'Usar céu estrelado');
+            if (ok) saveMap(null);
+        });
+        $('#mapSave').addEventListener('click', () => saveMap(mapDraft));
+
+        async function saveMap(draft) {
+            if (!gh.connected) { showNotice($('#mapNotice'), 'error', 'Conecte ao GitHub na aba Personagens para salvar.'); return; }
+            const images = [];
+            let src = '';
+            if (draft) {
+                const fileName = `mapa-${Date.now().toString(36)}.${draft.ext}`;
+                images.push({ path: `${IMAGE_DIR}/${fileName}`, base64: draft.dataUrl.split(',')[1] });
+                src = `./${IMAGE_DIR}/${fileName}`;
+            }
+            $('#mapSave').disabled = true;
+            showNotice($('#mapNotice'), 'info', 'Salvando no GitHub…');
+            try {
+                await commitToGitHub({
+                    images,
+                    message: draft ? 'Atualiza a imagem do mapa (via editor)' : 'Mapa volta ao céu estrelado (via editor)',
+                    edits: [{
+                        path: WORLD_PATH, empty: Codex.emptyWorld(),
+                        apply(raw) { const w = Codex.normalizeWorld(raw); w.map.image = src; return { data: w }; }
+                    }]
+                });
+                mapDraft = null;
+                worldData = null;
+                showNotice($('#mapNotice'), 'success', '✅ Mapa salvo! O site atualiza em cerca de 1 minuto.');
+                renderMapHome(true);
+            } catch (error) {
+                showNotice($('#mapNotice'), 'error', error instanceof GitHubError ? friendlyError(error) : 'Erro inesperado: ' + error.message);
+            } finally {
+                $('#mapSave').disabled = false;
+            }
+        }
+
+        // ========================================
         // 🚀 INICIAR
         // ========================================
         loadConnection();
@@ -2745,6 +3584,8 @@
         checkDraftBanner();
         loadCharacterList();
         showScreen('home');
+        if (location.hash === '#mundo') setHomeTab('world');
+        else if (location.hash === '#mapa') setHomeTab('map');
     </script>
 </body>
 </html>

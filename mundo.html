@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Locais, itens, facções e criaturas do universo do Character Codex.">
+    <meta name="theme-color" content="#0a0e27">
+    <title>Mundo - Character Codex</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="codex.css">
+    <link rel="stylesheet" href="mundo.css">
+</head>
+<body>
+    <a class="skip-link" href="#worldGrid">Pular para as fichas</a>
+    <nav class="site-nav" id="siteNav" aria-label="Menu principal"></nav>
+
+    <div class="container">
+        <header class="page-hero">
+            <h1><span class="h1-icon" aria-hidden="true">🌍</span><span class="h1-text">Mundo</span></h1>
+            <p class="hero-lead">Locais, itens, facções e criaturas do universo do Codex, todos ligados aos personagens.</p>
+        </header>
+
+        <main>
+            <div class="type-tabs" role="tablist" aria-label="Tipo de ficha" id="typeTabs"></div>
+
+            <div class="world-toolbar">
+                <div class="field">
+                    <label class="sr-only" for="worldSearch">Buscar</label>
+                    <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                    <input type="search" id="worldSearch" placeholder="Buscar por nome…" autocomplete="off" enterkeyhint="search">
+                </div>
+                <a class="btn" href="mapa.html"><span aria-hidden="true">🗺️</span> Mapa</a>
+            </div>
+
+            <p class="results-count" id="worldCount" role="status" aria-live="polite" style="margin-bottom: 12px;"></p>
+            <div class="entity-grid" id="worldGrid" role="tabpanel" tabindex="-1"></div>
+
+            <div class="world-empty" id="worldEmpty" hidden>
+                <div class="big" aria-hidden="true" id="emptyIcon">🌍</div>
+                <p class="no-results-title" id="emptyTitle">Nada por aqui ainda</p>
+                <p id="emptyText">Crie a primeira ficha no editor.</p>
+                <a class="btn btn-primary" href="editor.html#mundo">Abrir o editor</a>
+            </div>
+
+            <div class="world-empty" id="worldError" role="alert" hidden>
+                <div class="big" aria-hidden="true">⚠️</div>
+                <p class="no-results-title">Não foi possível carregar o mundo</p>
+                <p>Verifique sua conexão e tente de novo.</p>
+                <button type="button" class="btn" id="retryWorld">Tentar novamente</button>
+            </div>
+        </main>
+
+        <footer class="site-footer">
+            <p class="footer-note">⚔️ Character Codex · <a class="footer-link" href="editor.html#mundo">Editar o mundo</a></p>
+        </footer>
+    </div>
+
+    <div class="modal" id="entityModal" aria-hidden="true">
+        <div class="modal-content" id="entityContent" role="dialog" aria-modal="true" aria-labelledby="entityTitle">
+            <button type="button" class="close-btn" id="entityClose" aria-label="Fechar">×</button>
+            <div class="modal-body" id="entityBody"></div>
+        </div>
+    </div>
+
+    <script src="shared.js"></script>
+    <script>
+        const { escapeHtml, WORLD_TYPES } = Codex;
+        let world = Codex.emptyWorld();
+        let characters = [];
+        let activeType = 'places';
+        let lastFocus = null;
+
+        Codex.renderNav('mundo');
+
+        function typeBySlug(slug) {
+            return WORLD_TYPES.find(t => t.slug === slug) || null;
+        }
+
+        function accentFor(typeKey, e) {
+            if (typeKey === 'items' && e.rarity) return Codex.rarity(e.rarity).color;
+            if (typeKey === 'factions' && e.color) return e.color;
+            if (typeKey === 'creatures') return ['#4CAF50', '#8BC34A', '#FF9800', '#F44336', '#8B00FF'][Math.max(0, Math.min(4, (Number(e.danger) || 1) - 1))];
+            return { places: '#4ecdc4', items: '#45b7d1', factions: '#8b5cf6', creatures: '#ff6b6b' }[typeKey];
+        }
+
+        function metaLine(typeKey, e) {
+            if (typeKey === 'places') return e.region ? `📍 ${e.region}` : '';
+            if (typeKey === 'items') return [e.kind, e.rarity ? Codex.rarity(e.rarity).label : ''].filter(Boolean).join(' · ');
+            if (typeKey === 'factions') return e.motto ? `“${e.motto}”` : '';
+            if (typeKey === 'creatures') return e.danger ? `Perigo: ${'☠️'.repeat(Math.max(1, Math.min(5, Number(e.danger))))}` : '';
+            return '';
+        }
+
+        function renderTabs() {
+            document.getElementById('typeTabs').innerHTML = WORLD_TYPES.map(t => `
+                <button type="button" class="type-tab" role="tab" id="tab-${t.slug}" aria-controls="worldGrid"
+                    aria-selected="${t.key === activeType}" tabindex="${t.key === activeType ? 0 : -1}" data-type="${t.key}">
+                    <span aria-hidden="true">${t.icon}</span> ${t.label} <span class="count">${world[t.key].length}</span>
+                </button>`).join('');
+            document.getElementById('worldGrid').setAttribute('aria-labelledby', `tab-${Codex.typeOf(activeType).slug}`);
+        }
+
+        function renderGrid() {
+            const type = Codex.typeOf(activeType);
+            const term = document.getElementById('worldSearch').value.trim().toLowerCase();
+            const all = world[activeType];
+            const list = all.filter(e => !term || (e.name || '').toLowerCase().includes(term) || (e.summary || '').toLowerCase().includes(term));
+            const grid = document.getElementById('worldGrid');
+            const empty = document.getElementById('worldEmpty');
+            document.getElementById('worldCount').innerHTML = all.length
+                ? `<strong>${list.length}</strong> de ${all.length} · ${type.label}`
+                : '';
+            if (!list.length) {
+                grid.innerHTML = '';
+                empty.hidden = false;
+                document.getElementById('emptyIcon').textContent = type.icon;
+                document.getElementById('emptyTitle').textContent = all.length ? 'Nada encontrado' : `Nenhum ${type.singular.toLowerCase()} ainda`;
+                document.getElementById('emptyText').textContent = all.length
+                    ? 'Tente outro nome.'
+                    : `Crie ${type.key === 'factions' ? 'a primeira facção' : type.key === 'creatures' ? 'a primeira criatura' : `o primeiro ${type.singular.toLowerCase()}`} no editor.`;
+                return;
+            }
+            empty.hidden = true;
+            grid.innerHTML = list.map((e, i) => `
+                <button type="button" class="entity-card" data-id="${escapeHtml(e.id)}" style="--i: ${i}; --accent: ${accentFor(activeType, e)}">
+                    <span class="entity-art">
+                        ${e.image ? `<img src="${escapeHtml(e.image)}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${escapeHtml(e.emoji || type.icon)}'))">` : `<span aria-hidden="true">${escapeHtml(e.emoji || type.icon)}</span>`}
+                        <span class="entity-type-chip">${type.icon} ${type.singular}</span>
+                    </span>
+                    <span class="entity-body">
+                        <span class="entity-name">${escapeHtml(e.name)}</span>
+                        ${metaLine(activeType, e) ? `<span class="entity-meta">${escapeHtml(metaLine(activeType, e))}</span>` : ''}
+                        ${e.summary ? `<span class="entity-summary">${escapeHtml(e.summary)}</span>` : ''}
+                    </span>
+                </button>`).join('');
+        }
+
+        function setType(typeKey, focusTab) {
+            activeType = typeKey;
+            renderTabs();
+            renderGrid();
+            if (focusTab) document.getElementById(`tab-${Codex.typeOf(typeKey).slug}`).focus();
+            try { history.replaceState(null, '', `#${Codex.typeOf(typeKey).slug}`); } catch {}
+        }
+
+        function personChip(c) {
+            return `<a class="person-chip" href="${Codex.characterUrl(c.id)}">
+                <span class="av">${c.image ? `<img src="${escapeHtml(c.image)}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${escapeHtml(c.emoji || '👤')}'))">` : escapeHtml(c.emoji || '👤')}</span>
+                ${escapeHtml(c.name.trim())}
+            </a>`;
+        }
+
+        function entityChip(typeKey, e) {
+            const t = Codex.typeOf(typeKey);
+            return `<a class="world-chip" href="${Codex.entityUrl(typeKey, e.id)}"><span aria-hidden="true">${escapeHtml(e.emoji || t.icon)}</span> ${escapeHtml(e.name)}</a>`;
+        }
+
+        function section(title, icon, html, emptyText) {
+            return `<section class="entity-section">
+                <h3><span aria-hidden="true">${icon}</span> ${title}</h3>
+                ${html || `<p class="none-note">${emptyText}</p>`}
+            </section>`;
+        }
+
+        function openEntity(typeKey, id) {
+            const e = Codex.findEntity(world, typeKey, id);
+            if (!e) return;
+            const type = Codex.typeOf(typeKey);
+            const modal = document.getElementById('entityModal');
+            const content = document.getElementById('entityContent');
+            if (!modal.classList.contains('active')) lastFocus = document.activeElement;
+            content.style.setProperty('--rarity-color', accentFor(typeKey, e));
+
+            const rows = [];
+            if (typeKey === 'places' && e.region) rows.push(['Região', escapeHtml(e.region)]);
+            if (typeKey === 'items') {
+                if (e.kind) rows.push(['Tipo', escapeHtml(e.kind)]);
+                if (e.rarity) rows.push(['Raridade', `<span class="rarity-badge rarity-${escapeHtml(e.rarity)}">${escapeHtml(Codex.rarity(e.rarity).label)}</span>`]);
+                if (e.power) rows.push(['Poder', escapeHtml(e.power)]);
+            }
+            if (typeKey === 'creatures') {
+                if (e.danger) rows.push(['Perigo', `<span class="danger" aria-label="${e.danger} de 5">${'☠️'.repeat(Math.max(1, Math.min(5, Number(e.danger))))}</span>`]);
+                const hab = e.habitat ? Codex.findEntity(world, 'places', e.habitat) : null;
+                if (hab) rows.push(['Habitat', `<a href="${Codex.entityUrl('places', hab.id)}">${escapeHtml(hab.name)}</a>`]);
+            }
+
+            let extra = '';
+            const linked = Codex.charactersLinkedTo(characters, typeKey, e.id);
+            if (typeKey === 'places') {
+                extra += section('Quem vive aqui', '👥', linked.map(personChip).join('') && `<div class="chip-list">${linked.map(personChip).join('')}</div>`, 'Nenhum personagem ligado a este local ainda.');
+                const creatures = world.creatures.filter(c => c.habitat === e.id);
+                extra += section('Criaturas', '🐉', creatures.length && `<div class="chip-list">${creatures.map(c => entityChip('creatures', c)).join('')}</div>`, 'Nenhuma criatura registrada aqui.');
+            }
+            if (typeKey === 'items') extra += section('Quem usa', '🧙', linked.length && `<div class="chip-list">${linked.map(personChip).join('')}</div>`, 'Ninguém usa este item ainda.');
+            if (typeKey === 'factions') extra += section('Membros', '🛡️', linked.length && `<div class="chip-list">${linked.map(personChip).join('')}</div>`, 'Nenhum membro ainda.');
+
+            const hasPin = typeKey === 'places' && Number.isFinite(Number(e.x)) && Number.isFinite(Number(e.y)) && e.x !== '' && e.y !== '';
+
+            document.getElementById('entityBody').innerHTML = `
+                <div class="entity-hero">
+                    <div class="entity-hero-art">${e.image ? `<img src="${escapeHtml(e.image)}" alt="${escapeHtml(e.name)}" onerror="this.replaceWith(document.createTextNode('${escapeHtml(e.emoji || type.icon)}'))">` : `<span aria-hidden="true">${escapeHtml(e.emoji || type.icon)}</span>`}</div>
+                    <div>
+                        <span class="entity-kicker"><span aria-hidden="true">${type.icon}</span> ${type.singular}</span>
+                        <h2 id="entityTitle">${escapeHtml(e.name)}</h2>
+                        ${typeKey === 'factions' && e.motto ? `<p class="motto">“${escapeHtml(e.motto)}”</p>` : ''}
+                        ${e.summary ? `<p class="entity-summary-lg">${escapeHtml(e.summary)}</p>` : ''}
+                        ${rows.length ? `<dl class="meta-list">${rows.map(([k, v]) => `<div class="meta-row"><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}
+                        ${hasPin ? `<p style="margin-top: 12px;"><a class="btn btn-sm btn-primary" href="mapa.html#local/${encodeURIComponent(e.id)}"><span aria-hidden="true">🗺️</span> Ver no mapa</a></p>` : ''}
+                    </div>
+                </div>
+                ${e.description ? `<div class="story-content">${Codex.paragraphs(e.description)}</div>` : ''}
+                ${extra}
+            `;
+            modal.classList.add('active');
+            modal.setAttribute('aria-hidden', 'false');
+            document.body.classList.add('modal-open');
+            document.getElementById('entityBody').scrollTop = 0;
+            document.getElementById('entityClose').focus({ preventScroll: true });
+            Codex.rarityFx(content, typeKey === 'items' ? e.rarity : '');
+            try { history.replaceState(null, '', `#${type.slug}/${encodeURIComponent(e.id)}`); } catch {}
+        }
+
+        function closeEntity() {
+            const modal = document.getElementById('entityModal');
+            if (!modal.classList.contains('active')) return;
+            modal.classList.remove('active');
+            modal.setAttribute('aria-hidden', 'true');
+            document.body.classList.remove('modal-open');
+            document.getElementById('entityContent').classList.remove('fx-pulse');
+            try { history.replaceState(null, '', `#${Codex.typeOf(activeType).slug}`); } catch {}
+            if (lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
+        }
+
+        function routeFromHash() {
+            const [slug, rawId] = location.hash.replace(/^#/, '').split('/');
+            const type = typeBySlug(slug);
+            if (!type) return;
+            if (type.key !== activeType) setType(type.key);
+            if (rawId) openEntity(type.key, decodeURIComponent(rawId));
+        }
+
+        // Eventos
+        document.getElementById('typeTabs').addEventListener('click', e => {
+            const tab = e.target.closest('[data-type]');
+            if (tab) setType(tab.dataset.type);
+        });
+        document.getElementById('typeTabs').addEventListener('keydown', e => {
+            const keys = WORLD_TYPES.map(t => t.key);
+            const i = keys.indexOf(activeType);
+            let n = null;
+            if (e.key === 'ArrowRight') n = (i + 1) % keys.length;
+            if (e.key === 'ArrowLeft') n = (i - 1 + keys.length) % keys.length;
+            if (n !== null) { e.preventDefault(); setType(keys[n], true); }
+        });
+        document.getElementById('worldSearch').addEventListener('input', renderGrid);
+        document.getElementById('worldGrid').addEventListener('click', e => {
+            const card = e.target.closest('[data-id]');
+            if (card) openEntity(activeType, card.dataset.id);
+        });
+        document.getElementById('entityClose').addEventListener('click', closeEntity);
+        document.getElementById('entityModal').addEventListener('click', e => { if (e.target.id === 'entityModal') closeEntity(); });
+        document.getElementById('entityBody').addEventListener('click', e => {
+            // Links para outras fichas do mundo abrem aqui mesmo
+            const a = e.target.closest('a[href^="mundo.html#"]');
+            if (!a) return;
+            e.preventDefault();
+            const [slug, id] = a.getAttribute('href').split('#')[1].split('/');
+            const t = typeBySlug(slug);
+            if (t) { if (t.key !== activeType) setType(t.key); openEntity(t.key, decodeURIComponent(id)); }
+        });
+        document.addEventListener('keydown', e => {
+            const modal = document.getElementById('entityModal');
+            if (!modal.classList.contains('active')) return;
+            if (e.key === 'Escape') { e.preventDefault(); closeEntity(); return; }
+            if (e.key === 'Tab') {
+                const items = [...modal.querySelectorAll('button, a[href], [tabindex]:not([tabindex="-1"])')].filter(el => el.offsetParent !== null);
+                if (!items.length) return;
+                const first = items[0], last = items[items.length - 1];
+                if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+                else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+            }
+        });
+        window.addEventListener('hashchange', routeFromHash);
+        document.getElementById('retryWorld').addEventListener('click', load);
+
+        async function load() {
+            document.getElementById('worldError').hidden = true;
+            document.getElementById('worldGrid').innerHTML = '<p class="busy-line">Carregando…</p>';
+            try {
+                const [w, c] = await Promise.all([
+                    Codex.loadJSON('./world.json', Codex.emptyWorld()),
+                    Codex.loadJSON('./characters.json', [])
+                ]);
+                world = Codex.normalizeWorld(w);
+                characters = Array.isArray(c) ? c : [];
+            } catch {
+                document.getElementById('worldGrid').innerHTML = '';
+                document.getElementById('worldError').hidden = false;
+                return;
+            }
+            // Abre na primeira aba que tiver fichas
+            const firstWithItems = WORLD_TYPES.find(t => world[t.key].length);
+            activeType = firstWithItems ? firstWithItems.key : 'places';
+            renderTabs();
+            renderGrid();
+            routeFromHash();
+        }
+        load();
+    </script>
+</body>
+</html>

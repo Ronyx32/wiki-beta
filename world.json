@@ -1,0 +1,32 @@
+{
+  "map": {
+    "image": ""
+  },
+  "places": [
+    {
+      "id": "academia-arcana",
+      "name": "Academia Arcana",
+      "image": "",
+      "emoji": "🏰",
+      "summary": "A renomada academia onde Luna Silvermoon estudou.",
+      "description": "Luna Silvermoon estudou na Academia Arcana, onde se tornou a aluna mais promissora em décadas.\n\nSeus feitiços de proteção salvaram a academia de um ataque de dragões sombrios.",
+      "region": "",
+      "x": 38,
+      "y": 46
+    }
+  ],
+  "items": [],
+  "factions": [],
+  "creatures": [
+    {
+      "id": "dragoes-sombrios",
+      "name": "Dragões sombrios",
+      "image": "",
+      "emoji": "🐉",
+      "summary": "Atacaram a Academia Arcana.",
+      "description": "Os dragões sombrios atacaram a Academia Arcana. Os feitiços de proteção de Luna Silvermoon salvaram a academia.",
+      "danger": 4,
+      "habitat": ""
+    }
+  ]
+}
