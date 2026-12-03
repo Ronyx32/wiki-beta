@@ -303,6 +303,15 @@
                 el.style.setProperty('--rx', `${(0.5 - py) * strength}deg`);
             }
         }
+        // Vira a carta sempre com a animação completa
+        function flipCard(el) {
+            if (!el) return;
+            el.classList.remove('is-pressing');
+            el.classList.add('is-flipping');
+            el.classList.toggle('is-flipped');
+            clearTimeout(el._flipTimer);
+            el._flipTimer = setTimeout(() => el.classList.remove('is-flipping'), 650);
+        }
         function untilt(el) {
             if (tiltFrame) { cancelAnimationFrame(tiltFrame); tiltFrame = null; }
             el.classList.remove('is-live');
@@ -341,8 +350,7 @@
             press.timer = setTimeout(() => {
                 if (!press || press.el !== card) return;
                 press.flipped = true;
-                card.classList.remove('is-pressing');
-                card.classList.toggle('is-flipped');
+                flipCard(card);
                 if (navigator.vibrate) navigator.vibrate(15);
             }, 450);
         });
@@ -365,7 +373,7 @@
             const card = e.target.closest('.tcg');
             if (!card) return;
             if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openViewer(shown.findIndex(c => c.key === card.dataset.key)); }
-            if (e.key.toLowerCase() === 'v') card.classList.toggle('is-flipped');
+            if (e.key.toLowerCase() === 'v') flipCard(card);
         });
 
         document.getElementById('cardFilters').addEventListener('click', e => {
@@ -418,8 +426,7 @@
         }
 
         function flip() {
-            const big = viewer.querySelector('.tcg');
-            if (big) big.classList.toggle('is-flipped');
+            flipCard(viewer.querySelector('.viewer-stage .tcg'));
         }
         function step(delta) {
             if (shown.length < 2) return;
