@@ -82,7 +82,7 @@
     "id": 2,
     "name": "Luna Silvermoon",
     "rarity": "comum",
-    "image": "./images/luna.jpg",
+    "image": "",
     "emoji": "🌙",
     "stats": {
       "power": 10,

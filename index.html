@@ -6,6 +6,20 @@
     <meta name="description" content="Character Codex — enciclopédia de personagens com fichas, histórias, habilidades e relações.">
     <meta name="theme-color" content="#0a0e27">
     <title>Character Codex - Enciclopédia de Personagens</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="icon" href="icon-32.png" sizes="32x32" type="image/png">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Character Codex">
+    <meta property="og:locale" content="pt_BR">
+    <meta property="og:title" content="Character Codex - Enciclopédia de Personagens">
+    <meta property="og:description" content="Character Codex — enciclopédia de personagens com fichas, histórias, habilidades e relações.">
+    <meta property="og:url" content="https://ronyx32.github.io/wiki-beta/">
+    <meta property="og:image" content="https://ronyx32.github.io/wiki-beta/og-image.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Character Codex: cartas com a arte dos personagens">
+    <meta name="twitter:card" content="summary_large_image">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
@@ -37,7 +51,7 @@
                     <label for="searchInput">Buscar</label>
                     <div class="field">
                         <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                        <input type="search" id="searchInput" placeholder="Nome do personagem..." autocomplete="off" enterkeyhint="search">
+                        <input type="search" id="searchInput" placeholder="Personagem…" autocomplete="off" enterkeyhint="search">
                         <button type="button" class="clear-search" id="clearSearch" aria-label="Limpar busca" hidden>×</button>
                     </div>
                 </div>
@@ -280,7 +294,8 @@
         }
 
         function imageFallback(char) {
-            return `<span class="image-fallback"><span aria-hidden="true">${char.emoji || '👤'}</span><small>Imagem indisponível</small></span>`;
+            // "Imagem indisponível" só quando havia uma imagem e ela não carregou
+            return `<span class="image-fallback"><span aria-hidden="true">${char.emoji || '👤'}</span>${char.image ? '<small>Imagem indisponível</small>' : ''}</span>`;
         }
 
         // Chamado pelo onerror/onload das imagens (estado de carregamento e erro)
@@ -289,6 +304,13 @@
         }
 
         function handleImgError(img, id) {
+            // Miniatura ainda não existe: usa a foto grande
+            const full = img.dataset.full;
+            if (full && img.getAttribute('src') !== full) {
+                if (img.parentElement.style.getPropertyValue('--img')) img.parentElement.style.setProperty('--img', `url('${full}')`);
+                img.src = full;
+                return;
+            }
             const char = characters.find(c => c.id === id);
             const holder = img.parentElement;
             holder.classList.remove('is-loading');
@@ -298,8 +320,13 @@
                 : imageFallback(char || {});
         }
 
+        // Versão leve (images/thumbs/) quando existir; a foto grande fica de reserva
+        function lightSrc(src) {
+            return Codex.thumbFor(src) || src;
+        }
+
         function imageMarkup(char) {
-            return `<img src="${escapeHtml(char.image)}" alt="" loading="lazy" decoding="async" onload="handleImgLoad(this)" onerror="handleImgError(this, ${char.id})">`;
+            return `<img src="${escapeHtml(lightSrc(char.image))}" data-full="${escapeHtml(char.image)}" alt="" loading="lazy" decoding="async" onload="handleImgLoad(this)" onerror="handleImgError(this, ${char.id})">`;
         }
 
         // ========================================
@@ -360,7 +387,7 @@
 
             grid.innerHTML = filtered.map((char, index) => `
                 <article class="character-card rarity-${char.rarity}" style="--i: ${index}" onclick="openCharacter(${char.id})">
-                    <div class="character-image${char.image ? ' is-loading' : ''}" ${char.image ? `style="--img: url('${escapeHtml(char.image)}')"` : ''}>
+                    <div class="character-image${char.image ? ' is-loading' : ''}" ${char.image ? `style="--img: url('${escapeHtml(lightSrc(char.image))}')"` : ''}>
                         ${char.image ? imageMarkup(char) : imageFallback(char)}
                     </div>
                     <div class="character-info">
@@ -415,7 +442,7 @@
             content.style.setProperty('--rarity-color', getRarityColor(view.rarity));
             const modalImage = document.getElementById('modalImage');
             if (view.image) {
-                modalImage.innerHTML = `<img src="${escapeHtml(view.image)}" alt="${escapeHtml(currentCharacter.name.trim())}" onerror="handleImgError(this, ${currentCharacter.id})">`;
+                modalImage.innerHTML = `<img src="${escapeHtml(lightSrc(view.image))}" data-full="${escapeHtml(view.image)}" alt="${escapeHtml(currentCharacter.name.trim())}" onerror="handleImgError(this, ${currentCharacter.id})">`;
             } else {
                 modalImage.innerHTML = `<span aria-hidden="true">${currentCharacter.emoji || '👤'}</span>`;
             }
@@ -972,10 +999,12 @@
             if (!items.length) return;
 
             const track = document.getElementById('galleryTrack');
+            // As fotos grandes só carregam quando chegam perto da tela (ver loadNearbySlides);
+            // o fundo desfocado usa a miniatura, que é bem mais leve
             track.innerHTML = items.map((item, i) => `
-                <figure class="gallery-slide" style="--img: url('${escapeHtml(item.src)}')">
+                <figure class="gallery-slide" style="--img: url('${escapeHtml(lightSrc(item.src))}')">
                     <button type="button" class="gallery-open" data-index="${i}" aria-label="Ampliar foto ${i + 1} de ${items.length}">
-                        <img src="${escapeHtml(item.src)}" alt="${escapeHtml(item.caption || `${name} — foto ${i + 1}`)}" ${i === 0 ? '' : 'loading="lazy"'} decoding="async" onerror="handleGalleryError(${i})">
+                        <img data-src="${escapeHtml(item.src)}" alt="${escapeHtml(item.caption || `${name} — foto ${i + 1}`)}" decoding="async" onerror="handleGalleryError(${i})">
                     </button>
                 </figure>
             `).join('');
@@ -989,10 +1018,18 @@
             thumbs.hidden = !many;
             thumbs.innerHTML = many ? items.map((item, i) => `
                 <button type="button" class="gallery-thumb" data-index="${i}" aria-label="Ver foto ${i + 1} de ${items.length}">
-                    <img src="${escapeHtml(item.src)}" alt="" loading="lazy" decoding="async">
+                    <img src="${escapeHtml(lightSrc(item.src))}" data-full="${escapeHtml(item.src)}" alt="" loading="lazy" decoding="async" onerror="if (this.getAttribute('src') !== this.dataset.full) this.src = this.dataset.full">
                 </button>
             `).join('') : '';
             updateGalleryUi();
+        }
+
+        // Carrega a foto atual e as vizinhas (para deslizar sem esperar)
+        function loadNearbySlides() {
+            const slides = document.querySelectorAll('#galleryTrack .gallery-slide img[data-src]');
+            slides.forEach((img, i) => {
+                if (Math.abs(i - galleryState.index) <= 1 && !img.getAttribute('src')) img.src = img.dataset.src;
+            });
         }
 
         // Foto que não carrega sai da galeria
@@ -1006,6 +1043,7 @@
 
         function updateGalleryUi() {
             const { items, index } = galleryState;
+            loadNearbySlides();
             document.getElementById('galleryCount').textContent = `${index + 1} / ${items.length}`;
             document.getElementById('galleryCaption').textContent = items[index] ? items[index].caption : '';
             document.getElementById('galleryPrev').disabled = index === 0;
