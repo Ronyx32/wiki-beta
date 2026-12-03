@@ -207,13 +207,49 @@
     },
     "gallery": [
       {
-        "src": "./images/pralaya-ato-1-mwsh434q-g1.jpg"
-      },
-      {
         "src": "./images/pralaya-ato-1-mwsh434q-g2.jpg"
       },
       {
         "src": "./images/pralaya-ato-1-mwsh434q-g3.jpg"
+      }
+    ],
+    "forms": [
+      {
+        "name": "Despertar da Calamidade Ato 2",
+        "stats": {
+          "power": 95,
+          "defense": 97,
+          "speed": 84,
+          "intelligence": 94,
+          "magic": 83,
+          "stamina": 91
+        },
+        "image": "./images/pralaya-ato-1-mx8503xs-f1.jpg",
+        "aura": "#5c0701",
+        "theme": {
+          "youtube": "https://www.youtube.com/watch?v=H35din6_CLA",
+          "title": "Despertar Ato 2"
+        },
+        "gallery": [
+          {
+            "src": "./images/pralaya-ato-1-mx8503xs-f1-g1.jpg"
+          },
+          {
+            "src": "./images/pralaya-ato-1-mx8503xs-f1-g2.jpg"
+          },
+          {
+            "src": "./images/pralaya-ato-1-mx8503xs-f1-g3.jpg"
+          },
+          {
+            "src": "./images/pralaya-ato-1-mx8503xs-f1-g4.jpg"
+          },
+          {
+            "src": "./images/pralaya-ato-1-mx8503xs-f1-g5.jpg"
+          },
+          {
+            "src": "./images/pralaya-ato-1-mx8503xs-f1-g6.jpg"
+          }
+        ]
       }
     ]
   },
