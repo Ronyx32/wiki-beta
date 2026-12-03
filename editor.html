@@ -1170,6 +1170,38 @@
                     </div>
                 </div>
 
+                <div class="panel">
+                    <span class="field-label">Galeria de fotos <span class="opt">(opcional, até 12)</span></span>
+                    <p class="field-hint" style="margin-bottom: 8px;">Fotos extras que aparecem em destaque na ficha.</p>
+                    <div class="gallery-edit-list" id="e-gallery-list"></div>
+                    <label class="add-btn gallery-add" id="e-gallery-add">
+                        <input type="file" id="e-gallery-files" accept="image/*" multiple>
+                        ＋ Adicionar fotos à galeria
+                    </label>
+                    <div class="busy" id="e-gallery-busy" role="status" hidden><span class="spinner" aria-hidden="true"></span><span id="e-gallery-busy-text"></span></div>
+                    <div class="notice error" id="e-gallery-error" role="alert" hidden></div>
+                </div>
+
+                <div class="panel">
+                    <span class="field-label">🎵 Tema musical <span class="opt">(opcional)</span></span>
+                    <p class="field-hint" style="margin-bottom: 8px;">Toca quando alguém abre a ficha, igual aos personagens.</p>
+                    <div class="field-block">
+                        <label class="field-label" for="e-yt">Link do YouTube</label>
+                        <input type="url" id="e-yt" autocomplete="off" spellcheck="false" inputmode="url" placeholder="https://www.youtube.com/watch?v=… ou https://youtu.be/…" aria-describedby="e-yt-feedback">
+                        <p class="field-hint" id="e-yt-feedback" aria-live="polite"></p>
+                    </div>
+                    <div class="two-cols">
+                        <div class="field-block">
+                            <label class="field-label" for="e-yt-title">Nome da música <span class="opt">(opcional)</span></label>
+                            <input type="text" id="e-yt-title" maxlength="80" autocomplete="off" placeholder="Ex.: Salões da Academia">
+                        </div>
+                        <div class="field-block">
+                            <label class="field-label" for="e-yt-artist">Artista <span class="opt">(opcional)</span></label>
+                            <input type="text" id="e-yt-artist" maxlength="80" autocomplete="off">
+                        </div>
+                    </div>
+                </div>
+
                 <div class="panel" id="entityTypeFields"></div>
 
                 <div class="notice" id="entityNotice" role="status" hidden></div>
@@ -3269,8 +3301,19 @@
                 type: typeKey,
                 origId: existing ? existing.id : null,
                 data: existing ? JSON.parse(JSON.stringify(existing)) : { name: '', emoji: '', summary: '', description: '' },
-                image: existing && existing.image ? { kind: 'existing', src: existing.image, dataUrl: '', ext: 'jpg' } : { kind: 'none', src: '', dataUrl: '', ext: 'jpg' }
+                image: existing && existing.image ? { kind: 'existing', src: existing.image, dataUrl: '', ext: 'jpg' } : { kind: 'none', src: '', dataUrl: '', ext: 'jpg' },
+                mapImage: existing && existing.map ? { kind: 'existing', src: existing.map, dataUrl: '', ext: 'jpg' } : { kind: 'none', src: '', dataUrl: '', ext: 'jpg' },
+                gallery: (existing && Array.isArray(existing.gallery) ? existing.gallery : [])
+                    .map(g => typeof g === 'string' ? { src: g } : g).filter(g => g && g.src)
+                    .map(g => ({ kind: 'existing', src: g.src, caption: g.caption || '' }))
             };
+            const th = (existing && existing.theme) || {};
+            $('#e-yt').value = th.youtube || '';
+            $('#e-yt-title').value = th.title || '';
+            $('#e-yt-artist').value = th.artist || '';
+            updateEntityYt();
+            $('#e-gallery-error').hidden = true;
+            renderEntityGallery();
             $('#entityHeading').textContent = existing ? `Editar: ${existing.name}` : `${typeKey === 'factions' || typeKey === 'creatures' ? 'Nova' : 'Novo'} ${type.singular.toLowerCase()}`;
             $('#entityLead').textContent = `${type.icon} ${type.label}`;
             $('#e-name').value = ent.data.name || '';
@@ -3301,11 +3344,34 @@
             const d = ent.data;
             const box = $('#entityTypeFields');
             if (ent.type === 'places') {
+                const blocked = new Set(ent.origId ? [ent.origId, ...descendantsOf(w, ent.origId)] : []);
+                const parentOptions = w.places.filter(p => !blocked.has(p.id));
+                const parentPlace = d.parent ? w.places.find(p => p.id === d.parent) : null;
+                const mapSrc = ent.mapImage.kind === 'upload' ? ent.mapImage.dataUrl : ent.mapImage.src;
                 box.innerHTML = `
-                    <div class="field-block">
-                        <label class="field-label" for="e-region">Região <span class="opt">(opcional)</span></label>
-                        <input type="text" id="e-region" data-ent="region" value="${escapeHtml(d.region || '')}" maxlength="60" placeholder="Ex.: Reino do Norte">
+                    <div class="two-cols">
+                        <div class="field-block">
+                            <label class="field-label" for="e-region">Região <span class="opt">(opcional)</span></label>
+                            <input type="text" id="e-region" data-ent="region" value="${escapeHtml(d.region || '')}" maxlength="60" placeholder="Ex.: Reino do Norte">
+                        </div>
+                        <div class="field-block">
+                            <label class="field-label" for="e-parent">Fica dentro de <span class="opt">(opcional)</span></label>
+                            <select id="e-parent"><option value="">Nenhum lugar (mapa do universo)</option>${parentOptions.map(p => `<option value="${escapeHtml(p.id)}" ${d.parent === p.id ? 'selected' : ''}>${escapeHtml(p.emoji || '🏰')} ${escapeHtml(p.name)}</option>`).join('')}</select>
+                        </div>
                     </div>
+                    <div class="field-block">
+                        <span class="field-label">Mapa deste lugar <span class="opt">(opcional: quem visita pode "entrar" aqui)</span></span>
+                        <div class="form-image-row">
+                            <div class="form-thumb">${mapSrc ? `<img src="${escapeHtml(mapSrc)}" alt="">` : '<span aria-hidden="true">🗺️</span>'}</div>
+                            <div class="actions-row">
+                                <label class="btn btn-sm file-btn">${mapSrc ? 'Trocar mapa' : 'Enviar mapa'}<input type="file" accept="image/*" id="e-map"></label>
+                                ${mapSrc ? '<button type="button" class="btn btn-sm btn-ghost" id="e-map-remove">Remover mapa</button>' : ''}
+                            </div>
+                        </div>
+                        <p class="field-hint">Ex.: a planta da Academia, com salas e pátios. Os lugares que ficam dentro deste aparecem nele.</p>
+                    </div>
+                    <div class="field-block">
+                        <span class="field-label">Posição no mapa ${parentPlace ? `de ${escapeHtml(parentPlace.name)}` : 'do universo'} <span class="opt">(toque no mapa)</span></span>
                     <div class="field-block">
                         <span class="field-label">Posição no mapa <span class="opt">(toque no mapa)</span></span>
                         <div class="map-picker" id="placePicker"></div>
@@ -3362,10 +3428,30 @@
             return e && e.x !== '' && e.y !== '' && e.x != null && e.y != null && Number.isFinite(Number(e.x)) && Number.isFinite(Number(e.y));
         }
 
+        // Em qual mapa um lugar aparece: '' = universo, ou o id do lugar onde ele fica
+        function placeLevel(w, p) {
+            const par = p && p.parent ? w.places.find(x => x.id === p.parent && x.id !== p.id) : null;
+            return par ? par.id : '';
+        }
+        // Todos os lugares que ficam dentro de um lugar (em qualquer profundidade)
+        function descendantsOf(w, id) {
+            const out = [];
+            const queue = [id];
+            while (queue.length) {
+                const cur = queue.shift();
+                w.places.forEach(p => {
+                    if (p.parent === cur && !out.includes(p.id) && p.id !== id) { out.push(p.id); queue.push(p.id); }
+                });
+            }
+            return out;
+        }
+
         // Desenha o mapa (imagem ou céu estrelado) com os marcadores dos locais
         function drawPicker(el, w, editable) {
-            const image = mapDraft ? mapDraft.dataUrl : (w.map && w.map.image);
-            const others = w.places.filter(p => hasPos(p) && (!editable || !ent || ent.type !== 'places' || p.id !== ent.origId));
+            const levelId = editable && ent && ent.type === 'places' && ent.data.parent ? ent.data.parent : '';
+            const levelPlace = levelId ? w.places.find(p => p.id === levelId) : null;
+            const image = levelPlace ? levelPlace.map : (mapDraft ? mapDraft.dataUrl : (w.map && w.map.image));
+            const others = w.places.filter(p => hasPos(p) && placeLevel(w, p) === (levelPlace ? levelPlace.id : '') && (!editable || !ent || ent.type !== 'places' || p.id !== ent.origId));
             const mine = editable && hasPos(ent.data) ? [{ x: ent.data.x, y: ent.data.y, name: ent.data.name || 'Aqui', emoji: ent.data.emoji, active: true }] : [];
             const pins = [...others.map(p => ({ x: p.x, y: p.y, name: p.name, emoji: p.emoji })), ...mine];
             el.innerHTML = `<div class="picker-inner" ${editable ? 'role="button" tabindex="0" aria-label="Toque no mapa para posicionar o local"' : ''}>
@@ -3410,7 +3496,34 @@
                 t.style.setProperty('--fill', `${(Number(t.value) - 1) * 25}%`);
             }
         });
+        $('#entityTypeFields').addEventListener('change', async e => {
+            if (e.target.id === 'e-parent') {
+                ent.data.parent = e.target.value;
+                // A posição era no outro mapa: escolhe de novo no mapa novo
+                delete ent.data.x;
+                delete ent.data.y;
+                renderEntityTypeFields(worldData);
+                $('#e-parent').focus();
+                if ($('#pickerInfo')) $('#pickerInfo').textContent = 'Toque no mapa para marcar a nova posição.';
+            }
+            if (e.target.id === 'e-map') {
+                const file = e.target.files[0];
+                e.target.value = '';
+                if (!file) return;
+                try {
+                    ent.mapImage = Object.assign({ kind: 'upload', src: '' }, await processImageFile(file, 2400));
+                    renderEntityTypeFields(worldData);
+                } catch (error) {
+                    showNotice($('#entityNotice'), 'error', error.message);
+                }
+            }
+        });
         $('#entityTypeFields').addEventListener('click', e => {
+            if (e.target.id === 'e-map-remove') {
+                ent.mapImage = { kind: 'none', src: '', dataUrl: '', ext: 'jpg' };
+                renderEntityTypeFields(worldData);
+                return;
+            }
             if (e.target.id !== 'pickerClear') return;
             delete ent.data.x;
             delete ent.data.y;
@@ -3433,6 +3546,78 @@
             renderEntityImage();
         });
         $('#entityCancel').addEventListener('click', () => backToHome());
+
+        // 🖼️ galeria da ficha do mundo
+        function renderEntityGallery() {
+            const list = $('#e-gallery-list');
+            list.innerHTML = ent.gallery.map((g, i) => `
+                <div class="gallery-edit-item">
+                    <div class="thumb">
+                        <img src="${escapeHtml(g.kind === 'upload' ? g.dataUrl : g.src)}" alt="Foto ${i + 1} da galeria" onerror="this.outerHTML='<span class=&quot;field-hint&quot;>⚠️ não carregou</span>'">
+                        ${g.kind === 'upload' ? '<span class="badge-new">NOVA</span>' : ''}
+                    </div>
+                    <div class="tools">
+                        <input type="text" data-eg="${i}" value="${escapeHtml(g.caption || '')}" maxlength="120" placeholder="Legenda (opcional)" aria-label="Legenda da foto ${i + 1}">
+                        <button type="button" class="icon-btn danger" data-eg-remove="${i}" aria-label="Remover foto ${i + 1}">🗑️</button>
+                    </div>
+                    <div class="order">
+                        <button type="button" class="icon-btn" data-eg-move="${i}" data-dir="-1" aria-label="Mover foto ${i + 1} para trás" ${i === 0 ? 'disabled' : ''}>←</button>
+                        <button type="button" class="icon-btn" data-eg-move="${i}" data-dir="1" aria-label="Mover foto ${i + 1} para frente" ${i === ent.gallery.length - 1 ? 'disabled' : ''}>→</button>
+                    </div>
+                </div>`).join('');
+            $('#e-gallery-add').hidden = ent.gallery.length >= MAX_GALLERY;
+        }
+        $('#e-gallery-files').addEventListener('change', async e => {
+            const files = [...e.target.files];
+            e.target.value = '';
+            if (!files.length) return;
+            const room = MAX_GALLERY - ent.gallery.length;
+            const errors = [];
+            $('#e-gallery-error').hidden = true;
+            $('#e-gallery-busy').hidden = false;
+            const toAdd = files.slice(0, room);
+            for (let n = 0; n < toAdd.length; n++) {
+                $('#e-gallery-busy-text').textContent = `Preparando foto ${n + 1} de ${toAdd.length}…`;
+                try {
+                    ent.gallery.push(Object.assign({ kind: 'upload', src: '', caption: '' }, await processImageFile(toAdd[n])));
+                    renderEntityGallery();
+                } catch (error) {
+                    errors.push(`${toAdd[n].name}: ${error.message}`);
+                }
+            }
+            $('#e-gallery-busy').hidden = true;
+            if (files.length > room) errors.push(`Só cabem ${MAX_GALLERY} fotos; ${files.length - room} ficaram de fora.`);
+            if (errors.length) showNotice($('#e-gallery-error'), 'error', errors.join(' '));
+        });
+        $('#e-gallery-list').addEventListener('input', e => {
+            if (e.target.dataset.eg !== undefined) ent.gallery[Number(e.target.dataset.eg)].caption = e.target.value;
+        });
+        $('#e-gallery-list').addEventListener('click', e => {
+            const rm = e.target.closest('[data-eg-remove]');
+            const mv = e.target.closest('[data-eg-move]');
+            if (rm) { ent.gallery.splice(Number(rm.dataset.egRemove), 1); renderEntityGallery(); }
+            if (mv) {
+                const i = Number(mv.dataset.egMove), j = i + Number(mv.dataset.dir);
+                if (j < 0 || j >= ent.gallery.length) return;
+                [ent.gallery[i], ent.gallery[j]] = [ent.gallery[j], ent.gallery[i]];
+                renderEntityGallery();
+                const again = $(`[data-eg-move="${j}"][data-dir="${mv.dataset.dir}"]`) || $(`[data-eg-move="${j}"]`);
+                if (again) again.focus();
+            }
+        });
+
+        // 🎵 tema da ficha do mundo
+        function updateEntityYt() {
+            const text = $('#e-yt').value.trim();
+            const fb = $('#e-yt-feedback');
+            $('#e-yt').removeAttribute('aria-invalid');
+            if (!text) { fb.textContent = ''; return true; }
+            const info = parseYouTube(text);
+            fb.textContent = info ? '✅ Link do YouTube reconhecido.' : '⚠️ Não parece um link do YouTube.';
+            if (!info) $('#e-yt').setAttribute('aria-invalid', 'true');
+            return Boolean(info);
+        }
+        $('#e-yt').addEventListener('input', updateEntityYt);
 
         function backToHome() {
             showScreen('home');
@@ -3467,13 +3652,47 @@
                 summary: $('#e-summary').value.trim(),
                 description: $('#e-description').value.trim()
             });
+            if (!updateEntityYt()) {
+                showNotice($('#entityNotice'), 'error', 'O link da música não é do YouTube. Corrija ou apague o link.');
+                $('#e-yt').focus();
+                return;
+            }
             const images = [];
+            const stamp = Date.now().toString(36);
+            const base = `${type.slug}-${slugify(name)}-${stamp}`;
             if (ent.image.kind === 'upload') {
-                const fileName = `${type.slug}-${slugify(name)}-${Date.now().toString(36)}.${ent.image.ext}`;
-                images.push({ path: `${IMAGE_DIR}/${fileName}`, base64: ent.image.dataUrl.split(',')[1] });
+                const fileName = `${base}.${ent.image.ext}`;
+                pushImage(images, fileName, ent.image);
                 data.image = `./${IMAGE_DIR}/${fileName}`;
             } else {
                 data.image = ent.image.kind === 'none' ? '' : ent.image.src;
+            }
+            // Galeria
+            data.gallery = ent.gallery.map((g, i) => {
+                let src = g.src;
+                if (g.kind === 'upload') {
+                    const fileName = `${base}-g${i + 1}.${g.ext}`;
+                    pushImage(images, fileName, g);
+                    src = `./${IMAGE_DIR}/${fileName}`;
+                }
+                return g.caption && g.caption.trim() ? { src, caption: g.caption.trim() } : { src };
+            });
+            if (!data.gallery.length) delete data.gallery;
+            // Tema musical
+            const yt = $('#e-yt').value.trim();
+            if (yt) {
+                data.theme = { youtube: yt };
+                if ($('#e-yt-title').value.trim()) data.theme.title = $('#e-yt-title').value.trim();
+                if ($('#e-yt-artist').value.trim()) data.theme.artist = $('#e-yt-artist').value.trim();
+            } else delete data.theme;
+            // Lugar: mapa próprio
+            if (ent.type === 'places') {
+                if (ent.mapImage.kind === 'upload') {
+                    const fileName = `mapa-${slugify(name)}-${stamp}.${ent.mapImage.ext}`;
+                    images.push({ path: `${IMAGE_DIR}/${fileName}`, base64: ent.mapImage.dataUrl.split(',')[1] });
+                    data.map = `./${IMAGE_DIR}/${fileName}`;
+                } else if (ent.mapImage.kind === 'existing') data.map = ent.mapImage.src;
+                else delete data.map;
             }
             Object.keys(data).forEach(k => { if (data[k] === '' && !['image', 'name'].includes(k)) delete data[k]; });
 
@@ -3491,7 +3710,7 @@
                             const list = w[ent.type];
                             const idx = ent.origId ? list.findIndex(x => x.id === ent.origId) : -1;
                             const saved = Object.assign({}, idx >= 0 ? list[idx] : {}, data);
-                            ['x', 'y'].forEach(k => { if (!(k in data)) delete saved[k]; });
+                            ['x', 'y', 'gallery', 'theme', 'parent', 'map'].forEach(k => { if (!(k in data)) delete saved[k]; });
                             saved.id = idx >= 0 ? list[idx].id : uniqueId(list, slugify(name), null);
                             if (idx >= 0) list[idx] = saved; else list.push(saved);
                             return { data: w, result: saved };
@@ -3524,7 +3743,10 @@
                             apply(raw) {
                                 const nw = Codex.normalizeWorld(raw);
                                 nw[typeKey] = nw[typeKey].filter(x => x.id !== id);
-                                if (typeKey === 'places') nw.creatures.forEach(c => { if (c.habitat === id) delete c.habitat; });
+                                if (typeKey === 'places') {
+                                    nw.creatures.forEach(c => { if (c.habitat === id) delete c.habitat; });
+                                    nw.places.forEach(p => { if (p.parent === id) { delete p.parent; delete p.x; delete p.y; } });
+                                }
                                 return { data: nw, result: { id, deleted: true } };
                             }
                         },
@@ -3563,7 +3785,10 @@
                 <li class="char-row">
                     <span class="char-avatar" aria-hidden="true">${escapeHtml(p.emoji || '🏰')}</span>
                     <span style="min-width: 0;"><span class="char-name">${escapeHtml(p.name)}</span>
-                        <span class="field-hint" style="display: block; margin-top: 2px;">${hasPos(p) ? '📍 No mapa' : 'Sem posição'}</span></span>
+                        <span class="field-hint" style="display: block; margin-top: 2px;">${(() => {
+                            const par = placeLevel(w, p) ? w.places.find(x => x.id === p.parent) : null;
+                            return (hasPos(p) ? '📍 No mapa' : 'Sem posição') + (par ? ` de ${escapeHtml(par.name)}` : '') + (p.map ? ' · 🗺️ tem mapa próprio' : '');
+                        })()}</span></span>
                     <span class="char-actions"><button type="button" class="btn btn-sm" data-position="${escapeHtml(p.id)}">📍<span class="btn-text"> Posicionar</span></button></span>
                 </li>`).join('') : '<li class="empty-hint">Nenhum local ainda. Crie na aba Mundo.</li>';
         }

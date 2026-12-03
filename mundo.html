@@ -74,11 +74,15 @@
     <div class="modal" id="entityModal" aria-hidden="true">
         <div class="modal-content" id="entityContent" role="dialog" aria-modal="true" aria-labelledby="entityTitle">
             <button type="button" class="close-btn" id="entityClose" aria-label="Fechar">×</button>
-            <div class="modal-body" id="entityBody"></div>
+            <div class="modal-body" id="entityScroll">
+                <div id="entityBody"></div>
+                <section id="entityTheme" hidden></section>
+            </div>
         </div>
     </div>
 
     <script src="shared.js"></script>
+    <script src="media.js"></script>
     <script>
         const { escapeHtml, WORLD_TYPES } = Codex;
         let world = Codex.emptyWorld();
@@ -87,6 +91,11 @@
         let lastFocus = null;
 
         Codex.renderNav('mundo');
+
+        // 🎵 tema musical e 🖼️ galeria das fichas (media.js)
+        let openName = '';
+        const entityTheme = Codex.Media.createThemePlayer(document.getElementById('entityTheme'),
+            () => document.getElementById('entityModal').classList.contains('active'));
 
         function typeBySlug(slug) {
             return WORLD_TYPES.find(t => t.slug === slug) || null;
@@ -189,6 +198,8 @@
 
             const rows = [];
             if (typeKey === 'places' && e.region) rows.push(['Região', escapeHtml(e.region)]);
+            const parentPlace = typeKey === 'places' && e.parent ? Codex.findEntity(world, 'places', e.parent) : null;
+            if (parentPlace) rows.push(['Fica em', `<a href="${Codex.entityUrl('places', parentPlace.id)}">${escapeHtml(parentPlace.emoji || '🏰')} ${escapeHtml(parentPlace.name)}</a>`]);
             if (typeKey === 'items') {
                 if (e.kind) rows.push(['Tipo', escapeHtml(e.kind)]);
                 if (e.rarity) rows.push(['Raridade', `<span class="rarity-badge rarity-${escapeHtml(e.rarity)}">${escapeHtml(Codex.rarity(e.rarity).label)}</span>`]);
@@ -206,11 +217,14 @@
                 extra += section('Quem vive aqui', '👥', linked.map(personChip).join('') && `<div class="chip-list">${linked.map(personChip).join('')}</div>`, 'Nenhum personagem ligado a este local ainda.');
                 const creatures = world.creatures.filter(c => c.habitat === e.id);
                 extra += section('Criaturas', '🐉', creatures.length && `<div class="chip-list">${creatures.map(c => entityChip('creatures', c)).join('')}</div>`, 'Nenhuma criatura registrada aqui.');
+                const inside = world.places.filter(p => p.parent === e.id);
+                if (inside.length) extra += section('Lugares aqui dentro', '🚪', `<div class="chip-list">${inside.map(p => entityChip('places', p)).join('')}</div>`, '');
             }
             if (typeKey === 'items') extra += section('Quem usa', '🧙', linked.length && `<div class="chip-list">${linked.map(personChip).join('')}</div>`, 'Ninguém usa este item ainda.');
             if (typeKey === 'factions') extra += section('Membros', '🛡️', linked.length && `<div class="chip-list">${linked.map(personChip).join('')}</div>`, 'Nenhum membro ainda.');
 
             const hasPin = typeKey === 'places' && Number.isFinite(Number(e.x)) && Number.isFinite(Number(e.y)) && e.x !== '' && e.y !== '';
+            const canEnter = typeKey === 'places' && Boolean(e.map || world.places.some(p => p.parent === e.id));
 
             document.getElementById('entityBody').innerHTML = `
                 <div class="entity-hero">
@@ -221,18 +235,28 @@
                         ${typeKey === 'factions' && e.motto ? `<p class="motto">“${escapeHtml(e.motto)}”</p>` : ''}
                         ${e.summary ? `<p class="entity-summary-lg">${escapeHtml(e.summary)}</p>` : ''}
                         ${rows.length ? `<dl class="meta-list">${rows.map(([k, v]) => `<div class="meta-row"><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}
-                        ${hasPin ? `<p style="margin-top: 12px;"><a class="btn btn-sm btn-primary" href="mapa.html#local/${encodeURIComponent(e.id)}"><span aria-hidden="true">🗺️</span> Ver no mapa</a></p>` : ''}
+                        ${hasPin || canEnter ? `<p class="entity-map-links">
+                    ${hasPin ? `<a class="btn btn-sm btn-primary" href="mapa.html#local/${encodeURIComponent(e.id)}"><span aria-hidden="true">🗺️</span> Ver no mapa</a>` : ''}
+                    ${canEnter ? `<a class="btn btn-sm" href="mapa.html#dentro/${encodeURIComponent(e.id)}"><span aria-hidden="true">🚪</span> Entrar no mapa daqui</a>` : ''}
+                </p>` : ''}
                     </div>
                 </div>
+                <section id="entityGallery" hidden></section>
                 ${e.description ? `<div class="story-content">${Codex.paragraphs(e.description)}</div>` : ''}
                 ${extra}
             `;
+            // Galeria só quando há fotos extras (a principal já aparece no topo)
+            openName = e.name;
+            const hasGallery = Array.isArray(e.gallery) && e.gallery.length > 0;
+            Codex.Media.createGallery(document.getElementById('entityGallery'), () => openName)
+                .render(hasGallery ? Codex.Media.galleryItems(e) : []);
             modal.classList.add('active');
             modal.setAttribute('aria-hidden', 'false');
             document.body.classList.add('modal-open');
-            document.getElementById('entityBody').scrollTop = 0;
+            document.getElementById('entityScroll').scrollTop = 0;
             document.getElementById('entityClose').focus({ preventScroll: true });
             Codex.rarityFx(content, typeKey === 'items' ? e.rarity : '');
+            entityTheme.start(e);
             try { history.replaceState(null, '', `#${type.slug}/${encodeURIComponent(e.id)}`); } catch {}
         }
 
@@ -241,6 +265,7 @@
             if (!modal.classList.contains('active')) return;
             modal.classList.remove('active');
             modal.setAttribute('aria-hidden', 'true');
+            entityTheme.stop();
             document.body.classList.remove('modal-open');
             document.getElementById('entityContent').classList.remove('fx-pulse');
             try { history.replaceState(null, '', `#${Codex.typeOf(activeType).slug}`); } catch {}

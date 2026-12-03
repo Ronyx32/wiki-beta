@@ -455,3 +455,120 @@
     .map-layout { grid-template-columns: 1fr; }
     .map-view { height: 62vh; }
 }
+
+/* ==========================================================
+   🗺️ Mapa: níveis (mapas dentro do mapa), moradores e ficha no celular
+   ========================================================== */
+.map-trail {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    right: 70px;
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 4px;
+    width: fit-content;
+    max-width: calc(100% - 82px);
+    padding: 4px;
+    border-radius: 14px;
+    background: rgba(10, 14, 39, 0.85);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+.map-trail[hidden] { display: none; }
+.map-trail button {
+    min-height: 34px;
+    padding: 4px 10px;
+    border-radius: 10px;
+    border: 0;
+    background: transparent;
+    color: var(--text-2);
+    font-weight: 700;
+    font-size: 0.85rem;
+    cursor: pointer;
+}
+.map-trail button:hover { background: var(--surface-2); color: var(--text); }
+.map-trail button[aria-current] { color: var(--text); background: rgba(78, 205, 196, 0.14); }
+.map-trail .sep { color: var(--text-3); }
+
+/* Entrar num lugar: o mapa novo aparece com um zoom suave */
+.map-canvas.is-entering > .map-img,
+.map-canvas.is-entering > .map-stars { animation: mapEnter 0.5s var(--ease); }
+.map-canvas.is-entering .map-pin { animation: pinFade 0.5s var(--ease) both; }
+@keyframes pinFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mapEnter { from { opacity: 0; transform: scale(1.12); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+
+/* Lugar com mapa por dentro: anel tracejado girando no marcador */
+.map-pin.can-enter .pin-icon { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5), 0 0 0 3px rgba(255, 255, 255, 0.85), 0 0 0 6px rgba(255, 211, 107, 0.55); }
+
+/* Rostos de quem vive no lugar */
+.pin-faces {
+    position: absolute;
+    left: calc(50% + 14px);
+    top: -6px;
+    display: flex;
+    pointer-events: none;
+}
+.pin-faces .face {
+    width: 24px;
+    height: 24px;
+    margin-left: -8px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    background: #1b1e45;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    font-size: 0.75rem;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+.pin-faces .face:first-child { margin-left: 0; }
+.pin-faces .face img { width: 100%; height: 100%; object-fit: cover; }
+.pin-faces .face.more { background: var(--teal); color: #04211f; font-weight: 800; font-size: 0.65rem; }
+
+.map-panel .enter-btn { justify-self: start; border-color: rgba(255, 211, 107, 0.55); }
+.map-panel .link-btn { font-size: inherit; padding: 0; }
+.sheet-grab { display: none; }
+.entity-map-links { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* No celular e tablet, a ficha do lugar sobe por cima do mapa */
+@media (max-width: 900px) {
+    .map-view { scroll-margin-top: 72px; }
+    .map-panel {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 70;
+        max-height: 68vh;
+        max-height: 68dvh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        border-radius: 20px 20px 0 0;
+        border-width: 1px 0 0;
+        background: linear-gradient(180deg, #181b42, #0e1030);
+        box-shadow: 0 -14px 44px rgba(0, 0, 0, 0.6);
+        padding-bottom: env(safe-area-inset-bottom);
+        animation: sheetUp 0.32s var(--ease);
+        transition: transform 0.25s var(--ease);
+    }
+    .sheet-grab {
+        display: block;
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        padding: 8px 0 6px;
+        background: inherit;
+        cursor: grab;
+        touch-action: none;
+    }
+    .sheet-grab span { display: block; width: 44px; height: 5px; margin: 0 auto; border-radius: 3px; background: rgba(255, 255, 255, 0.32); }
+    .map-panel .art { aspect-ratio: auto; height: 120px; touch-action: none; }
+}
+@keyframes sheetUp { from { transform: translateY(100%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+    .map-panel, .map-canvas.is-entering > *, .map-canvas.is-entering .map-pin { animation: none !important; }
+}

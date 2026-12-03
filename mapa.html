@@ -39,6 +39,7 @@
         <main class="map-layout">
             <div class="map-view" id="mapView" tabindex="0" role="application" aria-label="Mapa. Arraste para mover; use as teclas mais e menos para zoom e as setas para mover.">
                 <div class="map-canvas" id="mapCanvas"></div>
+                <nav class="map-trail" id="mapTrail" aria-label="Onde você está no mapa" hidden></nav>
                 <div class="map-controls">
                     <button type="button" id="zoomIn" aria-label="Aproximar">+</button>
                     <button type="button" id="zoomOut" aria-label="Afastar">−</button>
@@ -50,7 +51,7 @@
             <aside class="map-side">
                 <div class="map-panel" id="mapPanel" hidden aria-live="polite"></div>
                 <div class="place-list-box">
-                    <h2>Lugares</h2>
+                    <h2 id="listTitle">Lugares</h2>
                     <ul class="place-list" id="placeList"></ul>
                 </div>
             </aside>
@@ -110,10 +111,11 @@
             cam.tx = 0; cam.ty = 0;
             apply(animate);
         }
-        function centerOn(xPct, yPct, scaleMul) {
+        // cy: altura (dentro do mapa) onde o ponto deve ficar; padrão = meio
+        function centerOn(xPct, yPct, scaleMul, cy) {
             cam.s = Math.min(baseFit() * 6, baseFit() * (scaleMul || 2.2));
             cam.tx = view.clientWidth / 2 - (xPct / 100) * cam.w * cam.s;
-            cam.ty = view.clientHeight / 2 - (yPct / 100) * cam.h * cam.s;
+            cam.ty = (cy == null ? view.clientHeight / 2 : cy) - (yPct / 100) * cam.h * cam.s;
             apply(true);
         }
 
@@ -121,7 +123,7 @@
         let drag = null;
         let moved = false;
         view.addEventListener('pointerdown', e => {
-            if (e.target.closest('.map-controls')) return;
+            if (e.target.closest('.map-controls, .map-trail')) return;
             pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
             moved = false;
             if (pointers.size === 1) drag = { x: e.clientX, y: e.clientY, tx: cam.tx, ty: cam.ty };
@@ -186,64 +188,188 @@
         document.getElementById('zoomReset').addEventListener('click', () => reset(true));
         window.addEventListener('resize', () => { const keep = cam.s / baseFit(); cam.s = baseFit() * Math.max(1, keep); apply(false); });
 
+        // ---------- níveis: universo › lugar › lugar de dentro ----------
+        let level = null; // null = universo; senão, o id do lugar cujo mapa está aberto
+        const ratioCache = {};
+
+        const placeById = id => world.places.find(p => p.id === id) || null;
+        function parentOf(p) {
+            const par = p && p.parent ? placeById(p.parent) : null;
+            return par && par.id !== p.id ? par : null;
+        }
+        const levelOf = p => (parentOf(p) ? parentOf(p).id : null);
+        const childrenOf = id => world.places.filter(p => levelOf(p) === id);
+        const canEnter = p => Boolean(p && (p.map || childrenOf(p.id).length));
+        function chain(id) {
+            const out = [];
+            const seen = new Set();
+            let p = placeById(id);
+            while (p && !seen.has(p.id)) { seen.add(p.id); out.unshift(p); p = parentOf(p); }
+            return out;
+        }
+        const levelImage = () => (level ? (placeById(level) || {}).map : world.map && world.map.image) || '';
+        const residentsOf = id => Codex.charactersLinkedTo(characters, 'places', id);
+        const light = src => Codex.thumbFor(src) || src;
+
+        // Proporção da imagem do nível atual (o mapa usa 1600 px de largura)
+        async function measureLevel() {
+            const src = levelImage();
+            cam.w = 1600;
+            cam.h = 1000;
+            if (!src) return;
+            if (!ratioCache[src]) {
+                ratioCache[src] = await new Promise(res => {
+                    const img = new Image();
+                    img.onload = () => res(img.naturalHeight / img.naturalWidth || 0.625);
+                    img.onerror = () => res(0.625);
+                    img.src = src;
+                });
+            }
+            cam.h = Math.round(1600 * ratioCache[src]);
+        }
+
         // ---------- desenho ----------
+        function facesHtml(list) {
+            if (!list.length) return '';
+            const shown = list.slice(0, 3);
+            return `<span class="pin-faces" aria-hidden="true">${shown.map(c => `<span class="face">${c.image
+                ? `<img src="${escapeHtml(light(c.image))}" data-full="${escapeHtml(c.image)}" data-emoji="${escapeHtml(c.emoji || '👤')}" alt="" loading="lazy">`
+                : escapeHtml(c.emoji || '👤')}</span>`).join('')}${list.length > 3 ? `<span class="face more">+${list.length - 3}</span>` : ''}</span>`;
+        }
+
+        function renderTrail() {
+            const trail = document.getElementById('mapTrail');
+            const steps = level ? chain(level) : [];
+            trail.innerHTML = `
+                <button type="button" data-level="" ${level ? '' : 'aria-current="location"'}><span aria-hidden="true">🌌</span> Universo</button>
+                ${steps.map((p, i) => `<span class="sep" aria-hidden="true">›</span><button type="button" data-level="${escapeHtml(p.id)}" ${i === steps.length - 1 ? 'aria-current="location"' : ''}><span aria-hidden="true">${escapeHtml(p.emoji || '🏰')}</span> ${escapeHtml(p.name)}</button>`).join('')}`;
+            trail.hidden = !level;
+        }
+
         function renderMap() {
-            const places = world.places.filter(hasPos);
-            const bg = world.map && world.map.image
-                ? `<img class="map-img" src="${escapeHtml(world.map.image)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'), {className: 'map-stars'}))">`
+            const here = childrenOf(level);
+            const places = here.filter(hasPos);
+            const src = levelImage();
+            const bg = src
+                ? `<img class="map-img" src="${escapeHtml(src)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'), {className: 'map-stars'}))">`
                 : '<div class="map-stars"></div>';
             canvas.style.width = cam.w + 'px';
             canvas.style.height = cam.h + 'px';
-            canvas.innerHTML = bg + places.map(p => `
-                <button type="button" class="map-pin" data-id="${escapeHtml(p.id)}" style="left: ${Number(p.x)}%; top: ${Number(p.y)}%;" aria-pressed="false" aria-label="${escapeHtml(p.name)}">
+            canvas.innerHTML = bg + places.map(p => {
+                const people = residentsOf(p.id);
+                const enter = canEnter(p);
+                const label = [p.name, people.length ? `${people.length} ${people.length === 1 ? 'personagem' : 'personagens'}` : '', enter ? 'tem mapa por dentro' : ''].filter(Boolean).join(', ');
+                return `
+                <button type="button" class="map-pin${enter ? ' can-enter' : ''}" data-id="${escapeHtml(p.id)}" style="left: ${Number(p.x)}%; top: ${Number(p.y)}%;" aria-pressed="false" aria-label="${escapeHtml(label)}">
                     <span class="pin-icon"><span aria-hidden="true">${escapeHtml(p.emoji || '🏰')}</span></span>
-                    <span class="pin-label">${escapeHtml(p.name)}</span>
-                </button>`).join('');
+                    ${facesHtml(people)}
+                    <span class="pin-label">${enter ? '<span aria-hidden="true">🚪</span> ' : ''}${escapeHtml(p.name)}</span>
+                </button>`;
+            }).join('');
             reset(false);
+            renderTrail();
 
+            const current = level ? placeById(level) : null;
+            document.getElementById('listTitle').textContent = current ? `Lugares em ${current.name}` : 'Lugares';
+            const hint = document.getElementById('mapHint');
+            hint.textContent = current
+                ? `Dentro de ${current.name} · arraste para mover`
+                : 'Arraste para mover · role ou pince para zoom';
             const list = document.getElementById('placeList');
-            list.innerHTML = world.places.length
-                ? world.places.map(p => `
+            list.innerHTML = here.length
+                ? here.map(p => {
+                    const n = residentsOf(p.id).length;
+                    const inner = childrenOf(p.id).length;
+                    return `
                     <li><button type="button" data-id="${escapeHtml(p.id)}" aria-pressed="false">
                         <span aria-hidden="true">${escapeHtml(p.emoji || '🏰')}</span> ${escapeHtml(p.name)}
-                        ${hasPos(p) ? '' : '<small>sem posição</small>'}
-                    </button></li>`).join('')
-                : `<li class="none-note">Nenhum local ainda. <a class="footer-link" href="editor.html#mundo">Crie no editor</a>.</li>`;
+                        <small>${[hasPos(p) ? '' : 'sem posição', n ? `👥 ${n}` : '', inner ? `🚪 ${inner}` : ''].filter(Boolean).join(' · ')}</small>
+                    </button></li>`;
+                }).join('')
+                : current
+                    ? `<li class="none-note">Nenhum lugar dentro de ${escapeHtml(current.name)} ainda. <a class="footer-link" href="editor.html#mundo">Crie no editor</a>.</li>`
+                    : `<li class="none-note">Nenhum local ainda. <a class="footer-link" href="editor.html#mundo">Crie no editor</a>.</li>`;
+        }
+
+        // Troca de nível (entrar num lugar ou voltar)
+        async function goToLevel(id, keepUrl) {
+            const target = id && placeById(id) ? id : null;
+            closePanel(true);
+            level = target;
+            await measureLevel();
+            canvas.classList.remove('is-entering');
+            void canvas.offsetWidth;
+            if (!Codex.reducedMotion.matches) canvas.classList.add('is-entering');
+            renderMap();
+            if (!keepUrl) {
+                try { history.replaceState(null, '', level ? `#dentro/${encodeURIComponent(level)}` : location.pathname); } catch {}
+            }
         }
 
         function personChip(c) {
             return `<a class="person-chip" href="${Codex.characterUrl(c.id)}">
-                <span class="av">${c.image ? `<img src="${escapeHtml(c.image)}" alt="" loading="lazy">` : escapeHtml(c.emoji || '👤')}</span>
+                <span class="av">${c.image ? `<img src="${escapeHtml(light(c.image))}" data-full="${escapeHtml(c.image)}" data-emoji="${escapeHtml(c.emoji || '👤')}" alt="" loading="lazy">` : escapeHtml(c.emoji || '👤')}</span>
                 ${escapeHtml(c.name.trim())}
             </a>`;
         }
 
-        function select(id, fromList) {
-            const p = world.places.find(x => x.id === id);
+        const isSheet = () => window.matchMedia('(max-width: 900px)').matches;
+
+        async function select(id, fromList) {
+            const p = placeById(id);
             if (!p) return;
+            // O lugar pode estar em outro nível do mapa
+            if (levelOf(p) !== level) await goToLevel(levelOf(p), true);
             selected = id;
             document.querySelectorAll('.map-pin, #placeList button').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.id === id)));
-            const residents = Codex.charactersLinkedTo(characters, 'places', id);
+            const residents = residentsOf(id);
             const creatures = world.creatures.filter(c => c.habitat === id);
+            const inside = childrenOf(id);
+            const parent = parentOf(p);
             const panel = document.getElementById('mapPanel');
             panel.hidden = false;
+            panel.style.transform = '';
             panel.innerHTML = `
+                <div class="sheet-grab" id="sheetGrab" aria-hidden="true"><span></span></div>
                 <div class="art">${p.image ? `<img src="${escapeHtml(p.image)}" alt="">` : `<span aria-hidden="true">${escapeHtml(p.emoji || '🏰')}</span>`}</div>
                 <div class="content">
                     <div>
                         <button type="button" class="map-panel-close" id="panelClose" aria-label="Fechar detalhes">×</button>
                         <h2>${escapeHtml(p.name)}</h2>
                         ${p.region ? `<span class="region">📍 ${escapeHtml(p.region)}</span>` : ''}
+                        ${parent ? `<span class="region">Fica em <button type="button" class="link-btn" data-goto="${escapeHtml(parent.id)}">${escapeHtml(parent.emoji || '🏰')} ${escapeHtml(parent.name)}</button></span>` : ''}
                     </div>
                     ${p.summary ? `<p>${escapeHtml(p.summary)}</p>` : ''}
+                    ${canEnter(p) ? `<button type="button" class="btn btn-sm enter-btn" data-enter="${escapeHtml(p.id)}"><span aria-hidden="true">🚪</span> Entrar${inside.length ? ` · ${inside.length} ${inside.length === 1 ? 'lugar' : 'lugares'} dentro` : ''}</button>` : ''}
                     <h3>Quem vive aqui</h3>
                     ${residents.length ? `<div class="chip-list">${residents.map(personChip).join('')}</div>` : '<p class="none-note">Ninguém ligado a este local ainda.</p>'}
                     ${creatures.length ? `<h3>Criaturas</h3><div class="chip-list">${creatures.map(c => `<a class="world-chip" href="${Codex.entityUrl('creatures', c.id)}">${escapeHtml(c.emoji || '🐉')} ${escapeHtml(c.name)}</a>`).join('')}</div>` : ''}
                     <a class="btn btn-primary btn-sm" href="${Codex.entityUrl('places', p.id)}">Abrir ficha completa</a>
                 </div>`;
-            if (hasPos(p)) centerOn(Number(p.x), Number(p.y));
-            else if (fromList) document.getElementById('mapHint').textContent = 'Este local ainda não tem posição no mapa.';
+            if (hasPos(p)) {
+                if (isSheet()) {
+                    // No celular a ficha cobre a parte de baixo: centraliza o marcador no pedaço visível do mapa
+                    const top = view.getBoundingClientRect().top;
+                    if (top < 0 || top > 90) window.scrollBy({ top: top - 8, behavior: 'auto' });
+                    const r = view.getBoundingClientRect();
+                    const visibleBottom = Math.min(r.bottom, panel.getBoundingClientRect().top);
+                    const cy = Math.max(60, (visibleBottom - r.top) / 2);
+                    centerOn(Number(p.x), Number(p.y), 2.2, cy);
+                } else centerOn(Number(p.x), Number(p.y));
+            } else if (fromList) document.getElementById('mapHint').textContent = 'Este local ainda não tem posição no mapa.';
+            if (!isSheet() || fromList) panel.querySelector('#panelClose').focus({ preventScroll: true });
             try { history.replaceState(null, '', `#local/${encodeURIComponent(id)}`); } catch {}
+        }
+
+        function closePanel(silent) {
+            const panel = document.getElementById('mapPanel');
+            panel.hidden = true;
+            panel.style.transform = '';
+            document.querySelectorAll('.map-pin[aria-pressed="true"], #placeList [aria-pressed="true"]').forEach(el => el.setAttribute('aria-pressed', 'false'));
+            selected = null;
+            if (!silent) {
+                try { history.replaceState(null, '', level ? `#dentro/${encodeURIComponent(level)}` : location.pathname); } catch {}
+            }
         }
 
         canvas.addEventListener('click', e => {
@@ -252,17 +378,58 @@
             if (moved) { e.preventDefault(); return; }
             select(pin.dataset.id);
         });
+        // Foto de personagem que não carrega: tenta a grande, depois o emoji
+        document.addEventListener('error', e => {
+            const img = e.target;
+            if (!(img instanceof HTMLImageElement) || !img.dataset.full) return;
+            if (img.getAttribute('src') !== img.dataset.full) img.src = img.dataset.full;
+            else img.replaceWith(document.createTextNode(img.dataset.emoji || '👤'));
+        }, true);
         document.getElementById('placeList').addEventListener('click', e => {
             const b = e.target.closest('button[data-id]');
             if (b) select(b.dataset.id, true);
         });
-        document.getElementById('mapPanel').addEventListener('click', e => {
-            if (!e.target.closest('#panelClose')) return;
-            document.getElementById('mapPanel').hidden = true;
-            document.querySelectorAll('[aria-pressed="true"]').forEach(el => el.setAttribute('aria-pressed', 'false'));
-            selected = null;
-            try { history.replaceState(null, '', location.pathname); } catch {}
+        document.getElementById('mapTrail').addEventListener('click', e => {
+            const b = e.target.closest('[data-level]');
+            if (b) goToLevel(b.dataset.level || null);
         });
+        document.getElementById('mapPanel').addEventListener('click', e => {
+            if (e.target.closest('#panelClose')) { closePanel(); return; }
+            const enter = e.target.closest('[data-enter]');
+            if (enter) { goToLevel(enter.dataset.enter); return; }
+            const go = e.target.closest('[data-goto]');
+            if (go) select(go.dataset.goto);
+        });
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape' && !document.getElementById('mapPanel').hidden) closePanel();
+        });
+
+        // Arrastar a ficha para baixo fecha (celular)
+        (() => {
+            const panel = document.getElementById('mapPanel');
+            let start = null;
+            panel.addEventListener('pointerdown', e => {
+                if (!isSheet() || !e.target.closest('#sheetGrab, .art')) return;
+                start = { y: e.clientY, id: e.pointerId };
+                try { panel.setPointerCapture(e.pointerId); } catch {}
+                panel.style.transition = 'none';
+            });
+            panel.addEventListener('pointermove', e => {
+                if (!start || e.pointerId !== start.id) return;
+                const dy = Math.max(0, e.clientY - start.y);
+                panel.style.transform = `translateY(${dy}px)`;
+            });
+            const end = e => {
+                if (!start || e.pointerId !== start.id) return;
+                const dy = e.clientY - start.y;
+                start = null;
+                panel.style.transition = '';
+                if (dy > 90) closePanel();
+                else panel.style.transform = '';
+            };
+            panel.addEventListener('pointerup', end);
+            panel.addEventListener('pointercancel', end);
+        })();
 
         async function load() {
             try {
@@ -275,24 +442,23 @@
             } catch {
                 document.getElementById('mapHint').textContent = 'Não foi possível carregar o mapa.';
             }
-            // Usa as proporções reais da imagem do mapa, se houver
-            if (world.map && world.map.image) {
-                await new Promise(res => {
-                    const img = new Image();
-                    img.onload = () => { cam.w = 1600; cam.h = Math.round(1600 * img.naturalHeight / img.naturalWidth) || 1000; res(); };
-                    img.onerror = res;
-                    img.src = world.map.image;
-                });
-            }
-            renderMap();
-            selectFromHash();
+            await routeFromHash(true);
         }
 
-        function selectFromHash() {
-            const m = location.hash.match(/^#local\/(.+)$/);
-            if (m && decodeURIComponent(m[1]) !== selected) select(decodeURIComponent(m[1]));
+        // #local/<id> abre um lugar · #dentro/<id> entra no mapa de um lugar
+        async function routeFromHash(first) {
+            const m = location.hash.match(/^#(local|dentro)\/(.+)$/);
+            const id = m ? decodeURIComponent(m[2]) : null;
+            if (m && m[1] === 'dentro') {
+                if (id !== level || first) await goToLevel(id, true);
+            } else if (m && m[1] === 'local') {
+                if (first) { const p = placeById(id); await goToLevel(p ? levelOf(p) : null, true); }
+                if (id !== selected) select(id);
+            } else if (first) {
+                await goToLevel(null, true);
+            }
         }
-        window.addEventListener('hashchange', selectFromHash);
+        window.addEventListener('hashchange', () => routeFromHash(false));
         load();
     </script>
 </body>

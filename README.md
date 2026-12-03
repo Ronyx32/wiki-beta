@@ -9,7 +9,8 @@
 | `index.html` | O site (lista, filtros e ficha de cada personagem) |
 | `editor.html` | Editor para criar, editar e excluir personagens, o mundo e o mapa |
 | `mundo.html` | Locais, itens, facções e criaturas |
-| `mapa.html` | Mapa interativo com os locais |
+| `mapa.html` | Mapa interativo com os locais (e mapas dentro dos locais) |
+| `media.js` | Galeria de fotos e tema musical das fichas do mundo |
 | `cartas.html` | Cartas holográficas de cada personagem e forma |
 | `characters.json` | Os dados de todos os personagens |
 | `world.json` | Locais, itens, facções, criaturas e a imagem do mapa |
@@ -61,6 +62,12 @@ Na tela inicial do editor, aba **Mundo**, você cria **Locais**, **Itens e armas
 
 Na aba **Mapa** do editor, você envia a imagem do mapa e posiciona cada local tocando no mapa. Sem imagem, o site usa um céu estrelado.
 
+**Mapas dentro do mapa:** na ficha de um local, escolha **Fica dentro de** (por exemplo, a Biblioteca fica dentro da Academia Arcana) e, se quiser, envie o **Mapa deste lugar** (a planta da Academia). No site, o marcador ganha o botão **🚪 Entrar**, que abre o mapa de dentro, com um caminho no topo (Universo › Academia Arcana) para voltar.
+
+**Rostos no mapa:** os marcadores mostram as fotos de quem vive em cada lugar.
+
+**Galeria e música no mundo:** locais, itens, facções e criaturas também podem ter galeria de fotos (até 12) e tema musical do YouTube, que toca quando alguém abre a ficha. O código fica em `media.js`.
+
 ## Cartas holográficas
 
 A página **Cartas** mostra cada personagem (e cada forma) como uma carta colecionável:
@@ -78,4 +85,5 @@ A página **Cartas** mostra cada personagem (e cada forma) como uma carta coleci
 - Personagem: `index.html#p/1`
 - Ficha do mundo: `mundo.html#locais/academia-arcana`
 - Local no mapa: `mapa.html#local/academia-arcana`
+- Mapa de dentro de um local: `mapa.html#dentro/academia-arcana`
 - Carta: `cartas.html#c/1`
