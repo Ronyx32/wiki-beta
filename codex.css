@@ -2271,3 +2271,193 @@ footer.site-footer {
     .gallery { margin-bottom: 18px; }
     .gallery-slide { max-height: 46vh; }
 }
+
+/* ========================================
+   ⚡ TRANSFORMAÇÕES: cena, segurar, diferenças, selos
+   ======================================== */
+.tfx {
+    position: fixed;
+    inset: 0;
+    z-index: 1150;
+    overflow: hidden;
+    cursor: pointer;
+    background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--tfx) 28%, transparent) 0%, rgba(3, 4, 14, 0.94) 62%);
+    animation: tfxIn 0.3s ease both;
+    -webkit-tap-highlight-color: transparent;
+}
+.tfx.is-out { animation: tfxOut 0.38s ease forwards; }
+.tfx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tfx-core { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); }
+.tfx-avatar {
+    display: grid;
+    place-items: center;
+    width: clamp(96px, 26vw, 140px);
+    height: clamp(96px, 26vw, 140px);
+    border-radius: 50%;
+    overflow: hidden;
+    border: 3px solid var(--tfx);
+    background: #0a0e27;
+    font-size: 3rem;
+    box-shadow: 0 0 30px var(--tfx), 0 0 90px color-mix(in srgb, var(--tfx) 60%, transparent);
+    animation: tfxCharge 1s ease-in both;
+}
+.tfx-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.tfx.is-quick .tfx-avatar { animation: none; }
+.tfx.is-peak .tfx-avatar { animation: tfxPop 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.tfx-ring {
+    position: absolute;
+    left: 50%;
+    top: 42%;
+    width: 140px;
+    height: 140px;
+    margin: -70px 0 0 -70px;
+    border-radius: 50%;
+    border: 5px solid var(--tfx);
+    box-shadow: 0 0 30px var(--tfx);
+    opacity: 0;
+}
+.tfx.is-peak .tfx-ring { animation: tfxRing 0.9s ease-out both; }
+.tfx-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.tfx.is-peak .tfx-flash { animation: tfxFlash 0.55s ease-out both; }
+.tfx-title {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    top: calc(42% + clamp(70px, 17vw, 96px));
+    text-align: center;
+    opacity: 0;
+}
+.tfx.is-peak .tfx-title { animation: tfxTitle 0.65s cubic-bezier(0.2, 1.3, 0.4, 1) 0.08s both; }
+.tfx-kicker {
+    margin-bottom: 6px;
+    font-size: 0.8rem;
+    font-weight: 800;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--tfx) 55%, #fff);
+}
+.tfx-name {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: clamp(2.1rem, 10vw, 4.8rem);
+    line-height: 1.02;
+    text-transform: uppercase;
+    color: #fff;
+    overflow-wrap: anywhere;
+    text-shadow: 0 0 18px var(--tfx), 0 0 52px var(--tfx);
+}
+.tfx-calamidades .tfx-name { text-shadow: -3px 0 #00ffff, 3px 0 #ff00ff, 0 0 40px var(--tfx); }
+.tfx-lendario .tfx-name { background: linear-gradient(180deg, #fff6d0, #ffc94a 60%, #ff9800); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.tfx-rank { margin-top: 12px; font-weight: 700; font-size: 1.05rem; color: var(--text-2); }
+.tfx-rank b { color: #fff; font-size: 1.25em; }
+.tfx-unlock {
+    display: inline-block;
+    margin-top: 10px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(255, 211, 107, 0.14);
+    border: 1px solid rgba(255, 211, 107, 0.55);
+    color: #ffe39b;
+    font-weight: 700;
+    font-size: 0.92rem;
+}
+.tfx-skip { position: absolute; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom)); text-align: center; color: var(--text-3); font-size: 0.8rem; }
+@keyframes tfxIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tfxOut { to { opacity: 0; } }
+@keyframes tfxCharge {
+    0% { transform: scale(0.85); filter: brightness(1); }
+    70% { transform: scale(0.92) rotate(-3deg); filter: brightness(1.6); }
+    85% { transform: scale(0.9) rotate(3deg); }
+    100% { transform: scale(0.8); filter: brightness(2.4); }
+}
+@keyframes tfxPop { 0% { transform: scale(0.6); filter: brightness(3); } 100% { transform: scale(1); filter: none; } }
+@keyframes tfxRing { 0% { opacity: 1; transform: scale(0.6); } 100% { opacity: 0; transform: scale(7); border-width: 1px; } }
+@keyframes tfxFlash { 0% { opacity: 0.95; } 100% { opacity: 0; } }
+@keyframes tfxTitle { 0% { opacity: 0; transform: scale(1.7); letter-spacing: 0.2em; } 100% { opacity: 1; transform: none; } }
+
+/* Segurar para transformar: o anel de energia enche no botão */
+.transform-btn {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
+}
+.transform-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.45) calc(var(--hold, 0) * 100%), transparent 0);
+}
+.transform-btn.is-holding {
+    transform: scale(0.97);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--rarity-color) 60%, #fff), 0 0 calc(10px + var(--hold, 0) * 40px) var(--rarity-color);
+    animation: holdShake 0.12s linear infinite;
+}
+@keyframes holdShake { 0%, 100% { translate: 0 0; } 25% { translate: -1px 1px; } 75% { translate: 1px -1px; } }
+
+/* Diferença de atributos depois de transformar */
+.stat-delta {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    vertical-align: middle;
+    animation: fadeIn 0.4s var(--ease) both;
+}
+.stat-delta.up { color: #7dffb0; background: rgba(46, 204, 113, 0.16); }
+.stat-delta.down { color: #ff9b9b; background: rgba(255, 107, 107, 0.16); }
+
+/* Habilidade liberada por uma forma */
+.ability-unlock {
+    display: inline-block;
+    margin-bottom: 8px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: #ffe39b;
+    background: rgba(255, 211, 107, 0.12);
+    border: 1px solid rgba(255, 211, 107, 0.45);
+}
+.ability-card.is-unlocked { border-color: rgba(255, 211, 107, 0.45); box-shadow: 0 0 22px rgba(255, 211, 107, 0.12); }
+
+/* Selo de formas no card da página inicial + filtro */
+.forms-badge {
+    position: absolute;
+    left: 10px;
+    top: 10px;
+    z-index: 2;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(10, 14, 39, 0.82);
+    border: 1px solid rgba(255, 211, 107, 0.6);
+    color: #ffe39b;
+    font-size: 0.75rem;
+    font-weight: 800;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+}
+.chip-toggle {
+    min-height: 36px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-2);
+    color: var(--text-2);
+    font-weight: 700;
+    font-size: 0.85rem;
+    cursor: pointer;
+}
+.chip-toggle[aria-pressed="true"] { color: #1a1300; background: linear-gradient(135deg, #ffe39b, #ffb020); border-color: transparent; }
+.chip-toggle[hidden] { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+    .transform-btn.is-holding { animation: none; }
+    .stat-delta { animation: none; }
+}

@@ -77,6 +77,7 @@
             <div id="viewerSlot"></div>
             <p class="viewer-tip" id="viewerTip">Arraste para inclinar · toque para virar · deslize rápido para trocar</p>
             <div class="viewer-actions">
+                <button type="button" class="btn evolve-btn" id="evolveBtn" hidden></button>
                 <button type="button" class="btn" id="flipBtn"><span aria-hidden="true">🔄</span> Virar</button>
                 <button type="button" class="btn" id="gyroBtn" hidden><span aria-hidden="true">📱</span> Mover com o celular</button>
                 <button type="button" class="btn btn-primary" id="downloadBtn"><span aria-hidden="true">⬇️</span> Baixar carta</button>
@@ -124,13 +125,17 @@
                     ability: ability ? { name: ability.name, type: ability.type } : null,
                     abilities: (c.abilities || []).map(a => a.name).filter(Boolean)
                 };
+                const forms = (Array.isArray(c.forms) ? c.forms : []).filter(f => f && f.name);
+                // nextKey / nextForm: a próxima forma da linha (para "Evoluir" e o verso da carta)
                 list.push(Object.assign({}, base, {
-                    key: String(c.id), form: '', image: c.image, rarity: c.rarity, stats: c.stats || {}
+                    key: String(c.id), form: '', image: c.image, rarity: c.rarity, stats: c.stats || {},
+                    nextKey: forms.length ? `${c.id}-1` : '', nextForm: forms.length ? forms[0].name : ''
                 }));
-                (Array.isArray(c.forms) ? c.forms : []).filter(f => f && f.name).forEach((f, i) => {
+                forms.forEach((f, i) => {
                     list.push(Object.assign({}, base, {
                         key: `${c.id}-${i + 1}`, form: f.name, image: f.image || c.image,
-                        rarity: f.rarity || c.rarity, stats: Object.assign({}, c.stats || {}, f.stats || {})
+                        rarity: f.rarity || c.rarity, stats: Object.assign({}, c.stats || {}, f.stats || {}),
+                        nextKey: forms[i + 1] ? `${c.id}-${i + 2}` : '', nextForm: forms[i + 1] ? forms[i + 1].name : ''
                     }));
                 });
             });
@@ -200,6 +205,7 @@
                             <span class="tcg-emblem">⚔️</span>
                             <h3>${escapeHtml(card.fullName)}${card.form ? ` · ${escapeHtml(card.form)}` : ''}</h3>
                             <span class="tcg-back-rank">Rank <b>${card.rank.rank}</b> · Poder <b>${card.power}</b></span>
+                            ${card.nextForm ? `<span class="tcg-evolves">⚡ Evolui para: ${escapeHtml(card.nextForm)}</span>` : ''}
                             <span class="tcg-bars">${Codex.STATS.map(s => {
                                 const v = Math.max(0, Math.min(100, Number(card.stats[s.key]) || 0));
                                 return `<span class="tcg-bar"><span>${s.icon} ${s.label}</span><b>${v}</b><i style="--v: ${v}%"></i></span>`;
@@ -390,7 +396,7 @@
         const viewer = document.getElementById('viewer');
         let drag = null;
 
-        function openViewer(index, direction) {
+        function openViewer(index, direction, evolved) {
             if (index < 0 || !shown[index]) return;
             if (viewer.hidden) lastFocus = document.activeElement;
             current = index;
@@ -398,7 +404,12 @@
             currentSpecial = Math.random() < SPECIAL_CHANCE;
             document.getElementById('viewerSlot').innerHTML = cardHtml(card, 0, true, currentSpecial);
             const big = viewer.querySelector('.tcg');
-            if (direction) big.classList.add(direction > 0 ? 'swipe-left' : 'swipe-right');
+            if (evolved) big.classList.add('evolve-in');
+            else if (direction) big.classList.add(direction > 0 ? 'swipe-left' : 'swipe-right');
+            const nextIdx = card.nextKey ? shown.findIndex(c => c.key === card.nextKey) : -1;
+            const evolveBtn = document.getElementById('evolveBtn');
+            evolveBtn.hidden = nextIdx < 0;
+            if (nextIdx >= 0) evolveBtn.innerHTML = `<span aria-hidden="true">⚡</span> Evoluir para ${escapeHtml(shown[nextIdx].form)}`;
             fitNames(document.getElementById('viewerSlot'));
             document.getElementById('sheetLink').href = Codex.characterUrl(card.charId);
             document.getElementById('viewerStatus').textContent = '';
@@ -427,6 +438,35 @@
 
         function flip() {
             flipCard(viewer.querySelector('.viewer-stage .tcg'));
+        }
+        // ⚡ Evoluir: a carta carrega energia e vira a carta da próxima forma
+        let evolving = false;
+        async function evolve() {
+            const card = shown[current];
+            const idx = card && card.nextKey ? shown.findIndex(c => c.key === card.nextKey) : -1;
+            if (idx < 0 || evolving) return;
+            evolving = true;
+            const next = shown[idx];
+            const big = viewer.querySelector('.viewer-stage .tcg');
+            if (big && !Codex.reducedMotion.matches) {
+                big.classList.add('is-evolving');
+                await new Promise(r => setTimeout(r, 650));
+            }
+            try {
+                await Codex.transformFx({
+                    name: next.form,
+                    kicker: card.fullName,
+                    color: Codex.rarity(next.rarity).color,
+                    rarity: next.rarity,
+                    image: next.thumb || next.image || '',
+                    emoji: next.emoji,
+                    rankFrom: card.rank.rank,
+                    rankTo: next.rank.rank,
+                    onPeak: () => openViewer(idx, 0, true)
+                });
+            } finally {
+                evolving = false;
+            }
         }
         function step(delta) {
             if (shown.length < 2) return;
@@ -488,6 +528,7 @@
         viewer.addEventListener('click', e => { if (e.target === viewer) closeViewer(); });
         document.getElementById('viewerClose').addEventListener('click', closeViewer);
         document.getElementById('flipBtn').addEventListener('click', flip);
+        document.getElementById('evolveBtn').addEventListener('click', evolve);
         document.getElementById('viewerPrev').addEventListener('click', () => step(-1));
         document.getElementById('viewerNext').addEventListener('click', () => step(1));
         document.getElementById('downloadBtn').addEventListener('click', () => downloadCard(shown[current], false));

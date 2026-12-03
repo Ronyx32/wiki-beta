@@ -81,6 +81,7 @@
 
             <div class="results-bar">
                 <p class="results-count" id="resultsCount" role="status" aria-live="polite"></p>
+                <button type="button" class="chip-toggle" id="formsFilter" aria-pressed="false" hidden>⚡ Com transformação</button>
                 <button type="button" class="link-btn" id="resetFilters" hidden>Limpar filtros</button>
             </div>
 
@@ -227,21 +228,36 @@
         let currentCharacter = null;
         let lastFocusedElement = null;
         let currentFormIndex = 0;        // 0 = forma base
+        let compareStats = null;         // atributos de antes da última transformação (para mostrar a diferença)
+        let transforming = false;
         let world = Codex.emptyWorld();  // locais, itens, facções, criaturas (world.json)
 
-        // O que está na tela agora: a forma base ou uma transformação
-        function currentView() {
+        function activeForms(character) {
+            const c = character || currentCharacter;
+            return c && Array.isArray(c.forms) ? c.forms.filter(f => f && f.name) : [];
+        }
+
+        // O que está na tela agora: a forma base ou uma transformação.
+        // Cada forma pode ter cor de aura, música, habilidades novas e galeria próprias.
+        function currentView(index) {
             const base = currentCharacter;
-            const forms = Array.isArray(base.forms) ? base.forms : [];
-            const form = currentFormIndex > 0 ? forms[currentFormIndex - 1] : null;
+            const i = index === undefined ? currentFormIndex : index;
+            const form = i > 0 ? activeForms()[i - 1] : null;
+            const ownTheme = form && form.theme && form.theme.youtube ? form.theme : null;
             return {
                 formName: form ? form.name : '',
                 image: (form && form.image) || base.image,
                 rarity: (form && form.rarity) || base.rarity,
                 stats: form && form.stats ? Object.assign({}, base.stats, form.stats) : base.stats,
-                description: form ? (form.description || '') : ''
+                description: form ? (form.description || '') : '',
+                aura: (form && form.aura) || '',
+                theme: ownTheme || base.theme,
+                newAbilities: form && Array.isArray(form.abilities) ? form.abilities.filter(a => a && a.name) : [],
+                gallery: form && Array.isArray(form.gallery) && form.gallery.length ? { image: form.image || base.image, gallery: form.gallery } : null
             };
         }
+
+        const viewColor = view => view.aura || getRarityColor(view.rarity);
 
         // ========================================
         // 🔧 CONFIGURAÇÃO DE EXIBIÇÃO
@@ -353,11 +369,14 @@
             const searchTerm = document.getElementById('searchInput').value.toLowerCase().trim();
             const rarityFilter = document.getElementById('rarityFilter').value;
             const sortBy = document.getElementById('sortFilter').value;
+            const formsOnly = document.getElementById('formsFilter').getAttribute('aria-pressed') === 'true';
+            document.getElementById('formsFilter').hidden = !characters.some(c => activeForms(c).length);
 
             let filtered = characters.filter(char => {
                 const matchesSearch = char.name.toLowerCase().includes(searchTerm);
                 const matchesRarity = !rarityFilter || char.rarity === rarityFilter;
-                return matchesSearch && matchesRarity;
+                const matchesForms = !formsOnly || activeForms(char).length > 0;
+                return matchesSearch && matchesRarity && matchesForms;
             });
 
             // Ordenação
@@ -371,7 +390,7 @@
                 return 0;
             });
 
-            updateResultsInfo(filtered.length, Boolean(searchTerm || rarityFilter));
+            updateResultsInfo(filtered.length, Boolean(searchTerm || rarityFilter || formsOnly));
             syncRarityLegend();
             document.getElementById('clearSearch').hidden = !document.getElementById('searchInput').value;
 
@@ -388,6 +407,7 @@
             grid.innerHTML = filtered.map((char, index) => `
                 <article class="character-card rarity-${char.rarity}" style="--i: ${index}" onclick="openCharacter(${char.id})">
                     <div class="character-image${char.image ? ' is-loading' : ''}" ${char.image ? `style="--img: url('${escapeHtml(lightSrc(char.image))}')"` : ''}>
+                        ${activeForms(char).length ? `<span class="forms-badge">⚡ ${activeForms(char).length} ${activeForms(char).length === 1 ? 'forma' : 'formas'}</span>` : ''}
                         ${char.image ? imageMarkup(char) : imageFallback(char)}
                     </div>
                     <div class="character-info">
@@ -428,6 +448,7 @@
         function resetFilters() {
             document.getElementById('searchInput').value = '';
             document.getElementById('rarityFilter').value = '';
+            document.getElementById('formsFilter').setAttribute('aria-pressed', 'false');
             renderCharacters();
             document.getElementById('searchInput').focus();
         }
@@ -439,7 +460,7 @@
 
         function applyHeader(view) {
             const content = document.getElementById('modalContent');
-            content.style.setProperty('--rarity-color', getRarityColor(view.rarity));
+            content.style.setProperty('--rarity-color', viewColor(view));
             const modalImage = document.getElementById('modalImage');
             if (view.image) {
                 modalImage.innerHTML = `<img src="${escapeHtml(lightSrc(view.image))}" data-full="${escapeHtml(view.image)}" alt="${escapeHtml(currentCharacter.name.trim())}" onerror="handleImgError(this, ${currentCharacter.id})">`;
@@ -460,6 +481,7 @@
             if (!next) return;
             currentCharacter = next;
             currentFormIndex = 0;
+            compareStats = null;
 
             const modal = document.getElementById('characterModal');
             const content = document.getElementById('modalContent');
@@ -496,7 +518,7 @@
         // ⚡ Formas e transformações
         function renderFormsBar() {
             const bar = document.getElementById('formsBar');
-            const forms = Array.isArray(currentCharacter.forms) ? currentCharacter.forms.filter(f => f && f.name) : [];
+            const forms = activeForms();
             if (!forms.length) { bar.hidden = true; bar.innerHTML = ''; return; }
             bar.hidden = false;
             const names = ['Base', ...forms.map(f => f.name)];
@@ -505,39 +527,71 @@
                 <div class="form-pills" role="group" aria-label="Formas">
                     ${names.map((n, i) => `<button type="button" class="form-pill" data-form="${i}" aria-pressed="${i === currentFormIndex}">${escapeHtml(n)}</button>`).join('')}
                 </div>
-                <button type="button" class="transform-btn" id="transformBtn">${isLast ? '↺ Voltar à base' : '⚡ Transformar'}</button>
+                <button type="button" class="transform-btn" id="transformBtn" ${isLast ? '' : 'aria-describedby="formNote" title="Segure para transformar (ou Enter no teclado)"'}>${isLast ? '↺ Voltar à base' : '⚡ Segure para transformar'}</button>
                 <p class="form-note" id="formNote" aria-live="polite">${escapeHtml(currentView().description)}</p>`;
         }
 
-        function setForm(index, animate) {
-            const forms = Array.isArray(currentCharacter.forms) ? currentCharacter.forms.filter(f => f && f.name) : [];
+        async function setForm(index, animate) {
+            if (transforming) return;
+            const forms = activeForms();
             index = ((index % (forms.length + 1)) + forms.length + 1) % (forms.length + 1);
             if (index === currentFormIndex) return;
-            const before = currentView().stats;
-            currentFormIndex = index;
-            const view = currentView();
-            applyHeader(view);
-            renderFormsBar();
-            renderStats();
-            const content = document.getElementById('modalContent');
-            const statsVisible = document.getElementById('statsTab').classList.contains('active');
-            if (animate && !Codex.reducedMotion.matches) {
-                const flash = document.createElement('div');
-                flash.className = 'transform-flash';
-                flash.setAttribute('aria-hidden', 'true');
-                content.appendChild(flash);
-                setTimeout(() => flash.remove(), 1000);
-                const avatar = document.getElementById('modalImage');
-                avatar.classList.remove('is-transforming');
-                void avatar.offsetWidth;
-                avatar.classList.add('is-transforming');
-                setTimeout(() => avatar.classList.remove('is-transforming'), 950);
-                Codex.rarityFx(content, view.rarity);
-                if (statsVisible) { animateStatBars(before); tweenRadar(before, view.stats); }
-            } else if (statsVisible) {
-                animateStatBars();
-                drawRadarChart();
+            const prevView = currentView();
+            const target = currentView(index);
+            const goingUp = index > currentFormIndex;
+            const apply = () => {
+                currentFormIndex = index;
+                compareStats = prevView.stats;
+                const view = currentView();
+                applyHeader(view);
+                renderFormsBar();
+                renderStats();
+                renderAbilities();
+                syncFormMedia(prevView, view);
+                const content = document.getElementById('modalContent');
+                const statsVisible = document.getElementById('statsTab').classList.contains('active');
+                if (animate && !Codex.reducedMotion.matches) {
+                    const avatar = document.getElementById('modalImage');
+                    avatar.classList.remove('is-transforming');
+                    void avatar.offsetWidth;
+                    avatar.classList.add('is-transforming');
+                    setTimeout(() => avatar.classList.remove('is-transforming'), 950);
+                    Codex.rarityFx(content, view.rarity);
+                    if (statsVisible) { animateStatBars(prevView.stats); tweenRadar(prevView.stats, view.stats); }
+                } else if (statsVisible) {
+                    animateStatBars();
+                    drawRadarChart();
+                }
+            };
+            if (!animate) { apply(); return; }
+            transforming = true;
+            try {
+                await Codex.transformFx({
+                    name: index ? target.formName : 'Forma base',
+                    kicker: index ? (goingUp ? 'Transformação' : 'Forma') : currentCharacter.name.trim(),
+                    color: viewColor(target),
+                    rarity: target.rarity,
+                    image: target.image ? lightSrc(target.image) : '',
+                    emoji: currentCharacter.emoji,
+                    rankFrom: Codex.rankOf(prevView.stats).rank,
+                    rankTo: Codex.rankOf(target.stats).rank,
+                    unlocked: goingUp ? target.newAbilities.map(a => a.name) : [],
+                    quick: index === 0,
+                    onPeak: apply
+                });
+            } finally {
+                transforming = false;
             }
+        }
+
+        // Música e galeria da forma (só troca o que mudou)
+        function syncFormMedia(prevView, view) {
+            const prevYt = (prevView.theme && prevView.theme.youtube) || '';
+            const nextYt = (view.theme && view.theme.youtube) || '';
+            if (prevYt !== nextYt) {
+                startTheme({ id: currentCharacter.id, name: currentCharacter.name, emoji: currentCharacter.emoji, image: view.image, theme: view.theme });
+            }
+            if (prevView.gallery || view.gallery) renderGallery(view.gallery || currentCharacter);
         }
 
         function tweenRadar(from, to) {
@@ -554,13 +608,61 @@
             requestAnimationFrame(step);
         }
 
+        // Botão Transformar: segurar ~0,8 s (o anel de energia enche). Teclado (Enter) transforma direto.
+        const HOLD_MS = 800;
+        let hold = null;
+        const isLastForm = () => currentFormIndex === activeForms().length;
+
+        function formNoteFlash(text) {
+            const note = document.getElementById('formNote');
+            if (!note) return;
+            note.textContent = text;
+            clearTimeout(formNoteFlash.timer);
+            formNoteFlash.timer = setTimeout(() => { const n = document.getElementById('formNote'); if (n) n.textContent = currentView().description; }, 2200);
+        }
+
+        function cancelHold(showHint) {
+            if (!hold) return;
+            cancelAnimationFrame(hold.raf);
+            const btn = document.getElementById('transformBtn');
+            if (btn) { btn.classList.remove('is-holding'); btn.style.setProperty('--hold', 0); }
+            if (showHint && !hold.done && performance.now() - hold.start < 350) formNoteFlash('⚡ Segure o botão até encher para transformar.');
+            hold = null;
+        }
+
+        document.getElementById('formsBar').addEventListener('pointerdown', e => {
+            const btn = e.target.closest('#transformBtn');
+            if (!btn || e.button > 0 || isLastForm() || transforming) return;
+            hold = { start: performance.now(), done: false, raf: 0 };
+            btn.classList.add('is-holding');
+            const tick = now => {
+                if (!hold) return;
+                const k = Math.min(1, (now - hold.start) / HOLD_MS);
+                btn.style.setProperty('--hold', k.toFixed(3));
+                if (k < 1) { hold.raf = requestAnimationFrame(tick); return; }
+                hold.done = true;
+                btn.classList.remove('is-holding');
+                hold = null;
+                setForm(currentFormIndex + 1, true);
+            };
+            hold.raf = requestAnimationFrame(tick);
+        });
+        ['pointerup', 'pointercancel'].forEach(type => document.getElementById('formsBar').addEventListener(type, () => cancelHold(true)));
+        document.getElementById('formsBar').addEventListener('pointerout', e => {
+            if (hold && e.target.closest('#transformBtn') && !e.target.closest('#transformBtn').contains(e.relatedTarget)) cancelHold(false);
+        });
+        document.getElementById('formsBar').addEventListener('contextmenu', e => { if (e.target.closest('#transformBtn')) e.preventDefault(); });
+
         document.getElementById('formsBar').addEventListener('click', e => {
             const pill = e.target.closest('[data-form]');
             if (pill) { setForm(Number(pill.dataset.form), true); return; }
             if (e.target.closest('#transformBtn')) {
-                setForm(currentFormIndex + 1, true);
-                const btn = document.getElementById('transformBtn');
-                if (btn) btn.focus({ preventScroll: true });
+                // Clique de mouse/toque é tratado pelo "segurar"; Enter/Espaço (detail 0) ou "Voltar à base" agem na hora
+                if (e.detail !== 0 && !isLastForm()) return;
+                setForm(currentFormIndex + 1, true).then(() => {
+                    const btn = document.getElementById('transformBtn');
+                    if (btn) btn.focus({ preventScroll: true });
+                });
             }
         });
 
@@ -616,15 +718,18 @@
             const container = document.getElementById('statsDetailed');
             const stats = currentView().stats;
 
-            container.innerHTML = Object.entries(stats).map(([key, value]) => `
+            container.innerHTML = Object.entries(stats).map(([key, value]) => {
+                const diff = compareStats ? (Number(value) || 0) - (Number(compareStats[key]) || 0) : 0;
+                const delta = diff ? `<span class="stat-delta ${diff > 0 ? 'up' : 'down'}" aria-label="${diff > 0 ? 'subiu' : 'caiu'} ${Math.abs(diff)}">${diff > 0 ? '+' : '−'}${Math.abs(diff)} ${diff > 0 ? '⬆' : '⬇'}</span>` : '';
+                return `
                 <div class="stat-detailed">
                     <div class="stat-detailed-label">${STAT_LABELS[key] || key}</div>
-                    <div class="stat-detailed-value">${value}</div>
+                    <div class="stat-detailed-value">${value}${delta}</div>
                     <div class="stat-bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${value}" aria-label="${escapeHtml(RADAR_LABELS[key] || key)}">
                         <div class="stat-bar-fill" data-value="${Math.max(0, Math.min(100, value))}"></div>
                     </div>
-                </div>
-            `).join('');
+                </div>`;
+            }).join('');
         }
 
         function animateStatBars(fromStats) {
@@ -645,13 +750,18 @@
 
         function renderAbilities() {
             const container = document.getElementById('abilitiesContent');
+            const view = currentView();
+            const list = [
+                ...(currentCharacter.abilities || []).map(a => ({ a, by: '' })),
+                ...view.newAbilities.map(a => ({ a, by: view.formName }))
+            ];
 
-            if (!currentCharacter.abilities || currentCharacter.abilities.length === 0) {
+            if (list.length === 0) {
                 container.innerHTML = '<p class="empty-state">Nenhuma habilidade registrada.</p>';
                 return;
             }
 
-            container.innerHTML = currentCharacter.abilities.map(ability => {
+            container.innerHTML = list.map(({ a: ability, by }) => {
                 const stats = Object.entries(ability)
                     .filter(([key]) => !['name', 'type', 'description'].includes(key))
                     .map(([key, value]) => {
@@ -676,12 +786,13 @@
                     }).join('');
 
                 return `
-                    <article class="ability-card">
+                    <article class="ability-card${by ? ' is-unlocked' : ''}">
+                        ${by ? `<span class="ability-unlock">🔓 Liberada em ${escapeHtml(by)}</span>` : ''}
                         <div class="ability-header">
                             <h3 class="ability-name">${escapeHtml(ability.name)}</h3>
                             <span class="ability-type ${escapeHtml(ability.type)}">${ABILITY_TYPE_LABELS[ability.type] || escapeHtml(ability.type)}</span>
                         </div>
-                        <p class="ability-description">${escapeHtml(ability.description)}</p>
+                        <p class="ability-description">${escapeHtml(ability.description || '')}</p>
                         ${stats ? `<div class="ability-stats">${stats}</div>` : ''}
                     </article>
                 `;
@@ -802,8 +913,28 @@
                 ctx.fillText(String(statsArray[i]), x, y + fontSize * 0.65);
             }
 
+            // Sombra tracejada: como era antes da última transformação
+            if (compareStats) {
+                ctx.save();
+                ctx.setLineDash([6, 5]);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                keys.forEach((k, i) => {
+                    const angle = (Math.PI * 2 * i) / numStats - Math.PI / 2;
+                    const d = ((Number(compareStats[k]) || 0) / 100) * radius;
+                    const x = centerX + Math.cos(angle) * d, y = centerY + Math.sin(angle) * d;
+                    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                });
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+
             // Desenhar dados do personagem
-            const color = getRarityColor(currentView().rarity);
+            const color = viewColor(currentView());
             ctx.strokeStyle = color;
             ctx.fillStyle = hexToRgba(color, 0.3);
             ctx.lineWidth = 3;
@@ -858,6 +989,11 @@
         // Event listeners
         document.getElementById('searchInput').addEventListener('input', renderCharacters);
         document.getElementById('rarityFilter').addEventListener('change', renderCharacters);
+        document.getElementById('formsFilter').addEventListener('click', e => {
+            const b = e.currentTarget;
+            b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+            renderCharacters();
+        });
         document.getElementById('sortFilter').addEventListener('change', renderCharacters);
 
         document.getElementById('clearSearch').addEventListener('click', () => {
@@ -1315,7 +1451,7 @@
                 return;
             }
             // O personagem pode ter mudado enquanto a API carregava
-            if (!currentCharacter || currentCharacter !== character) return;
+            if (!currentCharacter || currentCharacter.id !== character.id) return;
 
             theme.videoId = info.id;
             if (theme.player && theme.ready) {

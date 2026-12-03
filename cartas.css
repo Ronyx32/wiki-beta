@@ -677,3 +677,36 @@
     .tcg.is-special .tcg-holo,
     .viewer-stage .tcg { animation: none !important; }
 }
+
+/* ---------- ⚡ evoluir para a próxima forma ---------- */
+.tcg-evolves {
+    display: block;
+    text-align: center;
+    font-size: 3.4cqw;
+    font-weight: 800;
+    color: #ffe39b;
+    padding: 1cqw 3cqw;
+    margin: 0 auto;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 211, 107, 0.45);
+    background: rgba(255, 211, 107, 0.1);
+}
+.evolve-btn {
+    border-color: rgba(255, 211, 107, 0.6);
+    background: linear-gradient(135deg, rgba(255, 211, 107, 0.22), rgba(255, 152, 0, 0.18));
+    color: #ffe9b0;
+    font-weight: 800;
+}
+.evolve-btn[hidden] { display: none; }
+.viewer-stage .tcg.is-evolving .tcg-inner { animation: evolveCharge 0.65s ease-in forwards; }
+@keyframes evolveCharge {
+    0% { filter: brightness(1); }
+    30% { transform: scale(0.97) rotate(-1.5deg); }
+    60% { transform: scale(0.96) rotate(1.5deg); filter: brightness(1.8) saturate(1.4); }
+    100% { transform: scale(0.92); filter: brightness(3); box-shadow: 0 0 80px #fff; }
+}
+.viewer-stage .tcg.evolve-in { animation: evolveIn 0.7s cubic-bezier(0.2, 1.4, 0.4, 1); }
+@keyframes evolveIn { from { opacity: 0; transform: scale(0.7); filter: brightness(2.6); } to { opacity: 1; transform: none; filter: none; } }
+@media (prefers-reduced-motion: reduce) {
+    .viewer-stage .tcg.is-evolving .tcg-inner, .viewer-stage .tcg.evolve-in { animation: none !important; }
+}

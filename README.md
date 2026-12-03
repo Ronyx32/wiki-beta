@@ -54,7 +54,11 @@ Cada personagem pode ter até 12 fotos extras, que aparecem em destaque no topo 
 
 ## Formas e transformações
 
-Na etapa **Formas** do editor, cada personagem pode ganhar formas (ex.: Desperto, Forma Final), cada uma com nome, raridade, imagem, descrição e atributos próprios. Na ficha aparece o botão **⚡ Transformar**, com clarão e animação dos atributos, e cada forma vira uma carta própria.
+Na etapa **Formas** do editor, cada personagem pode ganhar formas (ex.: Desperto, Forma Final), cada uma com nome, raridade, imagem, descrição e atributos próprios. Em **✨ Identidade da forma**, cada uma também pode ter cor de aura, música própria (troca ao transformar), habilidades que ela libera e até 6 fotos. Atalhos: **📋 Copiar** atributos da forma anterior, **⬆️ +10% em tudo** e **▶ Ver prévia da transformação**.
+
+Na ficha, o visitante **segura** o botão **⚡ Segure para transformar** até o anel encher (no teclado, Enter transforma direto). Vem uma cena: a tela escurece, a energia converge, flash, onda de choque e o nome da forma em destaque, com a mudança de rank e as habilidades novas. Depois, cada atributo mostra quanto subiu ou caiu e o radar guarda a forma anterior como sombra tracejada. A página inicial mostra o selo **⚡ N formas** e o filtro **Com transformação**.
+
+Nas cartas, cada forma vira uma carta, o verso mostra **Evolui para…** e a carta ampliada tem o botão **⚡ Evoluir**.
 
 ## Mundo e mapa
 
