@@ -216,5 +216,31 @@
         "src": "./images/pralaya-ato-1-mwsh434q-g3.jpg"
       }
     ]
+  },
+  {
+    "id": 4,
+    "name": "Crystal (Adolescente)",
+    "rarity": "epico",
+    "image": "./images/crystal-adolescente-mx70rn1o.jpg",
+    "emoji": "👤",
+    "stats": {
+      "power": 61,
+      "defense": 50,
+      "speed": 50,
+      "intelligence": 70,
+      "magic": 80,
+      "stamina": 48
+    },
+    "story": "<h3>Origem</h3>",
+    "relationships": [],
+    "abilities": [],
+    "theme": {
+      "youtube": "https://www.youtube.com/watch?v=dOM-p51GwS8"
+    },
+    "gallery": [
+      {
+        "src": "./images/crystal-adolescente-mx70rn1o-g1.jpg"
+      }
+    ]
   }
 ]
