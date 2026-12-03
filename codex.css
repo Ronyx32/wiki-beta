@@ -2175,3 +2175,31 @@ footer.site-footer {
 }
 .page-hero h1 { margin-bottom: 8px; }
 .page-hero .hero-lead { margin-bottom: 0; }
+
+/* Rank e poder total na ficha */
+.rank-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 8px;
+    padding: 4px 12px 4px 4px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--rank-color, #ffd36b) 60%, transparent);
+    background: color-mix(in srgb, var(--rank-color, #ffd36b) 12%, transparent);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-2);
+    vertical-align: middle;
+}
+.rank-chip b:first-child {
+    display: inline-grid;
+    place-items: center;
+    min-width: 26px;
+    height: 22px;
+    padding: 0 6px;
+    border-radius: 999px;
+    font-family: var(--font-display);
+    color: #0a0d24;
+    background: linear-gradient(135deg, #fff, var(--rank-color, #ffd36b));
+}
+.rank-chip b:last-child { color: var(--text); }

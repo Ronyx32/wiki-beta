@@ -225,13 +225,53 @@
         setTimeout(() => canvas.remove(), 4500);
     }
 
+    // ===== Poder total e Rank (somando os 6 atributos) =====
+    const RANKS = [
+        { min: 95, rank: 'SSS', color: '#ff4fd8' },
+        { min: 90, rank: 'SS', color: '#ff9800' },
+        { min: 80, rank: 'S', color: '#ffd36b' },
+        { min: 65, rank: 'A', color: '#4ecdc4' },
+        { min: 50, rank: 'B', color: '#45b7d1' },
+        { min: 35, rank: 'C', color: '#9ca3af' },
+        { min: 0, rank: 'D', color: '#6b7280' }
+    ];
+    function powerOf(stats) {
+        return STATS.reduce((sum, s) => sum + (Number(stats && stats[s.key]) || 0), 0);
+    }
+    function rankOf(stats) {
+        const avg = powerOf(stats) / STATS.length;
+        return RANKS.find(r => avg >= r.min);
+    }
+
+    // Habilidade de destaque: a ultimate, ou a primeira
+    function mainAbility(character) {
+        const list = Array.isArray(character.abilities) ? character.abilities.filter(a => a && a.name) : [];
+        return list.find(a => a.type === 'ultimate') || list[0] || null;
+    }
+
+    // Miniatura leve para as cartas: ./images/x.jpg → ./images/thumbs/x.jpg
+    function thumbFor(src) {
+        const m = String(src || '').match(/^(\.\/)?images\/([^/]+)\.(jpe?g|png|webp)$/i);
+        return m ? `./images/thumbs/${m[2]}.jpg` : null;
+    }
+
+    // Estilos de verso das cartas (o personagem escolhe no editor)
+    const CARD_BACKS = [
+        { key: 'cosmico', label: 'Cósmico', icon: '🌌' },
+        { key: 'runas', label: 'Runas', icon: '🔮' },
+        { key: 'chamas', label: 'Chamas', icon: '🔥' },
+        { key: 'gelo', label: 'Gelo', icon: '❄️' },
+        { key: 'sombra', label: 'Sombra', icon: '🌑' }
+    ];
+
     window.Codex = {
-        RARITIES, RARITY_ORDER, WORLD_TYPES, STATS,
+        RARITIES, RARITY_ORDER, WORLD_TYPES, STATS, RANKS, CARD_BACKS,
         reducedMotion,
         escapeHtml, rarity, hexToRgba, slugify, paragraphs,
         emptyWorld, normalizeWorld, loadJSON, loadWorld,
         typeOf, findEntity, characterLinks, charactersLinkedTo,
         entityUrl, characterUrl,
-        renderNav, rarityFx
+        renderNav, rarityFx,
+        powerOf, rankOf, mainAbility, thumbFor
     };
 })();

@@ -63,7 +63,15 @@ Na aba **Mapa** do editor, você envia a imagem do mapa e posiciona cada local t
 
 ## Cartas holográficas
 
-A página **Cartas** mostra cada personagem (e cada forma) como uma carta colecionável, com brilho holográfico pela raridade. Dá para inclinar, virar e baixar a imagem da carta.
+A página **Cartas** mostra cada personagem (e cada forma) como uma carta colecionável:
+
+- **Acabamento por raridade:** Comum fosco, Raro metalizado, Épico holográfico, Lendário em ouro com relevo, Mítico com chamas na borda e Calamidades com arte de borda a borda.
+- **Rank e Poder:** calculados somando os atributos (SSS, SS, S, A, B, C, D), também mostrados na ficha.
+- **Toque para abrir, segure para virar.** Na carta ampliada: arraste para inclinar, deslize rápido para trocar, ou use "Mover com o celular".
+- **Baixar:** só a frente, ou frente + verso com um QR Code que abre a ficha.
+- **Edição Especial:** de vez em quando, ao abrir uma carta, aparece uma versão rara com fundo de galáxia. As encontradas ficam contadas no aparelho.
+- **No editor (etapa Identidade):** "Nome curto na carta" e o estilo do verso (Cósmico, Runas, Chamas, Gelo, Sombra).
+- **Leveza:** as cartas usam miniaturas leves em `images/thumbs/`. O editor cria a miniatura sozinho a cada foto enviada.
 
 ## Links diretos
 

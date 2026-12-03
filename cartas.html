@@ -19,17 +19,34 @@
     <div class="container">
         <header class="page-hero">
             <h1><span class="h1-icon" aria-hidden="true">🃏</span><span class="h1-text">Cartas holográficas</span></h1>
-            <p class="hero-lead">Passe o mouse ou o dedo para ver o brilho. Toque numa carta para abrir, virar e baixar.</p>
+            <p class="hero-lead">Passe o mouse ou o dedo para ver o brilho. Toque para abrir · segure para virar.</p>
         </header>
 
         <main>
+            <div class="card-toolbar">
+                <div class="field">
+                    <label class="sr-only" for="cardSearch">Buscar carta</label>
+                    <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                    <input type="search" id="cardSearch" placeholder="Buscar por nome ou forma…" autocomplete="off" enterkeyhint="search">
+                </div>
+                <div>
+                    <label class="sr-only" for="cardSort">Ordenar</label>
+                    <select id="cardSort">
+                        <option value="rarity">Ordenar: raridade</option>
+                        <option value="power">Ordenar: poder total</option>
+                        <option value="name">Ordenar: nome</option>
+                        <option value="number">Ordenar: número</option>
+                    </select>
+                </div>
+            </div>
             <ul class="card-filters" id="cardFilters" aria-label="Filtrar por raridade"></ul>
             <p class="card-count" id="cardCount" role="status" aria-live="polite"></p>
             <div class="tcg-grid" id="cardGrid"></div>
+            <div class="tcg-more" id="cardMore" aria-hidden="true"></div>
             <div class="world-empty no-results" id="cardEmpty" hidden>
                 <div class="no-results-icon" aria-hidden="true">🃏</div>
-                <p class="no-results-title">Nenhuma carta aqui</p>
-                <p>Escolha outra raridade.</p>
+                <p class="no-results-title">Nenhuma carta encontrada</p>
+                <p>Tente outro nome ou outra raridade.</p>
             </div>
         </main>
 
@@ -39,14 +56,17 @@
     </div>
 
     <div class="card-viewer" id="viewer" role="dialog" aria-modal="true" aria-label="Carta ampliada" hidden>
+        <p class="special-toast" id="specialToast" role="status" hidden>✨ Edição Especial encontrada!</p>
         <button type="button" class="viewer-close" id="viewerClose" aria-label="Fechar">×</button>
         <button type="button" class="viewer-nav prev" id="viewerPrev" aria-label="Carta anterior">‹</button>
         <div class="viewer-stage">
             <div id="viewerSlot"></div>
-            <p class="viewer-tip">Arraste para inclinar · toque para virar</p>
+            <p class="viewer-tip" id="viewerTip">Arraste para inclinar · toque para virar · deslize rápido para trocar</p>
             <div class="viewer-actions">
                 <button type="button" class="btn" id="flipBtn"><span aria-hidden="true">🔄</span> Virar</button>
-                <button type="button" class="btn btn-primary" id="downloadBtn"><span aria-hidden="true">⬇️</span> Baixar imagem</button>
+                <button type="button" class="btn" id="gyroBtn" hidden><span aria-hidden="true">📱</span> Mover com o celular</button>
+                <button type="button" class="btn btn-primary" id="downloadBtn"><span aria-hidden="true">⬇️</span> Baixar carta</button>
+                <button type="button" class="btn" id="downloadBothBtn"><span aria-hidden="true">🖼️</span> Frente + verso</button>
                 <a class="btn" id="sheetLink" href="index.html"><span aria-hidden="true">📖</span> Ver ficha</a>
             </div>
             <p class="viewer-status" id="viewerStatus" role="status" aria-live="polite"></p>
@@ -59,59 +79,113 @@
         const { escapeHtml } = Codex;
         Codex.renderNav('cartas');
 
+        const BATCH = 24;              // cartas desenhadas por vez (carrega aos poucos)
+        const SPECIAL_CHANCE = 1 / 8;  // chance de aparecer a edição especial ao abrir uma carta
+        const SPECIAL_KEY = 'codex-edicoes-especiais';
+
         let cards = [];
         let shown = [];
+        let rendered = 0;
         let filter = '';
         let current = -1;
+        let currentSpecial = false;
         let lastFocus = null;
 
-        // Cada personagem vira uma carta; cada forma (transformação) vira outra
-        function buildCards(characters) {
+        // ---------- dados ----------
+        function buildCards(characters, world) {
             const list = [];
+            const factionOf = c => {
+                const f = c.faction ? (world.factions || []).find(x => x.id === c.faction) : null;
+                return f ? { name: f.name, emoji: f.emoji || '🛡️', color: f.color || '#8b5cf6' } : null;
+            };
             characters.forEach(c => {
-                list.push({
-                    key: String(c.id), charId: c.id, name: c.name.trim(), form: '',
-                    image: c.image, emoji: c.emoji || '👤', rarity: c.rarity, stats: c.stats || {},
+                const ability = Codex.mainAbility(c);
+                const base = {
+                    charId: c.id,
+                    name: (c.shortName || c.name || '').trim(),
+                    fullName: (c.name || '').trim(),
+                    emoji: c.emoji || '👤',
+                    faction: factionOf(c),
+                    back: c.cardBack || 'cosmico',
+                    ability: ability ? { name: ability.name, type: ability.type } : null,
                     abilities: (c.abilities || []).map(a => a.name).filter(Boolean)
-                });
+                };
+                list.push(Object.assign({}, base, {
+                    key: String(c.id), form: '', image: c.image, rarity: c.rarity, stats: c.stats || {}
+                }));
                 (Array.isArray(c.forms) ? c.forms : []).filter(f => f && f.name).forEach((f, i) => {
-                    list.push({
-                        key: `${c.id}-${i + 1}`, charId: c.id, name: c.name.trim(), form: f.name,
-                        image: f.image || c.image, emoji: c.emoji || '👤', rarity: f.rarity || c.rarity,
-                        stats: Object.assign({}, c.stats || {}, f.stats || {}),
-                        abilities: (c.abilities || []).map(a => a.name).filter(Boolean)
-                    });
+                    list.push(Object.assign({}, base, {
+                        key: `${c.id}-${i + 1}`, form: f.name, image: f.image || c.image,
+                        rarity: f.rarity || c.rarity, stats: Object.assign({}, c.stats || {}, f.stats || {})
+                    }));
                 });
             });
-            list.forEach((card, i) => { card.number = i + 1; });
+            list.forEach((card, i) => {
+                card.number = i + 1;
+                card.power = Codex.powerOf(card.stats);
+                card.rank = Codex.rankOf(card.stats);
+                card.thumb = Codex.thumbFor(card.image);
+            });
             return list;
         }
 
-        function cardHtml(card, i, total, big) {
+        // ---------- edições especiais (guardadas só neste aparelho) ----------
+        function specialFound() {
+            try { return JSON.parse(localStorage.getItem(SPECIAL_KEY) || '[]'); } catch { return []; }
+        }
+        function addSpecial(key) {
+            const found = specialFound();
+            if (!found.includes(key)) {
+                found.push(key);
+                try { localStorage.setItem(SPECIAL_KEY, JSON.stringify(found)); } catch {}
+            }
+        }
+
+        // ---------- HTML da carta ----------
+        const TYPE_ICON = { ativa: '⚔️', passiva: '🛡️', ultimate: '💥' };
+
+        function cardHtml(card, i, big, special) {
             const r = Codex.rarity(card.rarity);
             const top4 = Codex.STATS.slice(0, 4);
+            const src = big ? card.image : (card.thumb || card.image);
+            const img = card.image
+                ? `<img src="${escapeHtml(src)}" data-full="${escapeHtml(card.image)}" alt="" ${big ? '' : 'loading="lazy" decoding="async"'} draggable="false"
+                     onerror="if (this.dataset.full && !this.src.endsWith(this.dataset.full.replace('./',''))) { this.src = this.dataset.full; } else { this.replaceWith(document.createTextNode('${escapeHtml(card.emoji)}')); }">`
+                : `<span aria-hidden="true">${escapeHtml(card.emoji)}</span>`;
+            const label = `${card.fullName}${card.form ? ', forma ' + card.form : ''}, ${r.label}, rank ${card.rank.rank}, poder ${card.power}`;
             return `
-            <button type="button" class="tcg" data-key="${escapeHtml(card.key)}" data-rarity="${escapeHtml(card.rarity)}"
-                style="--rc: ${r.color}; --i: ${i}" aria-label="${escapeHtml(card.name)}${card.form ? ', forma ' + escapeHtml(card.form) : ''}, ${escapeHtml(r.label)}${big ? '. Toque para virar.' : ''}">
+            <div class="tcg${special ? ' is-special' : ''}" role="button" tabindex="0" data-key="${escapeHtml(card.key)}" data-rarity="${escapeHtml(card.rarity)}"
+                style="--rc: ${r.color}; --rank-color: ${card.rank.color}; --i: ${i}" aria-label="${escapeHtml(label)}">
                 <span class="tcg-inner">
                     <span class="tcg-face tcg-front">
+                        ${special ? '<span class="tcg-special-badge">✨ EDIÇÃO ESPECIAL</span>' : ''}
                         <span class="tcg-panel">
-                            <span class="tcg-head"><span class="tcg-name">${escapeHtml(card.name)}</span><span class="tcg-gem" aria-hidden="true"></span></span>
+                            <span class="tcg-head">
+                                <span class="tcg-name">${escapeHtml(card.name)}</span>
+                                <span class="tcg-rank" title="Rank ${card.rank.rank}">${card.rank.rank}</span>
+                            </span>
                             <span class="tcg-art">
-                                ${card.image ? `<img src="${escapeHtml(card.image)}" alt="" ${big ? '' : 'loading="lazy"'} draggable="false" onerror="this.replaceWith(document.createTextNode('${escapeHtml(card.emoji)}'))">` : `<span aria-hidden="true">${escapeHtml(card.emoji)}</span>`}
-                                ${card.form ? `<span class="tcg-form">⚡ ${escapeHtml(card.form)}</span>` : ''}
+                                ${img}
+                                ${card.faction ? `<span class="tcg-seal faction" style="--faction: ${escapeHtml(card.faction.color)}">${escapeHtml(card.faction.emoji)} ${escapeHtml(card.faction.name)}</span>` : ''}
+                                ${card.form ? `<span class="tcg-seal form">⚡ ${escapeHtml(card.form)}</span>` : ''}
                             </span>
                             <span class="tcg-type"><span>Personagem</span><span>${escapeHtml(r.label)}</span></span>
-                            <span class="tcg-stats">${top4.map(s => `<span class="tcg-stat"><span aria-hidden="true">${s.icon}</span><b>${Number(card.stats[s.key]) || 0}</b></span>`).join('')}</span>
-                            <span class="tcg-foot"><span>#${String(card.number).padStart(3, '0')}/${String(total).padStart(3, '0')}</span><span>CHARACTER CODEX</span></span>
+                            ${card.ability ? `<span class="tcg-ability"><span aria-hidden="true">${TYPE_ICON[card.ability.type] || '✨'}</span><span>${escapeHtml(card.ability.name)}</span></span>` : ''}
+                            <span class="tcg-stats">
+                                ${top4.map(s => `<span class="tcg-stat"><span aria-hidden="true">${s.icon}</span><b>${Number(card.stats[s.key]) || 0}</b></span>`).join('')}
+                                <span class="tcg-power"><small>PODER</small><b>${card.power}</b></span>
+                            </span>
+                            <span class="tcg-foot"><span>#${String(card.number).padStart(3, '0')}/${String(cards.length).padStart(3, '0')}</span><span>CHARACTER CODEX</span></span>
                         </span>
+                        <span class="tcg-sheen" aria-hidden="true"></span>
                         <span class="tcg-holo" aria-hidden="true"></span>
                         <span class="tcg-glare" aria-hidden="true"></span>
                     </span>
-                    <span class="tcg-face tcg-back" aria-hidden="${big ? 'false' : 'true'}">
+                    <span class="tcg-face tcg-back back-${escapeHtml(card.back)}" aria-hidden="true">
                         <span class="tcg-back-panel">
-                            <span class="tcg-emblem" aria-hidden="true">⚔️</span>
-                            <h3>${escapeHtml(card.name)}${card.form ? ` · ${escapeHtml(card.form)}` : ''}</h3>
+                            <span class="tcg-emblem">⚔️</span>
+                            <h3>${escapeHtml(card.fullName)}${card.form ? ` · ${escapeHtml(card.form)}` : ''}</h3>
+                            <span class="tcg-back-rank">Rank <b>${card.rank.rank}</b> · Poder <b>${card.power}</b></span>
                             <span class="tcg-bars">${Codex.STATS.map(s => {
                                 const v = Math.max(0, Math.min(100, Number(card.stats[s.key]) || 0));
                                 return `<span class="tcg-bar"><span>${s.icon} ${s.label}</span><b>${v}</b><i style="--v: ${v}%"></i></span>`;
@@ -120,9 +194,22 @@
                         </span>
                     </span>
                 </span>
-            </button>`;
+            </div>`;
         }
 
+        // Nome longo: diminui a letra até caber em 2 linhas
+        function fitNames(root) {
+            root.querySelectorAll('.tcg-name').forEach(el => {
+                let size = 7.4;
+                el.style.setProperty('--name-size', size + 'cqw');
+                while (el.scrollHeight > el.clientHeight + 1 && size > 4.4) {
+                    size -= 0.4;
+                    el.style.setProperty('--name-size', size + 'cqw');
+                }
+            });
+        }
+
+        // ---------- filtros, busca, ordem ----------
         function renderFilters() {
             const present = new Set(cards.map(c => c.rarity));
             const chips = [{ key: '', label: 'Todas', color: '#4ecdc4' }, ...Codex.RARITIES.filter(r => present.has(r.key))];
@@ -130,19 +217,71 @@
                 <li><button type="button" class="rarity-chip" style="--rarity-color: ${r.color}" data-filter="${r.key}" aria-pressed="${filter === r.key}">${r.label}</button></li>`).join('');
         }
 
-        function renderGrid() {
-            shown = cards.filter(c => !filter || c.rarity === filter)
-                .sort((a, b) => (Codex.RARITY_ORDER[b.rarity] || 0) - (Codex.RARITY_ORDER[a.rarity] || 0) || a.number - b.number);
-            document.getElementById('cardCount').innerHTML = `<strong>${shown.length}</strong> ${shown.length === 1 ? 'carta' : 'cartas'}`;
-            document.getElementById('cardEmpty').hidden = shown.length > 0;
-            document.getElementById('cardGrid').innerHTML = shown.map((c, i) => cardHtml(c, i, cards.length, false)).join('');
+        function computeShown() {
+            const term = document.getElementById('cardSearch').value.trim().toLowerCase();
+            const sort = document.getElementById('cardSort').value;
+            shown = cards.filter(c => (!filter || c.rarity === filter) &&
+                (!term || c.fullName.toLowerCase().includes(term) || c.name.toLowerCase().includes(term) || c.form.toLowerCase().includes(term)));
+            const byRarity = (a, b) => (Codex.RARITY_ORDER[b.rarity] || 0) - (Codex.RARITY_ORDER[a.rarity] || 0);
+            const sorters = {
+                rarity: (a, b) => byRarity(a, b) || b.power - a.power || a.number - b.number,
+                power: (a, b) => b.power - a.power || byRarity(a, b),
+                name: (a, b) => a.name.localeCompare(b.name, 'pt-BR') || a.number - b.number,
+                number: (a, b) => a.number - b.number
+            };
+            shown.sort(sorters[sort] || sorters.rarity);
         }
 
-        // ---------- inclinação + brilho seguindo o ponteiro ----------
+        function renderGrid() {
+            computeShown();
+            const found = specialFound().length;
+            document.getElementById('cardCount').innerHTML =
+                `<strong>${shown.length}</strong> ${shown.length === 1 ? 'carta' : 'cartas'}` +
+                (found ? ` · <span class="special-count">✨ ${found} ${found === 1 ? 'edição especial encontrada' : 'edições especiais encontradas'}</span>` : '');
+            document.getElementById('cardEmpty').hidden = shown.length > 0;
+            document.getElementById('cardGrid').innerHTML = '';
+            rendered = 0;
+            renderMore();
+        }
+
+        // Desenha o próximo lote de cartas
+        function renderMore() {
+            if (rendered >= shown.length) return;
+            const grid = document.getElementById('cardGrid');
+            const slice = shown.slice(rendered, rendered + BATCH);
+            const tmp = document.createElement('div');
+            tmp.innerHTML = slice.map((c, i) => cardHtml(c, i, false, false)).join('');
+            const nodes = [...tmp.children];
+            nodes.forEach(n => grid.appendChild(n));
+            rendered += slice.length;
+            requestAnimationFrame(() => fitNames(grid));
+            nodes.forEach(n => visibility.observe(n));
+        }
+
+        // Carrega mais cartas ao chegar perto do fim
+        const moreObserver = new IntersectionObserver(entries => {
+            if (entries.some(e => e.isIntersecting)) renderMore();
+        }, { rootMargin: '600px' });
+        moreObserver.observe(document.getElementById('cardMore'));
+
+        // Pausa animações das cartas fora da tela
+        const visibility = new IntersectionObserver(entries => {
+            entries.forEach(e => e.target.classList.toggle('is-off', !e.isIntersecting));
+        }, { rootMargin: '100px' });
+
+        // ---------- inclinação (limitada ao ritmo da tela) ----------
+        let tiltFrame = null;
+        function tiltLater(el, x, y, strength) {
+            if (tiltFrame) cancelAnimationFrame(tiltFrame);
+            tiltFrame = requestAnimationFrame(() => { tiltFrame = null; tilt(el, x, y, strength); });
+        }
         function tilt(el, clientX, clientY, strength) {
             const rect = el.getBoundingClientRect();
             const px = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
             const py = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+            tiltTo(el, px, py, strength);
+        }
+        function tiltTo(el, px, py, strength) {
             el.style.setProperty('--mx', `${px * 100}%`);
             el.style.setProperty('--my', `${py * 100}%`);
             if (!Codex.reducedMotion.matches) {
@@ -151,28 +290,68 @@
             }
         }
         function untilt(el) {
+            if (tiltFrame) { cancelAnimationFrame(tiltFrame); tiltFrame = null; }
             el.classList.remove('is-live');
-            el.style.setProperty('--rx', '0deg');
-            el.style.setProperty('--ry', '0deg');
-            el.style.setProperty('--mx', '50%');
-            el.style.setProperty('--my', '50%');
+            ['--rx', '--ry'].forEach(p => el.style.setProperty(p, '0deg'));
+            ['--mx', '--my'].forEach(p => el.style.setProperty(p, '50%'));
         }
 
+        // ---------- grade: passar o mouse, tocar, segurar para virar ----------
         const grid = document.getElementById('cardGrid');
+        let press = null;
+
         grid.addEventListener('pointermove', e => {
-            if (e.pointerType !== 'mouse') return;
             const card = e.target.closest('.tcg');
             if (!card) return;
-            card.classList.add('is-live');
-            tilt(card, e.clientX, e.clientY, 22);
+            if (e.pointerType === 'mouse') {
+                card.classList.add('is-live');
+                tiltLater(card, e.clientX, e.clientY, 22);
+            } else if (press && press.el === card && Math.abs(e.clientX - press.x) + Math.abs(e.clientY - press.y) > 10) {
+                clearTimeout(press.timer);
+                card.classList.remove('is-pressing');
+                press = null; // virou rolagem da página
+            }
         });
         grid.addEventListener('pointerout', e => {
             const card = e.target.closest('.tcg');
-            if (card && !card.contains(e.relatedTarget)) untilt(card);
+            if (card && !card.contains(e.relatedTarget)) {
+                untilt(card);
+                if (press && press.el === card) { clearTimeout(press.timer); card.classList.remove('is-pressing'); press = null; }
+            }
         });
+        grid.addEventListener('pointerdown', e => {
+            const card = e.target.closest('.tcg');
+            if (!card || e.button > 0) return;
+            press = { el: card, x: e.clientX, y: e.clientY, flipped: false };
+            card.classList.add('is-pressing');
+            press.timer = setTimeout(() => {
+                if (!press || press.el !== card) return;
+                press.flipped = true;
+                card.classList.remove('is-pressing');
+                card.classList.toggle('is-flipped');
+                if (navigator.vibrate) navigator.vibrate(15);
+            }, 450);
+        });
+        const endPress = () => {
+            if (!press) return;
+            clearTimeout(press.timer);
+            press.el.classList.remove('is-pressing');
+        };
+        grid.addEventListener('pointerup', endPress);
+        grid.addEventListener('pointercancel', () => { endPress(); press = null; });
+        grid.addEventListener('contextmenu', e => { if (e.target.closest('.tcg')) e.preventDefault(); });
         grid.addEventListener('click', e => {
             const card = e.target.closest('.tcg');
-            if (card) openViewer(shown.findIndex(c => c.key === card.dataset.key));
+            if (!card) return;
+            if (press && press.el === card && press.flipped) { press = null; return; } // foi "segurar", não abre
+            press = null;
+            openViewer(shown.findIndex(c => c.key === card.dataset.key));
+        });
+        grid.addEventListener('keydown', e => {
+            const card = e.target.closest('.tcg');
+            if (!card) return;
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openViewer(shown.findIndex(c => c.key === card.dataset.key)); }
+            if (e.key.toLowerCase() === 'v') card.classList.toggle('is-flipped');
         });
 
         document.getElementById('cardFilters').addEventListener('click', e => {
@@ -182,33 +361,45 @@
             renderFilters();
             renderGrid();
         });
+        document.getElementById('cardSearch').addEventListener('input', renderGrid);
+        document.getElementById('cardSort').addEventListener('change', renderGrid);
 
         // ---------- visualizador ----------
         const viewer = document.getElementById('viewer');
         let drag = null;
 
-        function openViewer(index) {
-            if (index < 0) return;
+        function openViewer(index, direction) {
+            if (index < 0 || !shown[index]) return;
             if (viewer.hidden) lastFocus = document.activeElement;
             current = index;
             const card = shown[index];
-            document.getElementById('viewerSlot').innerHTML = cardHtml(card, 0, cards.length, true);
+            currentSpecial = Math.random() < SPECIAL_CHANCE;
+            document.getElementById('viewerSlot').innerHTML = cardHtml(card, 0, true, currentSpecial);
+            const big = viewer.querySelector('.tcg');
+            if (direction) big.classList.add(direction > 0 ? 'swipe-left' : 'swipe-right');
+            fitNames(document.getElementById('viewerSlot'));
             document.getElementById('sheetLink').href = Codex.characterUrl(card.charId);
             document.getElementById('viewerStatus').textContent = '';
             document.getElementById('viewerPrev').hidden = shown.length < 2;
             document.getElementById('viewerNext').hidden = shown.length < 2;
-            viewer.hidden = false;
-            document.body.classList.add('modal-open');
-            const big = viewer.querySelector('.tcg');
+            const toast = document.getElementById('specialToast');
+            toast.hidden = !currentSpecial;
+            if (currentSpecial) { addSpecial(card.key); setTimeout(() => { toast.hidden = true; }, 2600); }
+            if (viewer.hidden) {
+                viewer.hidden = false;
+                document.body.classList.add('modal-open');
+                document.getElementById('flipBtn').focus({ preventScroll: true });
+            }
             Codex.rarityFx(big.querySelector('.tcg-front'), card.rarity);
-            document.getElementById('flipBtn').focus({ preventScroll: true });
             try { history.replaceState(null, '', `#c/${card.key}`); } catch {}
         }
 
         function closeViewer() {
+            stopGyro();
             viewer.hidden = true;
             document.body.classList.remove('modal-open');
             try { history.replaceState(null, '', location.pathname); } catch {}
+            renderGrid(); // atualiza o contador de edições especiais
             if (lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
         }
 
@@ -216,46 +407,58 @@
             const big = viewer.querySelector('.tcg');
             if (big) big.classList.toggle('is-flipped');
         }
+        function step(delta) {
+            if (shown.length < 2) return;
+            openViewer((current + delta + shown.length) % shown.length, delta);
+        }
 
         viewer.addEventListener('pointerdown', e => {
-            const big = e.target.closest('.viewer-stage .tcg');
+            if (e.target.closest('button, a')) return;
+            const big = viewer.querySelector('.viewer-stage .tcg');
             if (!big) return;
-            drag = { x: e.clientX, y: e.clientY, moved: false, el: big };
-            big.setPointerCapture(e.pointerId);
-            big.classList.add('is-live');
-            tilt(big, e.clientX, e.clientY, 30);
+            const onCard = Boolean(e.target.closest('.viewer-stage .tcg'));
+            drag = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false, onCard, el: big, id: e.pointerId };
+            if (onCard) {
+                try { big.setPointerCapture(e.pointerId); } catch {}
+                big.classList.add('is-live');
+                tiltLater(big, e.clientX, e.clientY, 30);
+            }
         });
         viewer.addEventListener('pointermove', e => {
             const big = viewer.querySelector('.viewer-stage .tcg');
             if (!big) return;
             if (drag) {
                 if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 6) drag.moved = true;
-                tilt(big, e.clientX, e.clientY, 30);
+                if (drag.onCard) tiltLater(big, e.clientX, e.clientY, 30);
             } else if (e.pointerType === 'mouse' && e.target.closest('.viewer-stage .tcg')) {
                 big.classList.add('is-live');
-                tilt(big, e.clientX, e.clientY, 26);
+                tiltLater(big, e.clientX, e.clientY, 26);
             }
         });
         const endDrag = e => {
             if (!drag) return;
-            const wasTap = !drag.moved;
-            untilt(drag.el);
+            const d = drag;
             drag = null;
-            if (wasTap && e.type === 'pointerup') flip();
+            const dx = e.clientX - d.x, dy = e.clientY - d.y, dt = performance.now() - d.t;
+            if (!gyro.on) untilt(d.el);
+            if (e.type !== 'pointerup') return;
+            // deslize rápido para o lado = trocar de carta
+            if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5 && dt < 450) { step(dx < 0 ? 1 : -1); return; }
+            if (!d.moved && d.onCard) flip();
         };
         viewer.addEventListener('pointerup', endDrag);
         viewer.addEventListener('pointercancel', endDrag);
-        viewer.addEventListener('pointerleave', e => {
+        viewer.addEventListener('pointerleave', () => {
             const big = viewer.querySelector('.viewer-stage .tcg');
-            if (big && !drag) untilt(big);
+            if (big && !drag && !gyro.on) untilt(big);
         });
         viewer.addEventListener('keydown', e => {
             if (e.key === 'Escape') { e.preventDefault(); closeViewer(); }
-            else if (e.key === 'ArrowRight') { e.preventDefault(); openViewer((current + 1) % shown.length); }
-            else if (e.key === 'ArrowLeft') { e.preventDefault(); openViewer((current - 1 + shown.length) % shown.length); }
-            else if (e.key === 'Enter' && e.target.closest('.viewer-stage .tcg')) { e.preventDefault(); flip(); }
+            else if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
+            else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
+            else if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.viewer-stage .tcg')) { e.preventDefault(); flip(); }
             else if (e.key === 'Tab') {
-                const items = [...viewer.querySelectorAll('button, a[href]')].filter(el => el.offsetParent !== null);
+                const items = [...viewer.querySelectorAll('button, a[href], .viewer-stage .tcg')].filter(el => el.offsetParent !== null);
                 const i = items.indexOf(document.activeElement);
                 e.preventDefault();
                 items[(i + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus();
@@ -264,11 +467,54 @@
         viewer.addEventListener('click', e => { if (e.target === viewer) closeViewer(); });
         document.getElementById('viewerClose').addEventListener('click', closeViewer);
         document.getElementById('flipBtn').addEventListener('click', flip);
-        document.getElementById('viewerPrev').addEventListener('click', () => openViewer((current - 1 + shown.length) % shown.length));
-        document.getElementById('viewerNext').addEventListener('click', () => openViewer((current + 1) % shown.length));
-        document.getElementById('downloadBtn').addEventListener('click', () => downloadCard(shown[current]));
+        document.getElementById('viewerPrev').addEventListener('click', () => step(-1));
+        document.getElementById('viewerNext').addEventListener('click', () => step(1));
+        document.getElementById('downloadBtn').addEventListener('click', () => downloadCard(shown[current], false));
+        document.getElementById('downloadBothBtn').addEventListener('click', () => downloadCard(shown[current], true));
 
-        // ---------- baixar a carta como imagem (PNG) ----------
+        // ---------- mover com o celular (giroscópio) ----------
+        const gyro = { on: false, handler: null };
+        const isTouch = window.matchMedia('(pointer: coarse)').matches;
+        if (isTouch && 'DeviceOrientationEvent' in window) document.getElementById('gyroBtn').hidden = false;
+
+        async function startGyro() {
+            try {
+                if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+                    const res = await DeviceOrientationEvent.requestPermission();
+                    if (res !== 'granted') throw new Error('negado');
+                }
+            } catch {
+                document.getElementById('viewerStatus').textContent = 'O celular não deixou usar o movimento. Arraste com o dedo.';
+                return;
+            }
+            let base = null;
+            gyro.handler = ev => {
+                if (ev.beta == null || ev.gamma == null) return;
+                if (!base) base = { beta: ev.beta, gamma: ev.gamma };
+                const px = Math.max(0, Math.min(1, 0.5 + (ev.gamma - base.gamma) / 50));
+                const py = Math.max(0, Math.min(1, 0.5 + (ev.beta - base.beta) / 50));
+                const big = viewer.querySelector('.viewer-stage .tcg');
+                if (!big) return;
+                big.classList.add('is-live');
+                if (tiltFrame) cancelAnimationFrame(tiltFrame);
+                tiltFrame = requestAnimationFrame(() => { tiltFrame = null; tiltTo(big, px, py, 30); });
+            };
+            window.addEventListener('deviceorientation', gyro.handler);
+            gyro.on = true;
+            document.getElementById('gyroBtn').innerHTML = '<span aria-hidden="true">📱</span> Parar movimento';
+            document.getElementById('viewerStatus').textContent = 'Incline o celular para ver o brilho.';
+        }
+        function stopGyro() {
+            if (gyro.handler) window.removeEventListener('deviceorientation', gyro.handler);
+            gyro.on = false;
+            gyro.handler = null;
+            document.getElementById('gyroBtn').innerHTML = '<span aria-hidden="true">📱</span> Mover com o celular';
+            const big = viewer.querySelector('.viewer-stage .tcg');
+            if (big) untilt(big);
+        }
+        document.getElementById('gyroBtn').addEventListener('click', () => gyro.on ? stopGyro() : startGyro());
+
+        // ---------- baixar a carta (frente, ou frente + verso com QR Code) ----------
         function loadImg(src) {
             return new Promise(resolve => {
                 if (!src) return resolve(null);
@@ -276,6 +522,17 @@
                 img.onload = () => resolve(img);
                 img.onerror = () => resolve(null);
                 img.src = src;
+            });
+        }
+        function loadQrLib() {
+            if (window.qrcode) return Promise.resolve(true);
+            return new Promise(resolve => {
+                const s = document.createElement('script');
+                s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';
+                s.onload = () => resolve(Boolean(window.qrcode));
+                s.onerror = () => resolve(false);
+                document.head.appendChild(s);
+                setTimeout(() => resolve(Boolean(window.qrcode)), 6000);
             });
         }
         function roundRect(ctx, x, y, w, h, r) {
@@ -287,122 +544,152 @@
             ctx.arcTo(x, y, x + w, y, r);
             ctx.closePath();
         }
-        function fitText(ctx, text, maxWidth, size, weight) {
+        function fitText(ctx, text, maxWidth, size, weight, min = 20) {
             let s = size;
-            do { ctx.font = `${weight} ${s}px Sora, 'Segoe UI', sans-serif`; s -= 2; } while (ctx.measureText(text).width > maxWidth && s > 18);
+            do { ctx.font = `${weight} ${s}px Sora, 'Segoe UI', sans-serif`; s -= 2; } while (ctx.measureText(text).width > maxWidth && s > min);
+        }
+        function frameGradient(ctx, card, W, H) {
+            const r = Codex.rarity(card.rarity);
+            const g = ctx.createLinearGradient(0, 0, W, H);
+            const sets = {
+                calamidades: ['#8B00FF', '#FF00FF', '#00FFFF', '#8B00FF'],
+                lendario: ['#fff4c8', '#e8b13a', '#a86b12', '#ffd76b'],
+                mitico: ['#ffd54f', '#ff9100', '#ff3d00', '#ff1744'],
+                raro: ['#cfe3ff', '#6c9be0', '#2b5ea8', '#a9c8f5'],
+                comum: ['#8f8f8f', '#6b6b6b', '#5a5a5a', '#7a7a7a']
+            };
+            (sets[card.rarity] || ['#ffffff', r.color, r.color, '#111']).forEach((c, i, a) => g.addColorStop(i / (a.length - 1), c));
+            return g;
         }
 
-        async function downloadCard(card) {
-            const status = document.getElementById('viewerStatus');
-            status.textContent = 'Gerando imagem…';
-            try { await document.fonts.ready; } catch {}
+        async function drawFront(ctx, card, ox, special) {
             const W = 750, H = 1050;
-            const cv = document.createElement('canvas');
-            cv.width = W; cv.height = H;
-            const ctx = cv.getContext('2d');
             const r = Codex.rarity(card.rarity);
-
-            // moldura
-            const frame = ctx.createLinearGradient(0, 0, W, H);
-            if (card.rarity === 'calamidades') {
-                ['#8B00FF', '#FF00FF', '#00FFFF', '#8B00FF'].forEach((c, i, a) => frame.addColorStop(i / (a.length - 1), c));
-            } else {
-                frame.addColorStop(0, Codex.hexToRgba('#ffffff', 1));
-                frame.addColorStop(0.08, r.color);
-                frame.addColorStop(0.7, r.color);
-                frame.addColorStop(1, '#111');
-            }
+            const full = card.rarity === 'calamidades';
+            ctx.save();
+            ctx.translate(ox, 0);
             roundRect(ctx, 0, 0, W, H, 44);
-            ctx.fillStyle = frame;
+            ctx.fillStyle = frameGradient(ctx, card, W, H);
             ctx.fill();
-            // painel
-            roundRect(ctx, 32, 32, W - 64, H - 64, 30);
-            const panel = ctx.createLinearGradient(0, 32, 0, H);
-            panel.addColorStop(0, '#121633');
+            const inset = full ? 16 : 32;
+            roundRect(ctx, inset, inset, W - inset * 2, H - inset * 2, 30);
+            const panel = ctx.createLinearGradient(0, 0, 0, H);
+            panel.addColorStop(0, special ? '#1a0b3d' : '#121633');
             panel.addColorStop(1, '#0a0d24');
             ctx.fillStyle = panel;
             ctx.fill();
 
-            // nome
-            ctx.fillStyle = '#ffffff';
-            ctx.textBaseline = 'middle';
-            fitText(ctx, card.name, W - 190, 46, 800);
-            ctx.fillText(card.name, 70, 100);
-            // gema
-            const gem = ctx.createRadialGradient(W - 92, 92, 4, W - 90, 100, 26);
-            gem.addColorStop(0, '#fff');
-            gem.addColorStop(0.45, r.color);
-            gem.addColorStop(1, '#000');
-            ctx.fillStyle = gem;
-            ctx.beginPath(); ctx.arc(W - 90, 100, 24, 0, Math.PI * 2); ctx.fill();
-
-            // arte
-            const ax = 70, ay = 150, aw = W - 140, ah = 560;
+            // arte (imagem grande, para ficar nítida)
+            const img = await loadImg(card.image);
+            const art = full ? { x: inset, y: inset, w: W - inset * 2, h: H - inset * 2, r: 30 } : { x: 70, y: 150, w: W - 140, h: 470, r: 18 };
             ctx.save();
-            roundRect(ctx, ax, ay, aw, ah, 18);
+            roundRect(ctx, art.x, art.y, art.w, art.h, art.r);
             ctx.clip();
-            const bg = ctx.createRadialGradient(W / 2, ay + 160, 20, W / 2, ay + 200, 420);
+            const bg = ctx.createRadialGradient(W / 2, art.y + 160, 20, W / 2, art.y + 200, 460);
             bg.addColorStop(0, Codex.hexToRgba(r.color, 0.6));
             bg.addColorStop(1, '#070a1f');
             ctx.fillStyle = bg;
-            ctx.fillRect(ax, ay, aw, ah);
-            const img = await loadImg(card.image);
+            ctx.fillRect(art.x, art.y, art.w, art.h);
             if (img) {
-                const scale = Math.max(aw / img.width, ah / img.height);
+                const scale = Math.max(art.w / img.width, art.h / img.height);
                 const iw = img.width * scale, ih = img.height * scale;
-                ctx.drawImage(img, ax + (aw - iw) / 2, ay + (ah - ih) * 0.18, iw, ih);
+                ctx.drawImage(img, art.x + (art.w - iw) / 2, art.y + (art.h - ih) * 0.18, iw, ih);
             } else {
                 ctx.font = '180px serif';
                 ctx.textAlign = 'center';
-                ctx.fillText(card.emoji, W / 2, ay + ah / 2);
+                ctx.fillText(card.emoji, W / 2, art.y + art.h / 2);
                 ctx.textAlign = 'left';
+            }
+            if (full) {
+                const shade = ctx.createLinearGradient(0, 0, 0, H);
+                shade.addColorStop(0, 'rgba(5,4,15,0.85)');
+                shade.addColorStop(0.22, 'rgba(5,4,15,0.1)');
+                shade.addColorStop(0.5, 'rgba(5,4,15,0)');
+                shade.addColorStop(0.68, 'rgba(5,4,15,0.75)');
+                shade.addColorStop(1, 'rgba(5,4,15,0.95)');
+                ctx.fillStyle = shade;
+                ctx.fillRect(art.x, art.y, art.w, art.h);
             }
             ctx.restore();
-            ctx.strokeStyle = r.color;
-            ctx.lineWidth = 4;
-            roundRect(ctx, ax, ay, aw, ah, 18);
-            ctx.stroke();
-            if (card.form) {
-                ctx.font = "800 26px Sora, 'Segoe UI', sans-serif";
-                const label = `⚡ ${card.form}`;
-                const tw = ctx.measureText(label).width + 32;
-                roundRect(ctx, ax + aw - tw - 14, ay + 14, tw, 44, 22);
-                ctx.fillStyle = 'rgba(10, 13, 36, 0.85)';
-                ctx.fill();
-                ctx.fillStyle = '#fff';
-                ctx.fillText(label, ax + aw - tw + 2, ay + 37);
+            if (!full) {
+                ctx.strokeStyle = r.color;
+                ctx.lineWidth = 4;
+                roundRect(ctx, art.x, art.y, art.w, art.h, art.r);
+                ctx.stroke();
             }
 
-            // linha de tipo
-            ctx.font = "700 24px 'Segoe UI', sans-serif";
-            ctx.fillStyle = Codex.hexToRgba(r.color, 1);
-            ctx.fillText('PERSONAGEM', 70, 750);
-            ctx.textAlign = 'right';
-            ctx.fillText(r.label.toUpperCase(), W - 70, 750);
+            // nome e rank
+            ctx.fillStyle = '#ffffff';
+            ctx.textBaseline = 'middle';
+            fitText(ctx, card.name, W - 230, 46, 800);
+            if (full) { ctx.shadowColor = 'rgba(139,0,255,0.9)'; ctx.shadowBlur = 16; }
+            ctx.fillText(card.name, 70, 100);
+            ctx.shadowBlur = 0;
+            roundRect(ctx, W - 150, 66, 80, 68, 16);
+            const rk = ctx.createLinearGradient(W - 150, 66, W - 70, 134);
+            rk.addColorStop(0, '#ffffff'); rk.addColorStop(1, card.rank.color);
+            ctx.fillStyle = rk;
+            ctx.fill();
+            ctx.fillStyle = '#0a0d24';
+            ctx.font = "800 36px Sora, 'Segoe UI', sans-serif";
+            ctx.textAlign = 'center';
+            ctx.fillText(card.rank.rank, W - 110, 101);
             ctx.textAlign = 'left';
-            ctx.fillStyle = 'rgba(255,255,255,0.15)';
-            ctx.fillRect(70, 775, W - 140, 2);
 
-            // atributos (6, em 2 colunas com barra)
-            Codex.STATS.forEach((s, i) => {
-                const col = i % 2, row = Math.floor(i / 2);
-                const x = 70 + col * ((W - 140) / 2 + 10), y = 815 + row * 58, bw = (W - 140) / 2 - 10;
-                const v = Math.max(0, Math.min(100, Number(card.stats[s.key]) || 0));
-                ctx.fillStyle = '#b9bdd0';
-                ctx.font = "600 22px 'Segoe UI', sans-serif";
-                ctx.fillText(`${s.icon} ${s.label}`, x, y);
-                ctx.textAlign = 'right';
+            // selos
+            const seal = (text, x, y, alignRight) => {
+                ctx.font = "800 24px 'Segoe UI', sans-serif";
+                const tw = ctx.measureText(text).width + 30;
+                const sx = alignRight ? x - tw : x;
+                roundRect(ctx, sx, y, tw, 42, 21);
+                ctx.fillStyle = 'rgba(10,13,36,0.85)';
+                ctx.fill();
                 ctx.fillStyle = '#fff';
-                ctx.font = "800 24px Sora, 'Segoe UI', sans-serif";
-                ctx.fillText(String(v), x + bw, y);
-                ctx.textAlign = 'left';
-                ctx.fillStyle = 'rgba(255,255,255,0.12)';
-                roundRect(ctx, x, y + 18, bw, 8, 4); ctx.fill();
-                const g = ctx.createLinearGradient(x, 0, x + bw, 0);
-                g.addColorStop(0, r.color); g.addColorStop(1, '#4ecdc4');
-                ctx.fillStyle = g;
-                roundRect(ctx, x, y + 18, Math.max(8, bw * v / 100), 8, 4); ctx.fill();
+                ctx.fillText(text, sx + 15, y + 22);
+            };
+            const sealY = full ? 170 : art.y + 14;
+            if (card.form) seal(`⚡ ${card.form}`, W - 84, sealY, true);
+            if (card.faction) seal(`${card.faction.emoji} ${card.faction.name}`, 84, sealY, false);
+            if (special) seal('✨ EDIÇÃO ESPECIAL', W / 2 + 120, H - 470, true);
+
+            // tipo + habilidade
+            const ty = full ? 700 : 655;
+            ctx.font = "700 24px 'Segoe UI', sans-serif";
+            ctx.fillStyle = Codex.hexToRgba(r.color === '#808080' ? '#bbbbbb' : r.color, 1);
+            ctx.fillText('PERSONAGEM', 70, ty);
+            ctx.textAlign = 'right';
+            ctx.fillText(r.label.toUpperCase(), W - 70, ty);
+            ctx.textAlign = 'left';
+            if (card.ability) {
+                roundRect(ctx, 70, ty + 26, W - 140, 56, 14);
+                ctx.fillStyle = 'rgba(255,255,255,0.08)';
+                ctx.fill();
+                ctx.fillStyle = '#fff';
+                fitText(ctx, `${TYPE_ICON[card.ability.type] || '✨'} ${card.ability.name}`, W - 180, 26, 700, 16);
+                ctx.fillText(`${TYPE_ICON[card.ability.type] || '✨'} ${card.ability.name}`, 90, ty + 55);
+            }
+
+            // atributos + poder
+            const sy = ty + 130;
+            Codex.STATS.slice(0, 4).forEach((s, i) => {
+                const x = 70 + i * 120;
+                ctx.textAlign = 'center';
+                ctx.font = "26px 'Segoe UI Emoji', sans-serif";
+                ctx.fillText(s.icon, x + 50, sy);
+                ctx.fillStyle = '#fff';
+                ctx.font = "800 34px Sora, 'Segoe UI', sans-serif";
+                ctx.fillText(String(Number(card.stats[s.key]) || 0), x + 50, sy + 44);
             });
+            roundRect(ctx, W - 210, sy - 30, 140, 100, 18);
+            ctx.fillStyle = Codex.hexToRgba(r.color, 0.25);
+            ctx.fill();
+            ctx.fillStyle = '#b9bdd0';
+            ctx.font = "700 18px 'Segoe UI', sans-serif";
+            ctx.fillText('PODER', W - 140, sy - 2);
+            ctx.fillStyle = '#fff';
+            ctx.font = "800 38px Sora, 'Segoe UI', sans-serif";
+            ctx.fillText(String(card.power), W - 140, sy + 40);
+            ctx.textAlign = 'left';
 
             // rodapé
             ctx.fillStyle = '#8d92aa';
@@ -412,28 +699,136 @@
             ctx.fillText('CHARACTER CODEX', W - 70, H - 62);
             ctx.textAlign = 'left';
 
-            // brilho holográfico para raridades altas
-            if (['epico', 'mitico', 'lendario', 'calamidades'].includes(card.rarity)) {
+            // brilho holográfico
+            if (special || ['epico', 'mitico', 'lendario', 'calamidades'].includes(card.rarity)) {
                 const holo = ctx.createLinearGradient(0, 0, W, H);
-                const colors = card.rarity === 'lendario' ? ['#ffd36b', '#fff4c8', '#ffb020', '#fff4c8']
+                const colors = special ? ['#ff7773', '#ffed5f', '#a8ff5f', '#83fff7', '#7894ff', '#d875ff']
+                    : card.rarity === 'lendario' ? ['#ffd36b', '#fff4c8', '#ffb020', '#fff4c8']
                     : card.rarity === 'mitico' ? ['#ff3c28', '#ffaa3c', '#ff285a', '#ffaa3c']
                     : ['#ff7773', '#ffed5f', '#a8ff5f', '#83fff7', '#7894ff', '#d875ff'];
                 colors.forEach((c, i) => holo.addColorStop(i / (colors.length - 1), c));
-                ctx.save();
                 roundRect(ctx, 0, 0, W, H, 44);
                 ctx.clip();
                 ctx.globalCompositeOperation = 'overlay';
-                ctx.globalAlpha = card.rarity === 'calamidades' ? 0.45 : 0.28;
+                ctx.globalAlpha = special || card.rarity === 'calamidades' ? 0.42 : 0.26;
                 ctx.fillStyle = holo;
                 ctx.fillRect(0, 0, W, H);
-                ctx.restore();
             }
+            ctx.restore();
+        }
 
+        async function drawBack(ctx, card, ox) {
+            const W = 750, H = 1050;
+            const r = Codex.rarity(card.rarity);
+            ctx.save();
+            ctx.translate(ox, 0);
+            roundRect(ctx, 0, 0, W, H, 44);
+            ctx.fillStyle = frameGradient(ctx, card, W, H);
+            ctx.fill();
+            roundRect(ctx, 32, 32, W - 64, H - 64, 30);
+            const back = {
+                cosmico: ['#080a22', Codex.hexToRgba(r.color, 0.55)],
+                runas: ['#0b0a1f', 'rgba(139,92,246,0.45)'],
+                chamas: ['#1c0905', 'rgba(255,120,30,0.6)'],
+                gelo: ['#0a1a2e', 'rgba(150,220,255,0.45)'],
+                sombra: ['#05040a', 'rgba(80,40,120,0.5)']
+            }[card.back] || ['#080a22', Codex.hexToRgba(r.color, 0.55)];
+            const bg = ctx.createRadialGradient(W / 2, 220, 20, W / 2, 300, 700);
+            bg.addColorStop(0, back[1]);
+            bg.addColorStop(1, back[0]);
+            ctx.fillStyle = bg;
+            ctx.fill();
+            // estrelas
+            ctx.fillStyle = 'rgba(255,255,255,0.7)';
+            for (let i = 0; i < 60; i++) {
+                const x = 50 + ((i * 97) % (W - 100)), y = 50 + ((i * 151) % (H - 100));
+                ctx.fillRect(x, y, 2, 2);
+            }
+            // emblema
+            ctx.beginPath();
+            ctx.arc(W / 2, 170, 80, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(5,7,22,0.7)';
+            ctx.fill();
+            ctx.lineWidth = 6;
+            ctx.strokeStyle = r.color;
+            ctx.shadowColor = r.color;
+            ctx.shadowBlur = 30;
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = "80px 'Segoe UI Emoji', sans-serif";
+            ctx.fillText('⚔️', W / 2, 172);
+            ctx.fillStyle = '#fff';
+            fitText(ctx, card.fullName + (card.form ? ` · ${card.form}` : ''), W - 140, 36, 800);
+            ctx.fillText(card.fullName + (card.form ? ` · ${card.form}` : ''), W / 2, 300);
+            ctx.font = "600 26px 'Segoe UI', sans-serif";
+            ctx.fillStyle = '#b9bdd0';
+            ctx.fillText(`Rank ${card.rank.rank} · Poder ${card.power}`, W / 2, 345);
+            ctx.textAlign = 'left';
+            // barras
+            Codex.STATS.forEach((s, i) => {
+                const y = 400 + i * 62, x = 80, bw = W - 160;
+                const v = Math.max(0, Math.min(100, Number(card.stats[s.key]) || 0));
+                ctx.fillStyle = '#d0d3e0';
+                ctx.font = "600 24px 'Segoe UI', sans-serif";
+                ctx.fillText(`${s.icon} ${s.label}`, x, y);
+                ctx.textAlign = 'right';
+                ctx.fillStyle = '#fff';
+                ctx.font = "800 26px Sora, 'Segoe UI', sans-serif";
+                ctx.fillText(String(v), x + bw, y);
+                ctx.textAlign = 'left';
+                roundRect(ctx, x, y + 18, bw, 10, 5);
+                ctx.fillStyle = 'rgba(255,255,255,0.12)';
+                ctx.fill();
+                const g = ctx.createLinearGradient(x, 0, x + bw, 0);
+                g.addColorStop(0, r.color); g.addColorStop(1, '#4ecdc4');
+                roundRect(ctx, x, y + 18, Math.max(10, bw * v / 100), 10, 5);
+                ctx.fillStyle = g;
+                ctx.fill();
+            });
+            // QR Code para a ficha
+            const url = new URL(Codex.characterUrl(card.charId), location.href).href;
+            if (await loadQrLib()) {
+                try {
+                    const qr = window.qrcode(0, 'M');
+                    qr.addData(url);
+                    qr.make();
+                    const n = qr.getModuleCount(), size = 190, cell = size / n, qx = W / 2 - size / 2, qy = 790;
+                    roundRect(ctx, qx - 16, qy - 16, size + 32, size + 32, 18);
+                    ctx.fillStyle = '#fff';
+                    ctx.fill();
+                    ctx.fillStyle = '#0a0d24';
+                    for (let rr = 0; rr < n; rr++) for (let cc = 0; cc < n; cc++) {
+                        if (qr.isDark(rr, cc)) ctx.fillRect(qx + cc * cell, qy + rr * cell, Math.ceil(cell), Math.ceil(cell));
+                    }
+                } catch {}
+            } else {
+                ctx.fillStyle = '#b9bdd0';
+                ctx.font = "600 22px 'Segoe UI', sans-serif";
+                ctx.textAlign = 'center';
+                ctx.fillText(url, W / 2, 880);
+                ctx.textAlign = 'left';
+            }
+            ctx.restore();
+        }
+
+        async function downloadCard(card, both) {
+            const status = document.getElementById('viewerStatus');
+            status.textContent = 'Gerando imagem…';
+            try { await document.fonts.ready; } catch {}
+            const W = 750, H = 1050, GAP = 40;
+            const cv = document.createElement('canvas');
+            cv.width = both ? W * 2 + GAP : W;
+            cv.height = H;
+            const ctx = cv.getContext('2d');
+            await drawFront(ctx, card, 0, currentSpecial);
+            if (both) await drawBack(ctx, card, W + GAP);
             try {
                 const blob = await new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('blob')), 'image/png'));
                 const a = document.createElement('a');
                 a.href = URL.createObjectURL(blob);
-                a.download = `carta-${Codex.slugify(card.name)}${card.form ? '-' + Codex.slugify(card.form) : ''}.png`;
+                a.download = `carta-${Codex.slugify(card.fullName)}${card.form ? '-' + Codex.slugify(card.form) : ''}${both ? '-frente-verso' : ''}${currentSpecial ? '-especial' : ''}.png`;
                 document.body.appendChild(a);
                 a.click();
                 a.remove();
@@ -444,10 +839,27 @@
             }
         }
 
+        // ---------- início ----------
+        function openFromHash() {
+            const m = location.hash.match(/^#c\/(.+)$/);
+            if (!m) return;
+            const key = decodeURIComponent(m[1]);
+            if (!shown.some(c => c.key === key)) {
+                filter = '';
+                document.getElementById('cardSearch').value = '';
+                renderFilters();
+                renderGrid();
+            }
+            const index = shown.findIndex(c => c.key === key);
+            if (index >= 0 && !(index === current && !viewer.hidden)) openViewer(index);
+        }
+        window.addEventListener('hashchange', openFromHash);
+        window.addEventListener('resize', () => fitNames(document.getElementById('cardGrid')));
+
         async function load() {
             try {
-                const characters = await Codex.loadJSON('./characters.json');
-                cards = buildCards(Array.isArray(characters) ? characters : []);
+                const [characters, world] = await Promise.all([Codex.loadJSON('./characters.json'), Codex.loadWorld()]);
+                cards = buildCards(Array.isArray(characters) ? characters : [], world);
             } catch {
                 document.getElementById('cardCount').textContent = 'Não foi possível carregar as cartas. Recarregue a página.';
                 return;
@@ -456,16 +868,6 @@
             renderGrid();
             openFromHash();
         }
-
-        function openFromHash() {
-            const m = location.hash.match(/^#c\/(.+)$/);
-            if (!m) return;
-            const key = decodeURIComponent(m[1]);
-            if (!shown.some(c => c.key === key)) { filter = ''; renderFilters(); renderGrid(); }
-            const index = shown.findIndex(c => c.key === key);
-            if (index >= 0 && !(index === current && !viewer.hidden)) openViewer(index);
-        }
-        window.addEventListener('hashchange', openFromHash);
         load();
     </script>
 </body>

@@ -109,6 +109,7 @@
                     <div class="modal-character-image" id="modalImage">👤</div>
                     <h2 class="modal-title" id="modalTitle"></h2>
                     <span class="rarity-badge" id="modalRarity"></span>
+                    <span class="rank-chip" id="modalRank"></span>
                     <button type="button" class="theme-mini" id="themeMini" hidden aria-describedby="themeTitle">
                         <span class="theme-mini-disc" aria-hidden="true"></span>
                         <span id="themeMiniText">Tema</span>
@@ -421,6 +422,10 @@
             const modalRarity = document.getElementById('modalRarity');
             modalRarity.textContent = rarityLabel(view.rarity);
             modalRarity.className = `rarity-badge rarity-${view.rarity}`;
+            const rank = Codex.rankOf(view.stats);
+            const rankEl = document.getElementById('modalRank');
+            rankEl.style.setProperty('--rank-color', rank.color);
+            rankEl.innerHTML = `<b>${rank.rank}</b> Rank · Poder <b>${Codex.powerOf(view.stats)}</b>`;
         }
 
         function openCharacter(id) {

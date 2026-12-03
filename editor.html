@@ -986,6 +986,17 @@
                             <div class="choice-group" id="rarityChoices" aria-describedby="err-rarity"></div>
                             <p class="field-error" id="err-rarity" aria-live="polite"></p>
                         </fieldset>
+                        <div class="two-cols">
+                            <div class="field-block">
+                                <label class="field-label" for="f-short">Nome curto na carta <span class="opt">(opcional)</span></label>
+                                <input type="text" id="f-short" data-bind="shortName" maxlength="24" autocomplete="off" placeholder="Ex.: Astraeus">
+                                <p class="field-hint">Para nomes longos não ficarem apertados na carta.</p>
+                            </div>
+                            <div class="field-block">
+                                <label class="field-label" for="f-back">Verso da carta</label>
+                                <select id="f-back" data-bind="cardBack"></select>
+                            </div>
+                        </div>
                         <div class="field-block">
                             <label class="field-label" for="f-emoji">Emoji <span class="opt">(aparece quando não há imagem)</span></label>
                             <input type="text" id="f-emoji" data-bind="emoji" maxlength="8" autocomplete="off" placeholder="👤" style="max-width: 120px; font-size: 1.3rem; text-align: center;">
@@ -1371,6 +1382,8 @@
                 relationships: [],
                 theme: { youtube: '', title: '', artist: '', start: '' },
                 gallery: [],
+                shortName: '',
+                cardBack: '',
                 forms: [],
                 place: '',
                 faction: '',
@@ -1449,7 +1462,7 @@
         }
 
         function characterToState(ch) {
-            const known = ['id', 'name', 'rarity', 'image', 'emoji', 'stats', 'story', 'relationships', 'abilities', 'theme', 'gallery', 'forms', 'place', 'faction', 'items'];
+            const known = ['id', 'name', 'rarity', 'image', 'emoji', 'stats', 'story', 'relationships', 'abilities', 'theme', 'gallery', 'forms', 'place', 'faction', 'items', 'shortName', 'cardBack'];
             const extra = Object.fromEntries(Object.entries(ch).filter(([k]) => !known.includes(k)));
             return {
                 id: ch.id,
@@ -1479,6 +1492,8 @@
                 })),
                 place: ch.place || '',
                 faction: ch.faction || '',
+                shortName: ch.shortName || '',
+                cardBack: ch.cardBack || '',
                 items: Array.isArray(ch.items) ? ch.items.slice() : [],
                 gallery: (Array.isArray(ch.gallery) ? ch.gallery : [])
                     .map(g => typeof g === 'string' ? { src: g, caption: '' } : { src: (g && g.src) || '', caption: (g && g.caption) || '' })
@@ -1529,6 +1544,8 @@
                     : undefined,
                 place: s.place || undefined,
                 faction: s.faction || undefined,
+                shortName: (s.shortName || '').trim() || undefined,
+                cardBack: s.cardBack && s.cardBack !== 'cosmico' ? s.cardBack : undefined,
                 items: (s.items || []).length ? s.items.slice() : undefined,
                 // Prévia: fotos novas usam a imagem local; ao salvar viram arquivos em images/
                 gallery: (s.gallery || []).length
@@ -2060,6 +2077,8 @@
         // 1️⃣ IDENTIDADE
         // ========================================
         function fillStepOne() {
+            $('#f-short').value = state.shortName || '';
+            $('#f-back').innerHTML = Codex.CARD_BACKS.map(b => `<option value="${b.key}" ${ (state.cardBack || 'cosmico') === b.key ? 'selected' : ''}>${b.icon} ${b.label}</option>`).join('');
             $('#f-name').value = state.name;
             $('#f-emoji').value = state.emoji;
             $('#rarityChoices').innerHTML = RARITIES.map(([key, label]) => `
@@ -2162,7 +2181,9 @@
             }
             // GIF pequeno: mantém como está para não perder a animação
             if (file.type === 'image/gif' && file.size <= 3 * 1024 * 1024) {
-                return { dataUrl: await blobToDataUrl(file), ext: 'gif', originalSize: file.size, newSize: file.size };
+                let thumbDataUrl = '';
+                try { thumbDataUrl = await makeThumb(await createImageBitmap(file)); } catch {}
+                return { dataUrl: await blobToDataUrl(file), thumbDataUrl, ext: 'gif', originalSize: file.size, newSize: file.size };
             }
             let source;
             try {
@@ -2180,13 +2201,38 @@
             ctx.fillStyle = '#0a0e27'; // fundo para PNG transparente
             ctx.fillRect(0, 0, canvas.width, canvas.height);
             ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+            const thumbDataUrl = await makeThumb(source);
             if (source.close) source.close();
 
             const toBlob = q => new Promise(res => canvas.toBlob(res, 'image/jpeg', q));
             let blob = await toBlob(0.85);
             if (blob && blob.size > 700 * 1024) blob = await toBlob(0.72);
             if (!blob) throw new Error('Não foi possível processar a imagem neste navegador.');
-            return { dataUrl: await blobToDataUrl(blob), ext: 'jpg', originalSize: file.size, newSize: blob.size };
+            return { dataUrl: await blobToDataUrl(blob), thumbDataUrl, ext: 'jpg', originalSize: file.size, newSize: blob.size };
+        }
+
+        // Versão leve (400 px) usada nas cartas; vai para images/thumbs/ com o mesmo nome
+        async function makeThumb(source) {
+            const side = 400;
+            const scale = Math.min(1, side / source.width);
+            const c = document.createElement('canvas');
+            c.width = Math.round(source.width * scale);
+            c.height = Math.round(source.height * scale);
+            const cx = c.getContext('2d');
+            cx.fillStyle = '#0a0e27';
+            cx.fillRect(0, 0, c.width, c.height);
+            cx.drawImage(source, 0, 0, c.width, c.height);
+            const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.75));
+            return blob ? blobToDataUrl(blob) : '';
+        }
+
+        // Envia a foto e, se houver, a miniatura dela
+        function pushImage(images, fileName, item) {
+            images.push({ path: `${IMAGE_DIR}/${fileName}`, base64: item.dataUrl.split(',')[1] });
+            if (item.thumbDataUrl) {
+                const base = fileName.replace(/\.[a-z0-9]+$/i, '');
+                images.push({ path: `${IMAGE_DIR}/thumbs/${base}.jpg`, base64: item.thumbDataUrl.split(',')[1] });
+            }
         }
 
         async function handleImageFile(file) {
@@ -2637,7 +2683,7 @@
             const slug = slugify(character.name);
             if (state.image.kind === 'upload' && state.image.dataUrl) {
                 const fileName = `${slug}-${stamp}.${state.image.ext}`;
-                images.push({ path: `${IMAGE_DIR}/${fileName}`, base64: state.image.dataUrl.split(',')[1] });
+                pushImage(images, fileName, state.image);
                 character.image = `./${IMAGE_DIR}/${fileName}`;
             }
             if (state.gallery.length) {
@@ -2661,7 +2707,7 @@
                     const src = named[i];
                     if (src && src.image.kind === 'upload' && src.image.dataUrl) {
                         const fileName = `${slug}-${stamp}-f${i + 1}.${src.image.ext}`;
-                        images.push({ path: `${IMAGE_DIR}/${fileName}`, base64: src.image.dataUrl.split(',')[1] });
+                        pushImage(images, fileName, src.image);
                         f.image = `./${IMAGE_DIR}/${fileName}`;
                     }
                 });
