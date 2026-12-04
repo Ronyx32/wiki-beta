@@ -173,7 +173,7 @@
                 : `<span aria-hidden="true">${escapeHtml(card.emoji)}</span>`;
             const label = `${card.fullName}${card.form ? ', forma ' + card.form : ''}, ${r.label}, rank ${card.rank.rank}, poder ${card.power}`;
             return `
-            <div class="tcg${special ? ' is-special' : ''}" role="button" tabindex="0" data-key="${escapeHtml(card.key)}" data-rarity="${escapeHtml(card.rarity)}"
+            <div class="tcg${special ? ' is-special' : ''}${card.image ? ' has-art' : ''}" role="button" tabindex="0" data-key="${escapeHtml(card.key)}" data-rarity="${escapeHtml(card.rarity)}"
                 style="--rc: ${r.color}; --rank-color: ${card.rank.color}; --i: ${i}" aria-label="${escapeHtml(label)}">
                 <span class="tcg-inner">
                     <span class="tcg-face tcg-front">
@@ -627,13 +627,15 @@
         async function drawFront(ctx, card, ox, special) {
             const W = 750, H = 1050;
             const r = Codex.rarity(card.rarity);
-            const full = card.rarity === 'calamidades';
+            // Com imagem: arte da carta inteira (Calamidades ainda tem a moldura fina e o brilho roxo)
+            const full = Boolean(card.image);
+            const calamity = card.rarity === 'calamidades';
             ctx.save();
             ctx.translate(ox, 0);
             roundRect(ctx, 0, 0, W, H, 44);
             ctx.fillStyle = frameGradient(ctx, card, W, H);
             ctx.fill();
-            const inset = full ? 16 : 32;
+            const inset = calamity ? 16 : 32;
             roundRect(ctx, inset, inset, W - inset * 2, H - inset * 2, 30);
             const panel = ctx.createLinearGradient(0, 0, 0, H);
             panel.addColorStop(0, special ? '#1a0b3d' : '#121633');
@@ -686,7 +688,8 @@
             ctx.fillStyle = '#ffffff';
             ctx.textBaseline = 'middle';
             fitText(ctx, card.name, W - 230, 46, 800);
-            if (full) { ctx.shadowColor = 'rgba(139,0,255,0.9)'; ctx.shadowBlur = 16; }
+            if (calamity) { ctx.shadowColor = 'rgba(139,0,255,0.9)'; ctx.shadowBlur = 16; }
+            else if (full) { ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 12; }
             ctx.fillText(card.name, 70, 100);
             ctx.shadowBlur = 0;
             roundRect(ctx, W - 150, 66, 80, 68, 16);
