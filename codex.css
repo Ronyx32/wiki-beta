@@ -444,7 +444,7 @@ select:focus-visible, input:focus-visible {
    ======================================== */
 .character-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
     gap: clamp(16px, 2.4vw, 24px);
     margin-bottom: 40px;
 }
@@ -531,7 +531,7 @@ select:focus-visible, input:focus-visible {
     position: relative;
     z-index: 1;
     width: 100%;
-    aspect-ratio: 16 / 11;
+    aspect-ratio: 3 / 4;
     background: linear-gradient(135deg, rgba(78, 205, 196, 0.16), rgba(255, 107, 107, 0.16));
     display: flex;
     align-items: center;
@@ -540,7 +540,7 @@ select:focus-visible, input:focus-visible {
     overflow: hidden;
 }
 
-/* Fundo desfocado com a própria arte, para preencher o espaço do "contain" */
+/* Versão minúscula e desfocada da arte enquanto a imagem carrega (blur-up) */
 .character-image::before {
     content: '';
     position: absolute;
@@ -548,18 +548,28 @@ select:focus-visible, input:focus-visible {
     background-image: var(--img);
     background-size: cover;
     background-position: center;
-    filter: blur(22px) saturate(1.2);
-    opacity: 0.45;
+    filter: blur(14px) saturate(1.2);
     transform: scale(1.05);
 }
 
+/* A arte preenche o card inteiro; o ponto de foco (style) escolhe o que nunca é cortado */
 .character-image img {
     position: relative;
     width: 100%;
     height: 100%;
-    object-fit: contain;
-    object-position: center;
-    transition: transform 0.5s var(--ease), opacity 0.4s var(--ease);
+    object-fit: cover;
+    object-position: 50% 18%;
+    transition: transform 0.5s var(--ease), opacity 0.5s var(--ease);
+}
+/* Sombra suave embaixo, para a arte se misturar com o card */
+.character-image:has(img)::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 28%;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(to top, rgba(10, 14, 39, 0.55), transparent);
 }
 
 .character-card:hover .character-image img { transform: scale(1.03); }
@@ -831,35 +841,80 @@ body.modal-open { overflow: hidden; }
     transform: rotate(90deg);
 }
 
+/* Cabeçalho da ficha: retrato vertical grande à esquerda, informações à direita */
 .modal-header {
-    text-align: center;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 26px;
+    align-items: center;
+    text-align: left;
     margin-bottom: 24px;
 }
+.modal-head-info { min-width: 0; padding-right: 44px; }
+.modal-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.modal-badges .rank-chip { margin-left: 0; }
+.modal-header .theme-mini { margin: 12px 0 0; }
+.modal-header .forms-bar,
+.modal-header .world-links,
+.modal-header .card-actions,
+.modal-header .form-pills { justify-content: flex-start; }
 
+/* Retrato: a cor da raridade é um brilho que se dissolve no fundo, sem anel duro */
 .modal-character-image {
-    width: 168px;
-    height: 168px;
-    margin: 0 auto 18px;
-    border-radius: 50%;
-    border: 4px solid var(--rarity-color);
+    width: 200px;
+    aspect-ratio: 3 / 4;
+    margin: 0;
+    border-radius: 22px;
     box-shadow:
-        0 0 36px color-mix(in srgb, var(--rarity-color) 60%, transparent),
-        0 0 80px rgba(0, 0, 0, 0.5);
-    background: linear-gradient(135deg, rgba(78, 205, 196, 0.3), rgba(255, 107, 107, 0.3));
+        0 0 0 1px color-mix(in srgb, var(--rarity-color) 35%, transparent),
+        0 22px 50px -14px color-mix(in srgb, var(--rarity-color) 75%, transparent),
+        0 0 90px -12px color-mix(in srgb, var(--rarity-color) 50%, transparent);
+    background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--rarity-color) 35%, transparent), #0a0e27 75%);
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 4.5em;
     overflow: hidden;
     position: relative;
+    isolation: isolate;
 }
-
-.modal-character-image img {
+.modal-character-image::before {
+    content: '';
+    position: absolute;
+    inset: -14px;
+    z-index: -1;
+    background: var(--img, none) center / cover no-repeat;
+    filter: blur(12px) saturate(1.2);
+}
+.modal-character-image::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    background: linear-gradient(to top, color-mix(in srgb, var(--rarity-color) 30%, transparent), transparent 42%);
+}
+.portrait-open {
+    all: unset;
+    display: block;
     width: 100%;
     height: 100%;
-    border-radius: 50%;
+    cursor: zoom-in;
+}
+.portrait-open:focus-visible { outline: 3px solid var(--teal); outline-offset: -3px; border-radius: inherit; }
+
+.modal-character-image img {
+    display: block;
+    width: 100%;
+    height: 100%;
     object-fit: cover;
-    object-position: center 18%;
+    object-position: 50% 18%;
+    transition: opacity 0.4s var(--ease);
 }
 
 .modal-title {
@@ -1331,10 +1386,8 @@ footer.site-footer {
         font-size: 0.9rem;
     }
 
-    .modal-character-image {
-        width: 132px;
-        height: 132px;
-    }
+    .modal-character-image { width: 150px; }
+    .modal-header { column-gap: 18px; }
 
     .ability-stats {
         grid-template-columns: 1fr;
@@ -1358,11 +1411,7 @@ footer.site-footer {
     .stat-detailed { padding: 12px 14px; }
     .stat-detailed-value { font-size: 1.4rem; }
 
-    .modal-character-image {
-        width: 112px;
-        height: 112px;
-        font-size: 3em;
-    }
+    .modal-character-image { font-size: 3em; }
 
     .character-info { padding: 16px; }
     .rarity-chip { font-size: 0.8rem; padding: 5px 12px; }
@@ -1637,12 +1686,6 @@ footer.site-footer {
    🖼️ GALERIA DE FOTOS (destaque da ficha)
    ======================================== */
 .modal-content.has-gallery .modal-header { margin-bottom: 18px; }
-.modal-content.has-gallery .modal-character-image {
-    width: 96px;
-    height: 96px;
-    border-width: 3px;
-    margin-bottom: 12px;
-}
 
 .gallery { margin: 0 0 26px; }
 .gallery[hidden] { display: none; }
@@ -1665,6 +1708,30 @@ footer.site-footer {
 }
 .gallery-track::-webkit-scrollbar { display: none; }
 .gallery-track:focus-visible { box-shadow: inset 0 0 0 3px var(--teal); }
+/* Altura definida pela foto atual (ver fitGallery) */
+.gallery-track.is-fitted { transition: height 0.35s var(--ease); }
+.gallery-track.is-fitted .gallery-slide { aspect-ratio: auto; max-height: none; height: 100%; }
+/* Foto carregada: aparece inteira, com cantos e brilho próprios, sem faixas desfocadas dos lados */
+.gallery-slide::before { transition: opacity 0.3s ease; }
+.gallery-stage:has(.gallery-track.is-fitted) {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+}
+.gallery-track.is-fitted .gallery-slide.is-ready::before { opacity: 0; }
+.gallery-track.is-fitted .gallery-open {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.gallery-track.is-fitted .gallery-slide.is-ready .gallery-open img {
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+    border-radius: 16px;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--rarity-color, #4ecdc4) 40%, transparent);
+}
 
 .gallery-slide {
     position: relative;
@@ -1793,6 +1860,49 @@ footer.site-footer {
     animation: modalFadeIn 0.2s ease;
 }
 .lightbox[hidden] { display: none; }
+.lightbox { overflow: hidden; touch-action: none; overscroll-behavior: contain; }
+.lightbox-figure img {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-user-drag: none;
+    cursor: zoom-in;
+    will-change: transform;
+}
+.lightbox.is-zoomed .lightbox-figure img { cursor: grab; }
+.lightbox.is-zoomed .lightbox-caption { opacity: 0; }
+.lightbox-nav { position: relative; z-index: 2; }
+.lightbox-close, .lightbox-nav, .lightbox-caption { transition: opacity 0.25s ease; }
+.lightbox.ui-hidden .lightbox-close,
+.lightbox.ui-hidden .lightbox-nav,
+.lightbox.ui-hidden .lightbox-caption { opacity: 0; pointer-events: none; }
+.lightbox-hint {
+    position: absolute;
+    left: 50%;
+    bottom: 18px;
+    z-index: 3;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100% - 32px);
+    margin: 0;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: rgba(10, 14, 39, 0.88);
+    color: var(--text-2);
+    font-size: 0.85rem;
+    text-align: center;
+    pointer-events: none;
+    animation: lbHint 3.6s ease forwards;
+}
+@keyframes lbHint { 0% { opacity: 0; } 10%, 80% { opacity: 1; } 100% { opacity: 0; } }
+.lightbox-figure img.lb-in-r { animation: lbInR 0.28s var(--ease); }
+.lightbox-figure img.lb-in-l { animation: lbInL 0.28s var(--ease); }
+@keyframes lbInR { from { opacity: 0; transform: translateX(50px); } }
+@keyframes lbInL { from { opacity: 0; transform: translateX(-50px); } }
+@media (prefers-reduced-motion: reduce) {
+    .lightbox-figure img.lb-in-r, .lightbox-figure img.lb-in-l, .lightbox-hint { animation: none; }
+    .gallery-track.is-fitted { transition: none; }
+}
 .lightbox-figure {
     margin: 0;
     height: 100%;
@@ -2266,10 +2376,22 @@ footer.site-footer {
 
     /* Ficha: cabeçalho e galeria mais baixos, para as abas aparecerem antes */
     .modal-content.has-gallery .modal-header { margin-bottom: 12px; }
-    .modal-content.has-gallery .modal-character-image { width: 72px; height: 72px; margin-bottom: 8px; }
     .modal-content.has-gallery .modal-title { font-size: 1.35rem; margin-bottom: 8px; }
     .gallery { margin-bottom: 18px; }
     .gallery-slide { max-height: 46vh; }
+
+    /* Celular: retrato e nome lado a lado; o resto ocupa a largura toda */
+    .modal-header {
+        grid-template-columns: 112px minmax(0, 1fr);
+        column-gap: 14px;
+        align-items: start;
+    }
+    .modal-head-info { display: contents; }
+    .modal-character-image { width: 112px; grid-row: 1 / span 3; border-radius: 16px; }
+    .modal-header .modal-title { padding-right: 46px; margin-top: 4px; }
+    .modal-header .forms-bar,
+    .modal-header .world-links,
+    .modal-header .card-actions { grid-column: 1 / -1; }
 }
 
 /* ========================================

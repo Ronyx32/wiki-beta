@@ -349,6 +349,78 @@
         }
         .image-preview .thumb img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
         .image-info p { margin-bottom: 6px; }
+
+        /* 🎯 Ponto de foco + prévias */
+        .focus-editor {
+            margin-top: 18px;
+            padding-top: 16px;
+            border-top: 1px solid var(--border);
+        }
+        .focus-layout {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 18px;
+            align-items: flex-start;
+            margin: 10px 0 12px;
+        }
+        .focus-pick {
+            position: relative;
+            display: inline-block;
+            line-height: 0;
+            max-width: 100%;
+            border-radius: 12px;
+            cursor: crosshair;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .focus-pick:focus-visible { box-shadow: var(--focus); outline: none; }
+        .focus-pick img {
+            display: block;
+            max-width: 100%;
+            max-height: 320px;
+            border-radius: 12px;
+            -webkit-user-drag: none;
+            pointer-events: none;
+        }
+        .focus-dot {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            margin: -15px 0 0 -15px;
+            border-radius: 50%;
+            border: 3px solid #fff;
+            box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55), 0 0 18px rgba(78, 205, 196, 0.9);
+            background: rgba(78, 205, 196, 0.35);
+            pointer-events: none;
+        }
+        .focus-dot::after {
+            content: '';
+            position: absolute;
+            inset: 50% auto auto 50%;
+            width: 4px;
+            height: 4px;
+            margin: -2px 0 0 -2px;
+            border-radius: 50%;
+            background: #fff;
+        }
+        .focus-previews {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            align-items: flex-end;
+        }
+        .pv { margin: 0; text-align: center; }
+        .pv > div {
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+        }
+        .pv img { display: block; width: 100%; height: 100%; object-fit: cover; }
+        .pv figcaption { margin-top: 6px; font-size: 0.8rem; color: var(--text-2); }
+        .pv-card > div { width: 96px; aspect-ratio: 3 / 4; border-radius: 12px; }
+        .pv-tcg > div { width: 84px; aspect-ratio: 10 / 11; border-radius: 8px; }
+        .pv-avatar > div { width: 56px; aspect-ratio: 1; border-radius: 50%; }
         .size-note { color: var(--text-2); font-size: 0.9rem; }
         .size-note strong { color: #3ddc84; }
 
@@ -1423,6 +1495,7 @@
                 rarity: '',
                 emoji: '',
                 image: { kind: 'none', src: '', dataUrl: '', ext: 'jpg', originalSize: 0, newSize: 0 },
+                imageFocus: '',
                 stats: Object.fromEntries(STATS.map(([k]) => [k, 50])),
                 story: [{ title: 'Origem', text: '' }],
                 abilities: [],
@@ -1446,10 +1519,11 @@
         function saveDraft() {
             clearTimeout(draftTimer);
             draftTimer = setTimeout(() => {
-                const ok = store.set(KEYS.draft, JSON.stringify({ state, step: currentStep, savedAt: Date.now() }));
+                const skipHd = (k, v) => (k === 'hdDataUrl' ? undefined : v);
+                const ok = store.set(KEYS.draft, JSON.stringify({ state, step: currentStep, savedAt: Date.now() }, skipHd));
                 if (!ok) {
                     // Sem espaço no aparelho: guarda o rascunho sem as fotos ainda não enviadas
-                    const copy = JSON.parse(JSON.stringify(state));
+                    const copy = JSON.parse(JSON.stringify(state, skipHd));
                     if (copy.image.kind === 'upload') copy.image = { kind: 'none', src: '', dataUrl: '', ext: 'jpg', originalSize: 0, newSize: 0 };
                     copy.gallery = (copy.gallery || []).filter(g => g.kind !== 'upload');
                     (copy.forms || []).forEach(f => {
@@ -1512,7 +1586,7 @@
         }
 
         function characterToState(ch) {
-            const known = ['id', 'name', 'rarity', 'image', 'emoji', 'stats', 'story', 'relationships', 'abilities', 'theme', 'gallery', 'forms', 'place', 'faction', 'items', 'shortName', 'cardBack'];
+            const known = ['id', 'name', 'rarity', 'image', 'imageFocus', 'emoji', 'stats', 'story', 'relationships', 'abilities', 'theme', 'gallery', 'forms', 'place', 'faction', 'items', 'shortName', 'cardBack'];
             const extra = Object.fromEntries(Object.entries(ch).filter(([k]) => !known.includes(k)));
             return {
                 id: ch.id,
@@ -1522,6 +1596,7 @@
                 image: ch.image
                     ? { kind: 'existing', src: ch.image, dataUrl: '', ext: 'jpg', originalSize: 0, newSize: 0 }
                     : { kind: 'none', src: '', dataUrl: '', ext: 'jpg', originalSize: 0, newSize: 0 },
+                imageFocus: ch.imageFocus ? Codex.focusOf(ch) : '',
                 stats: Object.fromEntries(STATS.map(([k]) => [k, clampStat(ch.stats && ch.stats[k])])),
                 story: storyHtmlToParts(ch.story),
                 abilities: (ch.abilities || []).map(a => ({
@@ -1574,6 +1649,8 @@
                 name: s.name.trim(),
                 rarity: s.rarity,
                 image: s.image.kind === 'none' ? '' : s.image.src,
+                // ponto de foco: só quando foi escolhido (senão usa o padrão do site)
+                imageFocus: s.image.kind !== 'none' && s.imageFocus ? s.imageFocus : undefined,
                 emoji: s.emoji.trim() || '👤',
                 stats: Object.fromEntries(STATS.map(([k]) => [k, clampStat(s.stats[k])])),
                 story: partsToStoryHtml(s.story),
@@ -2187,9 +2264,11 @@
                 panel.innerHTML = `<div class="busy" role="status"><span class="spinner" aria-hidden="true"></span>${escapeHtml(busyText)}</div>`;
                 return;
             }
+            const focus = Codex.focusXY({ imageFocus: state.imageFocus });
+            const pos = `${focus.x}% ${focus.y}%`;
             const preview = src ? `
                 <div class="image-preview">
-                    <div class="thumb"><img src="${escapeHtml(src)}" alt="Prévia da imagem" onerror="this.parentElement.textContent='⚠️'"></div>
+                    <div class="thumb"><img src="${escapeHtml(src)}" style="object-position: ${pos}" alt="Prévia da imagem" onerror="this.parentElement.textContent='⚠️'"></div>
                     <div class="image-info">
                         <p><strong>${state.image.kind === 'upload' ? 'Foto pronta para enviar' : state.image.kind === 'url' ? 'Imagem por link' : 'Imagem atual'}</strong></p>
                         ${state.image.kind === 'upload' && state.image.originalSize
@@ -2200,6 +2279,22 @@
                             <button type="button" class="btn btn-sm btn-ghost" data-action="remove-image">Remover</button>
                         </div>
                     </div>
+                </div>
+                <div class="focus-editor">
+                    <p class="field-label">🎯 Ponto de foco <span class="opt">toque no rosto do personagem</span></p>
+                    <p class="field-hint">Quando a imagem precisa ser cortada (card, ficha, carta, mapa), este ponto sempre aparece. As prévias mostram como fica.</p>
+                    <div class="focus-layout">
+                        <div class="focus-pick" id="focusPick" tabindex="0" role="group" aria-label="Ponto de foco: toque na imagem ou use as setas do teclado">
+                            <img src="${escapeHtml(src)}" alt="" draggable="false">
+                            <span class="focus-dot" style="left: ${focus.x}%; top: ${focus.y}%"></span>
+                        </div>
+                        <div class="focus-previews" aria-label="Prévias do corte">
+                            ${[['card', 'Card e ficha'], ['tcg', 'Carta'], ['avatar', 'Mapa']].map(([k, label]) => `
+                                <figure class="pv pv-${k}"><div><img src="${escapeHtml(src)}" style="object-position: ${pos}" alt=""></div><figcaption>${label}</figcaption></figure>`).join('')}
+                        </div>
+                    </div>
+                    <p class="field-hint" id="focusValue" aria-live="polite">${state.imageFocus ? `Foco em ${focus.x}% (horizontal) · ${focus.y}% (vertical)` : 'Usando o foco padrão (centro, perto do topo).'}</p>
+                    ${state.imageFocus ? '<button type="button" class="btn btn-sm btn-ghost" data-action="reset-focus">↺ Voltar ao foco padrão</button>' : ''}
                 </div>` : '';
 
             panel.innerHTML = `
@@ -2223,6 +2318,54 @@
                 </div>
                 <div class="notice error" id="imageError" role="alert" hidden></div>
             `;
+            bindFocusPicker(panel);
+        }
+
+        // Toque/arraste na imagem (ou setas do teclado) escolhe o ponto de foco
+        function bindFocusPicker(panel) {
+            const pick = $('#focusPick', panel);
+            if (!pick) return;
+            const img = $('img', pick);
+            const set = (x, y) => {
+                x = Math.round(Math.max(0, Math.min(100, x)));
+                y = Math.round(Math.max(0, Math.min(100, y)));
+                state.imageFocus = `${x}% ${y}%`;
+                const dot = $('.focus-dot', pick);
+                dot.style.left = `${x}%`;
+                dot.style.top = `${y}%`;
+                panel.querySelectorAll('.focus-previews img, .image-preview .thumb img').forEach(el => { el.style.objectPosition = state.imageFocus; });
+                $('#focusValue', panel).textContent = `Foco em ${x}% (horizontal) · ${y}% (vertical)`;
+            };
+            const fromPointer = e => {
+                const r = img.getBoundingClientRect();
+                if (!r.width || !r.height) return;
+                set((e.clientX - r.left) / r.width * 100, (e.clientY - r.top) / r.height * 100);
+            };
+            let dragging = false;
+            pick.addEventListener('pointerdown', e => {
+                if (e.button > 0) return;
+                dragging = true;
+                try { pick.setPointerCapture(e.pointerId); } catch {}
+                e.preventDefault();
+                fromPointer(e);
+            });
+            pick.addEventListener('pointermove', e => { if (dragging) fromPointer(e); });
+            const done = () => {
+                if (!dragging) return;
+                dragging = false;
+                saveDraft();
+                if (!$('[data-action="reset-focus"]', panel)) renderImagePanel();
+            };
+            pick.addEventListener('pointerup', done);
+            pick.addEventListener('pointercancel', done);
+            pick.addEventListener('keydown', e => {
+                const step = { ArrowLeft: [-2, 0], ArrowRight: [2, 0], ArrowUp: [0, -2], ArrowDown: [0, 2] }[e.key];
+                if (!step) return;
+                e.preventDefault();
+                const f = Codex.focusXY({ imageFocus: state.imageFocus });
+                set(f.x + step[0], f.y + step[1]);
+                saveDraft();
+            });
         }
 
         function loadImageElement(file) {
@@ -2253,9 +2396,14 @@
             }
             // GIF pequeno: mantém como está para não perder a animação
             if (file.type === 'image/gif' && file.size <= 3 * 1024 * 1024) {
-                let thumbDataUrl = '';
-                try { thumbDataUrl = await makeThumb(await createImageBitmap(file)); } catch {}
-                return { dataUrl: await blobToDataUrl(file), thumbDataUrl, ext: 'gif', originalSize: file.size, newSize: file.size };
+                let thumbDataUrl = '', hdDataUrl = '', tinyDataUrl = '';
+                try {
+                    const frame = await createImageBitmap(file);
+                    thumbDataUrl = await makeThumb(frame);
+                    hdDataUrl = await makeThumb(frame, 720, 0.8);
+                    tinyDataUrl = await makeThumb(frame, 24, 0.6);
+                } catch {}
+                return { dataUrl: await blobToDataUrl(file), thumbDataUrl, hdDataUrl, tinyDataUrl, ext: 'gif', originalSize: file.size, newSize: file.size };
             }
             let source;
             try {
@@ -2274,18 +2422,20 @@
             ctx.fillRect(0, 0, canvas.width, canvas.height);
             ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
             const thumbDataUrl = await makeThumb(source);
+            const hdDataUrl = await makeThumb(source, 720, 0.8);
+            const tinyDataUrl = await makeThumb(source, 24, 0.6);
             if (source.close) source.close();
 
             const toBlob = q => new Promise(res => canvas.toBlob(res, 'image/jpeg', q));
             let blob = await toBlob(0.85);
             if (blob && blob.size > 700 * 1024) blob = await toBlob(0.72);
             if (!blob) throw new Error('Não foi possível processar a imagem neste navegador.');
-            return { dataUrl: await blobToDataUrl(blob), thumbDataUrl, ext: 'jpg', originalSize: file.size, newSize: blob.size };
+            return { dataUrl: await blobToDataUrl(blob), thumbDataUrl, hdDataUrl, tinyDataUrl, ext: 'jpg', originalSize: file.size, newSize: blob.size };
         }
 
-        // Versão leve (400 px) usada nas cartas; vai para images/thumbs/ com o mesmo nome
-        async function makeThumb(source) {
-            const side = 400;
+        // Versão reduzida (pela largura) que vai para images/thumbs/:
+        // 400 px (leve), 720 px (-hd, telas nítidas) e 24 px (-tiny, aparece desfocada enquanto carrega)
+        async function makeThumb(source, side = 400, quality = 0.75) {
             const scale = Math.min(1, side / source.width);
             const c = document.createElement('canvas');
             c.width = Math.round(source.width * scale);
@@ -2294,15 +2444,17 @@
             cx.fillStyle = '#0a0e27';
             cx.fillRect(0, 0, c.width, c.height);
             cx.drawImage(source, 0, 0, c.width, c.height);
-            const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.75));
+            const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', quality));
             return blob ? blobToDataUrl(blob) : '';
         }
 
         // Envia a foto e, se houver, a miniatura dela
         function pushImage(images, fileName, item) {
             images.push({ path: `${IMAGE_DIR}/${fileName}`, base64: item.dataUrl.split(',')[1] });
+            const base = fileName.replace(/\.[a-z0-9]+$/i, '');
+            if (item.hdDataUrl) images.push({ path: `${IMAGE_DIR}/thumbs/${base}-hd.jpg`, base64: item.hdDataUrl.split(',')[1] });
+            if (item.tinyDataUrl) images.push({ path: `${IMAGE_DIR}/thumbs/${base}-tiny.jpg`, base64: item.tinyDataUrl.split(',')[1] });
             if (item.thumbDataUrl) {
-                const base = fileName.replace(/\.[a-z0-9]+$/i, '');
                 images.push({ path: `${IMAGE_DIR}/thumbs/${base}.jpg`, base64: item.thumbDataUrl.split(',')[1] });
             }
         }
@@ -2313,6 +2465,7 @@
             try {
                 const result = await processImageFile(file);
                 state.image = { kind: 'upload', src: '', ...result };
+                state.imageFocus = '';
                 renderImagePanel();
                 saveDraft();
             } catch (error) {
@@ -2729,7 +2882,7 @@
             $('#reviewCard').innerHTML = `
                 <article class="character-card rarity-${escapeHtml(ch.rarity || 'comum')}">
                     <div class="character-image" ${src ? `style="--img: url('${escapeHtml(src)}')"` : ''}>
-                        ${src ? `<img src="${escapeHtml(src)}" alt="">` : `<span class="image-fallback"><span aria-hidden="true">${escapeHtml(ch.emoji)}</span></span>`}
+                        ${src ? `<img src="${escapeHtml(src)}" style="object-position: ${Codex.focusOf(ch)}" alt="">` : `<span class="image-fallback"><span aria-hidden="true">${escapeHtml(ch.emoji)}</span></span>`}
                     </div>
                     <div class="character-info">
                         <div class="card-header">
@@ -3281,6 +3434,11 @@
                 }
                 case 'remove-image':
                     state.image = { kind: 'none', src: '', dataUrl: '', ext: 'jpg', originalSize: 0, newSize: 0 };
+                    state.imageFocus = '';
+                    renderImagePanel();
+                    break;
+                case 'reset-focus':
+                    state.imageFocus = '';
                     renderImagePanel();
                     break;
                 case 'use-url': {
@@ -3290,6 +3448,7 @@
                         return;
                     }
                     state.image = { kind: 'url', src: url, dataUrl: '', ext: 'jpg', originalSize: 0, newSize: 0 };
+                    state.imageFocus = '';
                     renderImagePanel();
                     break;
                 }

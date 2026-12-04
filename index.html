@@ -122,9 +122,12 @@
             <div class="modal-body" id="modalBody">
                 <div class="modal-header">
                     <div class="modal-character-image" id="modalImage">👤</div>
+                    <div class="modal-head-info">
                     <h2 class="modal-title" id="modalTitle"></h2>
-                    <span class="rarity-badge" id="modalRarity"></span>
-                    <span class="rank-chip" id="modalRank"></span>
+                    <div class="modal-badges">
+                        <span class="rarity-badge" id="modalRarity"></span>
+                        <span class="rank-chip" id="modalRank"></span>
+                    </div>
                     <button type="button" class="theme-mini" id="themeMini" hidden aria-describedby="themeTitle">
                         <span class="theme-mini-disc" aria-hidden="true"></span>
                         <span id="themeMiniText">Tema</span>
@@ -133,6 +136,7 @@
                     <div class="world-links" id="worldLinks"></div>
                     <div class="card-actions">
                         <a class="btn btn-sm" id="cardLink" href="cartas.html"><span aria-hidden="true">🃏</span> Ver carta holográfica</a>
+                    </div>
                     </div>
                 </div>
 
@@ -247,6 +251,7 @@
             return {
                 formName: form ? form.name : '',
                 image: (form && form.image) || base.image,
+                focus: Codex.focusOf(form && form.image ? form : base),
                 rarity: (form && form.rarity) || base.rarity,
                 stats: form && form.stats ? Object.assign({}, base.stats, form.stats) : base.stats,
                 description: form ? (form.description || '') : '',
@@ -315,20 +320,23 @@
         }
 
         // Chamado pelo onerror/onload das imagens (estado de carregamento e erro)
+        const imgHolder = img => img.closest('.character-image, .modal-character-image') || img.parentElement;
+
         function handleImgLoad(img) {
-            img.parentElement.classList.remove('is-loading');
+            imgHolder(img).classList.remove('is-loading');
         }
 
         function handleImgError(img, id) {
             // Miniatura ainda não existe: usa a foto grande
+            // (com srcset, a versão nítida que falhou também sai)
             const full = img.dataset.full;
-            if (full && img.getAttribute('src') !== full) {
-                if (img.parentElement.style.getPropertyValue('--img')) img.parentElement.style.setProperty('--img', `url('${full}')`);
+            if (full && (img.hasAttribute('srcset') || img.getAttribute('src') !== full)) {
+                img.removeAttribute('srcset');
                 img.src = full;
                 return;
             }
             const char = characters.find(c => c.id === id);
-            const holder = img.parentElement;
+            const holder = imgHolder(img);
             holder.classList.remove('is-loading');
             holder.style.removeProperty('--img');
             holder.innerHTML = holder.classList.contains('modal-character-image')
@@ -341,8 +349,18 @@
             return Codex.thumbFor(src) || src;
         }
 
+        // Fundo desfocado minúsculo enquanto a imagem carrega (blur-up)
+        function tinyBg(src) {
+            const tiny = Codex.tinyFor(src) || lightSrc(src);
+            return `--img: url('${escapeHtml(tiny)}')`;
+        }
+
+        // Card: miniatura (400 px) ou versão nítida (720 px) conforme a tela; o ponto de foco nunca é cortado
         function imageMarkup(char) {
-            return `<img src="${escapeHtml(lightSrc(char.image))}" data-full="${escapeHtml(char.image)}" alt="" loading="lazy" decoding="async" onload="handleImgLoad(this)" onerror="handleImgError(this, ${char.id})">`;
+            const thumb = lightSrc(char.image);
+            const hd = Codex.hdFor(char.image);
+            const srcset = hd ? ` srcset="${escapeHtml(thumb)} 400w, ${escapeHtml(hd)} 720w" sizes="(max-width: 640px) 92vw, 340px"` : '';
+            return `<img src="${escapeHtml(thumb)}"${srcset} data-full="${escapeHtml(char.image)}" style="object-position: ${Codex.focusOf(char)}" alt="" loading="lazy" decoding="async" onload="handleImgLoad(this)" onerror="handleImgError(this, ${char.id})">`;
         }
 
         // ========================================
@@ -406,7 +424,7 @@
 
             grid.innerHTML = filtered.map((char, index) => `
                 <article class="character-card rarity-${char.rarity}" style="--i: ${index}" onclick="openCharacter(${char.id})">
-                    <div class="character-image${char.image ? ' is-loading' : ''}" ${char.image ? `style="--img: url('${escapeHtml(lightSrc(char.image))}')"` : ''}>
+                    <div class="character-image${char.image ? ' is-loading' : ''}" ${char.image ? `style="${tinyBg(char.image)}"` : ''}>
                         ${activeForms(char).length ? `<span class="forms-badge">⚡ ${activeForms(char).length} ${activeForms(char).length === 1 ? 'forma' : 'formas'}</span>` : ''}
                         ${char.image ? imageMarkup(char) : imageFallback(char)}
                     </div>
@@ -463,8 +481,16 @@
             content.style.setProperty('--rarity-color', viewColor(view));
             const modalImage = document.getElementById('modalImage');
             if (view.image) {
-                modalImage.innerHTML = `<img src="${escapeHtml(lightSrc(view.image))}" data-full="${escapeHtml(view.image)}" alt="${escapeHtml(currentCharacter.name.trim())}" onerror="handleImgError(this, ${currentCharacter.id})">`;
+                // Retrato grande: versão nítida (720 px) quando existir; toque abre a imagem inteira
+                const src = Codex.hdFor(view.image) || view.image;
+                modalImage.classList.add('is-loading');
+                modalImage.setAttribute('style', tinyBg(view.image));
+                modalImage.innerHTML = `<button type="button" class="portrait-open" aria-label="Ver imagem inteira de ${escapeHtml(currentCharacter.name.trim())}">
+                    <img src="${escapeHtml(src)}" data-full="${escapeHtml(view.image)}" style="object-position: ${view.focus}" alt="${escapeHtml(currentCharacter.name.trim())}" decoding="async" onload="handleImgLoad(this)" onerror="handleImgError(this, ${currentCharacter.id})">
+                </button>`;
             } else {
+                modalImage.classList.remove('is-loading');
+                modalImage.removeAttribute('style');
                 modalImage.innerHTML = `<span aria-hidden="true">${currentCharacter.emoji || '👤'}</span>`;
             }
             const modalRarity = document.getElementById('modalRarity');
@@ -1140,11 +1166,13 @@
             track.innerHTML = items.map((item, i) => `
                 <figure class="gallery-slide" style="--img: url('${escapeHtml(lightSrc(item.src))}')">
                     <button type="button" class="gallery-open" data-index="${i}" aria-label="Ampliar foto ${i + 1} de ${items.length}">
-                        <img data-src="${escapeHtml(item.src)}" alt="${escapeHtml(item.caption || `${name} — foto ${i + 1}`)}" decoding="async" onerror="handleGalleryError(${i})">
+                        <img data-src="${escapeHtml(item.src)}" alt="${escapeHtml(item.caption || `${name} — foto ${i + 1}`)}" decoding="async" onload="this.closest('.gallery-slide').classList.add('is-ready'); fitGallery()" onerror="handleGalleryError(${i})">
                     </button>
                 </figure>
             `).join('');
             track.scrollLeft = 0;
+            track.classList.remove('is-fitted');
+            track.style.removeProperty('height');
 
             const many = items.length > 1;
             document.getElementById('galleryPrev').hidden = !many;
@@ -1177,9 +1205,23 @@
             drawGallery();
         }
 
+        // A galeria toma o formato da foto atual (vertical ou horizontal), sem faixas dos lados
+        function fitGallery() {
+            const track = document.getElementById('galleryTrack');
+            const img = track.querySelectorAll('.gallery-slide img')[galleryState.index];
+            if (!img || !img.naturalWidth || !track.clientWidth) return;
+            const ratio = img.naturalWidth / img.naturalHeight;
+            const phone = window.innerWidth <= 560;
+            const max = phone ? window.innerHeight * 0.7 : Math.min(window.innerHeight * 0.72, 640);
+            const height = Math.round(Math.max(200, Math.min(track.clientWidth / ratio, max)));
+            track.style.height = `${height}px`;
+            track.classList.add('is-fitted');
+        }
+
         function updateGalleryUi() {
             const { items, index } = galleryState;
             loadNearbySlides();
+            fitGallery();
             document.getElementById('galleryCount').textContent = `${index + 1} / ${items.length}`;
             document.getElementById('galleryCaption').textContent = items[index] ? items[index].caption : '';
             document.getElementById('galleryPrev').disabled = index === 0;
@@ -1234,7 +1276,10 @@
         });
         window.addEventListener('resize', () => {
             const track = document.getElementById('galleryTrack');
-            if (!document.getElementById('gallery').hidden) track.scrollLeft = galleryState.index * track.clientWidth;
+            if (!document.getElementById('gallery').hidden) {
+                fitGallery();
+                track.scrollLeft = galleryState.index * track.clientWidth;
+            }
         });
 
         // 🔍 Foto ampliada
@@ -1245,6 +1290,7 @@
             lightboxReturnFocus = document.activeElement;
             document.getElementById('lightbox').hidden = false;
             showLightboxImage();
+            lightboxZoom.reset(true);
             document.getElementById('lightboxClose').focus();
         }
 
@@ -1252,6 +1298,7 @@
             const { items, index } = galleryState;
             const item = items[index];
             const img = document.getElementById('lightboxImg');
+            lightboxZoom.reset();
             img.src = item.src;
             img.alt = item.caption || `${currentCharacter ? currentCharacter.name.trim() : ''} — foto ${index + 1}`;
             document.getElementById('lightboxCaption').textContent =
@@ -1279,18 +1326,21 @@
         document.getElementById('lightbox').addEventListener('click', e => {
             if (e.target.id === 'lightbox' || e.target.classList.contains('lightbox-figure')) closeLightbox();
         });
-        // Deslizar o dedo na foto ampliada
-        (() => {
-            let startX = null;
-            const box = document.getElementById('lightbox');
-            box.addEventListener('touchstart', e => { startX = e.touches[0].clientX; }, { passive: true });
-            box.addEventListener('touchend', e => {
-                if (startX === null) return;
-                const dx = e.changedTouches[0].clientX - startX;
-                if (Math.abs(dx) > 50) stepLightbox(dx < 0 ? 1 : -1);
-                startX = null;
-            });
-        })();
+        // Pinça / toque duplo = zoom; arrastar = mover ou trocar de foto; um toque esconde os botões
+        const lightboxZoom = Codex.photoZoom(document.getElementById('lightbox'), delta => stepLightbox(delta));
+
+        // Tocar no retrato da ficha abre a imagem inteira
+        document.getElementById('modalImage').addEventListener('click', e => {
+            if (!e.target.closest('.portrait-open') || !currentCharacter) return;
+            const src = currentView().image;
+            let index = galleryState.items.findIndex(item => item.src === src);
+            if (index < 0) {
+                galleryState.items = [{ src, caption: '' }, ...galleryState.items];
+                drawGallery();
+                index = 0;
+            }
+            openLightbox(index);
+        });
 
         // ========================================
         // 🎵 TEMA MUSICAL (YouTube, igual ao site dos namorados)

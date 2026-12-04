@@ -82,7 +82,9 @@ A página **Cartas** mostra cada personagem (e cada forma) como uma carta coleci
 - **Baixar:** só a frente, ou frente + verso com um QR Code que abre a ficha.
 - **Edição Especial:** de vez em quando, ao abrir uma carta, aparece uma versão rara com fundo de galáxia. As encontradas ficam contadas no aparelho.
 - **No editor (etapa Identidade):** "Nome curto na carta" e o estilo do verso (Cósmico, Runas, Chamas, Gelo, Sombra).
-- **Leveza:** as cartas, os cards da página inicial e as miniaturas da galeria usam versões leves em `images/thumbs/` (400 px). A foto grande só carrega quando aparece na tela. O editor cria a miniatura sozinho a cada foto enviada; se faltar alguma, o site usa a foto grande.
+- **Leveza:** as cartas, os cards da página inicial e as miniaturas da galeria usam versões leves em `images/thumbs/` (400 px). A foto grande só carrega quando aparece na tela. O editor cria a miniatura sozinho a cada foto enviada; se faltar alguma, o site usa a foto grande. Telas mais nítidas recebem a versão `-hd` (720 px), e a versão `-tiny` (24 px) aparece desfocada enquanto a imagem carrega; o editor também cria as duas.
+- **Ponto de foco:** em "Imagens", toque no rosto do personagem. O site guarda isso em `"imageFocus": "52% 37%"` e usa esse ponto sempre que a imagem precisa ser cortada (card vertical, retrato da ficha, carta, mapa).
+- **Foto ampliada:** toque duplo ou pinça dão zoom (no computador, duplo clique ou a roda do mouse), arrastar move a foto ou troca de foto, e um toque esconde os botões. A galeria da ficha toma o formato de cada foto.
 
 ## Links diretos
 

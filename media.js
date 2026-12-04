@@ -48,7 +48,7 @@
 
     // ---------- foto ampliada (uma só para a página) ----------
     const lightbox = {
-        el: null, items: [], index: 0, name: '', onClose: null, returnFocus: null,
+        el: null, zoom: null, items: [], index: 0, name: '', onClose: null, returnFocus: null,
         build() {
             if (this.el) return;
             const el = document.createElement('div');
@@ -67,14 +67,8 @@
             el.querySelector('.lightbox-nav.prev').addEventListener('click', () => this.step(-1));
             el.querySelector('.lightbox-nav.next').addEventListener('click', () => this.step(1));
             el.addEventListener('click', e => { if (e.target === el || e.target.classList.contains('lightbox-figure')) this.close(); });
-            let startX = null;
-            el.addEventListener('touchstart', e => { startX = e.touches[0].clientX; }, { passive: true });
-            el.addEventListener('touchend', e => {
-                if (startX === null) return;
-                const dx = e.changedTouches[0].clientX - startX;
-                if (Math.abs(dx) > 50) this.step(dx < 0 ? 1 : -1);
-                startX = null;
-            });
+            // Pinça / toque duplo = zoom; arrastar = mover ou trocar de foto; um toque esconde os botões
+            this.zoom = Codex.photoZoom(el, delta => this.step(delta));
             // Captura: com a foto aberta, o teclado controla só ela
             document.addEventListener('keydown', e => {
                 if (this.el.hidden) return;
@@ -96,11 +90,13 @@
             Object.assign(this, { items, index, name, onClose, returnFocus: document.activeElement });
             this.el.hidden = false;
             this.show();
+            this.zoom.reset(true);
             this.el.querySelector('.lightbox-close').focus();
         },
         show() {
             const item = this.items[this.index];
             const img = this.el.querySelector('img');
+            this.zoom.reset();
             img.src = item.src;
             img.alt = item.caption || `${this.name} — foto ${this.index + 1}`;
             this.el.querySelector('.lightbox-caption').textContent =
@@ -145,8 +141,18 @@
                 if (Math.abs(i - st.index) <= 1 && !img.getAttribute('src')) img.src = img.dataset.src;
             });
         }
+        // A galeria toma o formato da foto atual (vertical ou horizontal), sem faixas dos lados
+        function fit() {
+            const img = track.querySelectorAll('.gallery-slide img')[st.index];
+            if (!img || !img.naturalWidth || !track.clientWidth) return;
+            const ratio = img.naturalWidth / img.naturalHeight;
+            const max = window.innerWidth <= 560 ? window.innerHeight * 0.7 : Math.min(window.innerHeight * 0.72, 640);
+            track.style.height = `${Math.round(Math.max(200, Math.min(track.clientWidth / ratio, max)))}px`;
+            track.classList.add('is-fitted');
+        }
         function ui() {
             loadNearby();
+            fit();
             count.textContent = `${st.index + 1} / ${st.items.length}`;
             caption.textContent = st.items[st.index] ? st.items[st.index].caption : '';
             prev.disabled = st.index === 0;
@@ -181,7 +187,13 @@
                 st.index = 0;
                 draw();
             }, { once: true }));
+            track.querySelectorAll('img').forEach(img => img.addEventListener('load', () => {
+                img.closest('.gallery-slide').classList.add('is-ready');
+                fit();
+            }));
             track.scrollLeft = 0;
+            track.classList.remove('is-fitted');
+            track.style.removeProperty('height');
             const many = items.length > 1;
             prev.hidden = next.hidden = count.hidden = thumbs.hidden = !many;
             thumbs.innerHTML = many ? items.map((it, i) => `
@@ -217,7 +229,7 @@
             if (e.key === 'ArrowRight') { e.preventDefault(); go(st.index + 1); }
             if (e.key === 'ArrowLeft') { e.preventDefault(); go(st.index - 1); }
         });
-        window.addEventListener('resize', () => { if (!section.hidden) track.scrollLeft = st.index * track.clientWidth; });
+        window.addEventListener('resize', () => { if (!section.hidden) { fit(); track.scrollLeft = st.index * track.clientWidth; } });
 
         return { render(items) { st.items = items; st.index = 0; draw(); } };
     }

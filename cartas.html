@@ -128,12 +128,12 @@
                 const forms = (Array.isArray(c.forms) ? c.forms : []).filter(f => f && f.name);
                 // nextKey / nextForm: a próxima forma da linha (para "Evoluir" e o verso da carta)
                 list.push(Object.assign({}, base, {
-                    key: String(c.id), form: '', image: c.image, rarity: c.rarity, stats: c.stats || {},
+                    key: String(c.id), form: '', image: c.image, focus: Codex.focusXY(c), rarity: c.rarity, stats: c.stats || {},
                     nextKey: forms.length ? `${c.id}-1` : '', nextForm: forms.length ? forms[0].name : ''
                 }));
                 forms.forEach((f, i) => {
                     list.push(Object.assign({}, base, {
-                        key: `${c.id}-${i + 1}`, form: f.name, image: f.image || c.image,
+                        key: `${c.id}-${i + 1}`, form: f.name, image: f.image || c.image, focus: Codex.focusXY(f.image ? f : c),
                         rarity: f.rarity || c.rarity, stats: Object.assign({}, c.stats || {}, f.stats || {}),
                         nextKey: forms[i + 1] ? `${c.id}-${i + 2}` : '', nextForm: forms[i + 1] ? forms[i + 1].name : ''
                     }));
@@ -168,7 +168,7 @@
             const top4 = Codex.STATS.slice(0, 4);
             const src = big ? card.image : (card.thumb || card.image);
             const img = card.image
-                ? `<img src="${escapeHtml(src)}" data-full="${escapeHtml(card.image)}" alt="" ${big ? '' : 'loading="lazy" decoding="async"'} draggable="false"
+                ? `<img src="${escapeHtml(src)}" data-full="${escapeHtml(card.image)}" style="object-position: ${card.focus.x}% ${card.focus.y}%" alt="" ${big ? '' : 'loading="lazy" decoding="async"'} draggable="false"
                      onerror="if (this.dataset.full && !this.src.endsWith(this.dataset.full.replace('./',''))) { this.src = this.dataset.full; } else { this.replaceWith(document.createTextNode('${escapeHtml(card.emoji)}')); }">`
                 : `<span aria-hidden="true">${escapeHtml(card.emoji)}</span>`;
             const label = `${card.fullName}${card.form ? ', forma ' + card.form : ''}, ${r.label}, rank ${card.rank.rank}, poder ${card.power}`;
@@ -655,7 +655,9 @@
             if (img) {
                 const scale = Math.max(art.w / img.width, art.h / img.height);
                 const iw = img.width * scale, ih = img.height * scale;
-                ctx.drawImage(img, art.x + (art.w - iw) / 2, art.y + (art.h - ih) * 0.18, iw, ih);
+                // mesmo corte da carta na tela (ponto de foco)
+                const focus = card.focus || { x: 50, y: 18 };
+                ctx.drawImage(img, art.x + (art.w - iw) * focus.x / 100, art.y + (art.h - ih) * focus.y / 100, iw, ih);
             } else {
                 ctx.font = '180px serif';
                 ctx.textAlign = 'center';

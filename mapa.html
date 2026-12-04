@@ -233,7 +233,7 @@
             if (!list.length) return '';
             const shown = list.slice(0, 3);
             return `<span class="pin-faces" aria-hidden="true">${shown.map(c => `<span class="face">${c.image
-                ? `<img src="${escapeHtml(light(c.image))}" data-full="${escapeHtml(c.image)}" data-emoji="${escapeHtml(c.emoji || '👤')}" alt="" loading="lazy">`
+                ? `<img src="${escapeHtml(light(c.image))}" data-full="${escapeHtml(c.image)}" data-emoji="${escapeHtml(c.emoji || '👤')}" style="object-position: ${Codex.focusOf(c)}" alt="" loading="lazy">`
                 : escapeHtml(c.emoji || '👤')}</span>`).join('')}${list.length > 3 ? `<span class="face more">+${list.length - 3}</span>` : ''}</span>`;
         }
 
@@ -308,7 +308,7 @@
 
         function personChip(c) {
             return `<a class="person-chip" href="${Codex.characterUrl(c.id)}">
-                <span class="av">${c.image ? `<img src="${escapeHtml(light(c.image))}" data-full="${escapeHtml(c.image)}" data-emoji="${escapeHtml(c.emoji || '👤')}" alt="" loading="lazy">` : escapeHtml(c.emoji || '👤')}</span>
+                <span class="av">${c.image ? `<img src="${escapeHtml(light(c.image))}" data-full="${escapeHtml(c.image)}" data-emoji="${escapeHtml(c.emoji || '👤')}" style="object-position: ${Codex.focusOf(c)}" alt="" loading="lazy">` : escapeHtml(c.emoji || '👤')}</span>
                 ${escapeHtml(c.name.trim())}
             </a>`;
         }

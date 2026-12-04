@@ -255,6 +255,167 @@
         return m ? `./images/thumbs/${m[2]}.jpg` : null;
     }
 
+    // Versão nítida (720 px) para telas de alta densidade, e a minúscula (24 px) que aparece desfocada enquanto carrega
+    function hdFor(src) { const t = thumbFor(src); return t ? t.replace(/\.jpg$/, '-hd.jpg') : null; }
+    function tinyFor(src) { const t = thumbFor(src); return t ? t.replace(/\.jpg$/, '-tiny.jpg') : null; }
+
+    // 🎯 Ponto de foco da imagem ("50% 20%"): a parte que nunca é cortada (rosto do personagem)
+    const DEFAULT_FOCUS = { x: 50, y: 18 };
+    function focusXY(obj) {
+        const m = String((obj && obj.imageFocus) || '').match(/^(\d{1,3}(?:\.\d+)?)% (\d{1,3}(?:\.\d+)?)%$/);
+        if (!m) return { ...DEFAULT_FOCUS };
+        const c = v => Math.max(0, Math.min(100, Math.round(Number(v))));
+        return { x: c(m[1]), y: c(m[2]) };
+    }
+    function focusOf(obj) {
+        const f = focusXY(obj);
+        return `${f.x}% ${f.y}%`;
+    }
+
+    // 🔍 Foto ampliada: pinça e toque duplo dão zoom, arrastar move a foto (ou troca de foto),
+    // um toque na foto esconde os botões. box = .lightbox; onStep(±1) troca a foto.
+    function photoZoom(box, onStep) {
+        const img = box.querySelector('.lightbox-figure img');
+        img.draggable = false;
+        const z = { s: 1, x: 0, y: 0, dx: 0, pts: new Map(), pinch: null, pan: null, moved: false, lastTap: 0, tapTimer: null, block: false, hinted: false };
+        const MAX = 5;
+
+        function apply(animate) {
+            img.style.transition = animate && !reducedMotion.matches ? 'transform 0.25s ease' : 'none';
+            const tx = z.x + z.dx;
+            img.style.transform = (z.s === 1 && !tx && !z.y) ? '' : `translate(${tx}px, ${z.y}px) scale(${z.s})`;
+            box.classList.toggle('is-zoomed', z.s > 1.01);
+        }
+        function clampPan() {
+            const mx = Math.max(0, (img.offsetWidth * z.s - box.clientWidth) / 2);
+            const my = Math.max(0, (img.offsetHeight * z.s - box.clientHeight) / 2);
+            z.x = Math.max(-mx, Math.min(mx, z.x));
+            z.y = Math.max(-my, Math.min(my, z.y));
+        }
+        // Zoom mantendo parado o ponto (cx, cy) da tela
+        function zoomTo(s, cx, cy, animate) {
+            s = Math.max(1, Math.min(MAX, s));
+            const r = img.getBoundingClientRect();
+            const ox = r.left + r.width / 2 - z.x - z.dx, oy = r.top + r.height / 2 - z.y;
+            const qx = (cx - ox - z.x) / z.s, qy = (cy - oy - z.y) / z.s;
+            z.s = s;
+            if (s <= 1.01) { z.s = 1; z.x = 0; z.y = 0; }
+            else { z.x = cx - ox - s * qx; z.y = cy - oy - s * qy; clampPan(); }
+            apply(animate);
+        }
+        const two = () => [...z.pts.values()].slice(0, 2);
+        const dist = () => { const [a, b] = two(); return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
+        const mid = () => { const [a, b] = two(); return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+
+        box.addEventListener('pointerdown', e => {
+            if (e.target.closest('button') || e.button > 0) return;
+            z.block = false;
+            z.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (z.pts.size === 2) {
+                z.pinch = { d: dist(), s: z.s };
+                z.moved = true;
+                clearTimeout(z.tapTimer);
+            } else if (z.pts.size === 1) {
+                z.pan = { x: e.clientX, y: e.clientY, tx: z.x, ty: z.y, onImg: e.target === img };
+                z.moved = false;
+            }
+        });
+        window.addEventListener('pointermove', e => {
+            if (box.hidden || !z.pts.has(e.pointerId)) return;
+            z.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (z.pinch && z.pts.size >= 2) {
+                const m = mid();
+                zoomTo(z.pinch.s * dist() / z.pinch.d, m.x, m.y);
+                return;
+            }
+            if (!z.pan) return;
+            const dx = e.clientX - z.pan.x, dy = e.clientY - z.pan.y;
+            if (!z.moved && Math.hypot(dx, dy) < 8) return;
+            z.moved = true;
+            if (z.s > 1.01) { z.x = z.pan.tx + dx; z.y = z.pan.ty + dy; clampPan(); apply(); }
+            else { z.dx = dx; apply(); }
+        });
+        const end = e => {
+            if (!z.pts.has(e.pointerId)) return;
+            z.pts.delete(e.pointerId);
+            if (z.pinch) {
+                if (z.pts.size < 2) {
+                    z.pinch = null;
+                    z.block = true;
+                    if (z.s < 1.08) zoomTo(1, 0, 0, true);
+                    const rest = [...z.pts.values()][0];
+                    z.pan = rest ? { x: rest.x, y: rest.y, tx: z.x, ty: z.y, onImg: false } : null;
+                }
+                return;
+            }
+            const pan = z.pan;
+            z.pan = null;
+            if (!pan) return;
+            if (z.moved) {
+                z.block = true; // arrastar não conta como clique (não fecha a foto)
+                if (z.dx) {
+                    const d = z.dx;
+                    z.dx = 0;
+                    if (Math.abs(d) > 60 && e.type === 'pointerup' && onStep) {
+                        apply();
+                        onStep(d < 0 ? 1 : -1);
+                        img.classList.remove('lb-in-l', 'lb-in-r');
+                        void img.offsetWidth;
+                        img.classList.add(d < 0 ? 'lb-in-r' : 'lb-in-l');
+                    } else apply(true);
+                }
+                return;
+            }
+            if (!pan.onImg) return; // toque no fundo: o clique normal fecha a foto
+            const now = Date.now();
+            if (now - z.lastTap < 300) {
+                clearTimeout(z.tapTimer);
+                z.lastTap = 0;
+                if (z.s > 1.01) zoomTo(1, 0, 0, true); else zoomTo(2.5, e.clientX, e.clientY, true);
+            } else {
+                z.lastTap = now;
+                z.tapTimer = setTimeout(() => box.classList.toggle('ui-hidden'), 280);
+            }
+        };
+        window.addEventListener('pointerup', end);
+        window.addEventListener('pointercancel', end);
+        box.addEventListener('click', e => {
+            if (!z.block) return;
+            z.block = false;
+            e.stopPropagation();
+            e.preventDefault();
+        }, true);
+        box.addEventListener('wheel', e => {
+            if (box.hidden || e.target.closest('button')) return;
+            e.preventDefault();
+            zoomTo(z.s * (e.deltaY < 0 ? 1.2 : 1 / 1.2), e.clientX, e.clientY);
+        }, { passive: false });
+        img.addEventListener('animationend', () => img.classList.remove('lb-in-l', 'lb-in-r'));
+
+        return {
+            // Nova foto: volta ao tamanho normal. showUi: mostra os botões (ao abrir)
+            reset(showUi) {
+                clearTimeout(z.tapTimer);
+                Object.assign(z, { s: 1, x: 0, y: 0, dx: 0, pinch: null, pan: null });
+                z.pts.clear();
+                apply(false);
+                if (!showUi) return;
+                box.classList.remove('ui-hidden');
+                if (z.hinted) return;
+                z.hinted = true;
+                const hint = document.createElement('p');
+                hint.className = 'lightbox-hint';
+                hint.setAttribute('aria-hidden', 'true');
+                hint.textContent = window.matchMedia('(pointer: coarse)').matches
+                    ? 'Toque duplo ou pinça para dar zoom · um toque esconde os botões'
+                    : 'Duplo clique ou roda do mouse para dar zoom';
+                box.appendChild(hint);
+                setTimeout(() => hint.remove(), 3600);
+            },
+            isZoomed: () => z.s > 1.01
+        };
+    }
+
     // Estilos de verso das cartas (o personagem escolhe no editor)
     const CARD_BACKS = [
         { key: 'cosmico', label: 'Cósmico', icon: '🌌' },
@@ -378,6 +539,6 @@
         typeOf, findEntity, characterLinks, charactersLinkedTo,
         entityUrl, characterUrl,
         renderNav, rarityFx, transformFx,
-        powerOf, rankOf, mainAbility, thumbFor
+        powerOf, rankOf, mainAbility, thumbFor, hdFor, tinyFor, focusXY, focusOf, photoZoom
     };
 })();
