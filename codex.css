@@ -561,15 +561,17 @@ select:focus-visible, input:focus-visible {
     object-position: 50% 18%;
     transition: transform 0.5s var(--ease), opacity 0.5s var(--ease);
 }
-/* Sombra suave embaixo, para a arte se misturar com o card */
+/* A arte se dissolve no card por baixo e escurece de leve nas bordas:
+   imagens claras (ex.: céu branco) ficam com o mesmo acabamento das escuras, sem linha dura */
 .character-image:has(img)::after {
     content: '';
     position: absolute;
-    inset: auto 0 0;
-    height: 28%;
+    inset: 0;
     z-index: 1;
     pointer-events: none;
-    background: linear-gradient(to top, rgba(10, 14, 39, 0.55), transparent);
+    background:
+        linear-gradient(to top, #13172f 0%, rgba(19, 23, 47, 0.75) 9%, rgba(19, 23, 47, 0) 30%),
+        radial-gradient(ellipse 85% 75% at 50% 38%, transparent 62%, rgba(6, 9, 28, 0.38) 100%);
 }
 
 .character-card:hover .character-image img { transform: scale(1.03); }
