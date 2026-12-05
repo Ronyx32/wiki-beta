@@ -257,7 +257,7 @@
     "id": 4,
     "name": "Crystal (Adolescente)",
     "rarity": "epico",
-    "image": "./images/crystal-adolescente-mx70rn1o.jpg",
+    "image": "./images/crystal-adolescente-mx9wrvjc.jpg",
     "emoji": "👤",
     "stats": {
       "power": 61,
@@ -276,6 +276,50 @@
     "gallery": [
       {
         "src": "./images/crystal-adolescente-mx70rn1o-g1.jpg"
+      },
+      {
+        "src": "./images/crystal-adolescente-mx9wrvjc-g2.jpg"
+      },
+      {
+        "src": "./images/crystal-adolescente-mx9wrvjc-g3.jpg"
+      },
+      {
+        "src": "./images/crystal-adolescente-mx9wrvjc-g4.jpg"
+      }
+    ],
+    "imageFocus": "54% 41%",
+    "forms": [
+      {
+        "name": "Ressonância Da Marca",
+        "rarity": "mitico",
+        "stats": {
+          "power": 67,
+          "defense": 55,
+          "speed": 55,
+          "intelligence": 77,
+          "magic": 92,
+          "stamina": 53
+        },
+        "image": "./images/crystal-adolescente-mx9wrvjc-f1.jpg",
+        "aura": "#4065bf",
+        "theme": {
+          "youtube": "https://www.youtube.com/watch?v=DERomeR9Ejg",
+          "title": "Tema"
+        },
+        "gallery": [
+          {
+            "src": "./images/crystal-adolescente-mx9wrvjc-f1-g1.jpg"
+          },
+          {
+            "src": "./images/crystal-adolescente-mx9wrvjc-f1-g2.jpg"
+          },
+          {
+            "src": "./images/crystal-adolescente-mx9wrvjc-f1-g3.jpg"
+          },
+          {
+            "src": "./images/crystal-adolescente-mx9wrvjc-f1-g4.jpg"
+          }
+        ]
       }
     ]
   }
