@@ -531,6 +531,145 @@
         });
     }
 
+    // 🌌 Fundo vivo: estrelas em 3 camadas que piscam e andam com a rolagem (paralaxe),
+    // névoa colorida que respira devagar e, de vez em quando, uma estrela cadente.
+    // As estrelas são as mesmas em todas as páginas, então a troca de página não "pisca".
+    // Com "reduzir movimento" o céu é desenhado uma vez só, parado.
+    function startSky() {
+        if (!document.getElementById('siteNav') || document.querySelector('.sky-canvas')) return;
+        const canvas = document.createElement('canvas');
+        canvas.className = 'sky-canvas';
+        canvas.setAttribute('aria-hidden', 'true');
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        document.body.prepend(canvas);
+        document.documentElement.classList.add('has-sky');
+
+        const LAYER = [
+            { r: 0.75, speed: 0.025 },
+            { r: 1.15, speed: 0.06 },
+            { r: 1.7, speed: 0.12 }
+        ];
+        const NEBULA = [
+            { rgb: '138, 43, 226', x: 0.2, y: 0.18, r: 0.55, a: 0.13, sp: 0.00006, ph: 0 },
+            { rgb: '30, 144, 255', x: 0.85, y: 0.6, r: 0.5, a: 0.11, sp: 0.00005, ph: 2 },
+            { rgb: '0, 206, 209', x: 0.5, y: 0.98, r: 0.5, a: 0.08, sp: 0.00007, ph: 4 }
+        ];
+        let w = 0, h = 0, dpr = 1, stars = [], raf = 0, last = 0, lastScroll = -1;
+        let shoot = null, nextShoot = performance.now() + 6000 + Math.random() * 8000;
+
+        function build() {
+            dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+            w = window.innerWidth;
+            h = Math.max(window.innerHeight, document.documentElement.clientHeight);
+            canvas.width = Math.round(w * dpr);
+            canvas.height = Math.round(h * dpr);
+            let seed = 20261206;
+            const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+            const count = Math.max(60, Math.min(320, Math.round(w * h / 4200)));
+            stars = Array.from({ length: count }, () => {
+                const p = rnd();
+                const layer = p < 0.62 ? 0 : p < 0.9 ? 1 : 2;
+                const tint = rnd();
+                return {
+                    x: rnd(), y: rnd(), layer,
+                    r: LAYER[layer].r * (0.75 + rnd() * 0.5),
+                    a: 0.45 + rnd() * 0.55,
+                    tw: 0.5 + rnd() * 1.8,
+                    ph: rnd() * 6.283,
+                    color: tint < 0.08 ? '160, 235, 255' : tint < 0.14 ? '215, 190, 255' : '255, 255, 255'
+                };
+            });
+        }
+
+        function draw(t, still) {
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, w, h);
+            const span = Math.max(w, h);
+            // névoa
+            for (const n of NEBULA) {
+                const k = still ? 0 : t * n.sp;
+                const x = (n.x + Math.sin(k + n.ph) * 0.06) * w;
+                const y = (n.y + Math.cos(k * 0.8 + n.ph) * 0.05) * h;
+                const a = n.a * (still ? 1 : 0.8 + 0.2 * Math.sin(k * 1.7 + n.ph));
+                const g = ctx.createRadialGradient(x, y, 0, x, y, n.r * span);
+                g.addColorStop(0, `rgba(${n.rgb}, ${a})`);
+                g.addColorStop(1, `rgba(${n.rgb}, 0)`);
+                ctx.fillStyle = g;
+                ctx.fillRect(0, 0, w, h);
+            }
+            // estrelas
+            const scroll = still ? 0 : window.scrollY || 0;
+            for (const s of stars) {
+                let y = s.y * h - scroll * LAYER[s.layer].speed;
+                y = ((y % h) + h) % h;
+                const a = still ? s.a : s.a * (0.6 + 0.4 * Math.sin(t * 0.001 * s.tw + s.ph));
+                ctx.fillStyle = `rgba(${s.color}, ${a})`;
+                ctx.beginPath();
+                ctx.arc(s.x * w, y, s.r, 0, 6.283);
+                ctx.fill();
+                if (s.layer === 2 && a > 0.6) {
+                    ctx.fillStyle = `rgba(${s.color}, ${(a - 0.6) * 0.35})`;
+                    ctx.beginPath();
+                    ctx.arc(s.x * w, y, s.r * 3.2, 0, 6.283);
+                    ctx.fill();
+                }
+            }
+            // estrela cadente
+            if (still) return;
+            if (!shoot && t > nextShoot) {
+                shoot = { t0: t, x: w * (0.15 + Math.random() * 0.7), y: h * (0.05 + Math.random() * 0.3), dx: (Math.random() < 0.5 ? -1 : 1) * (0.55 + Math.random() * 0.3), len: 90 + Math.random() * 80 };
+            }
+            if (shoot) {
+                const p = (t - shoot.t0) / 900;
+                if (p >= 1) { shoot = null; nextShoot = t + 12000 + Math.random() * 16000; return; }
+                const d = p * Math.max(w, 600) * 0.45;
+                const hx = shoot.x + shoot.dx * d, hy = shoot.y + d * 0.55;
+                const tx = hx - shoot.dx * shoot.len, ty = hy - shoot.len * 0.55;
+                const fade = Math.sin(p * Math.PI);
+                const g = ctx.createLinearGradient(hx, hy, tx, ty);
+                g.addColorStop(0, `rgba(255, 255, 255, ${0.9 * fade})`);
+                g.addColorStop(1, 'rgba(160, 235, 255, 0)');
+                ctx.strokeStyle = g;
+                ctx.lineWidth = 1.4;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(hx, hy);
+                ctx.lineTo(tx, ty);
+                ctx.stroke();
+            }
+        }
+
+        function frame(t) {
+            raf = requestAnimationFrame(frame);
+            const scroll = window.scrollY || 0;
+            // parado: ~30 quadros por segundo bastam (economiza bateria); rolando: todos
+            if (scroll === lastScroll && !shoot && t - last < 32) return;
+            last = t;
+            lastScroll = scroll;
+            draw(t, false);
+        }
+
+        function start() {
+            cancelAnimationFrame(raf);
+            raf = 0;
+            if (reducedMotion.matches) { draw(0, true); return; }
+            if (!document.hidden) raf = requestAnimationFrame(frame);
+        }
+
+        build();
+        start();
+        let lastW = w;
+        window.addEventListener('resize', () => {
+            // no celular a barra do navegador muda a altura ao rolar: só refaz o céu se a largura mudar
+            const nh = Math.max(window.innerHeight, document.documentElement.clientHeight);
+            if (window.innerWidth !== lastW || Math.abs(nh - h) > 160) { build(); lastW = w; }
+            if (reducedMotion.matches) draw(0, true);
+        });
+        document.addEventListener('visibilitychange', start);
+        if (reducedMotion.addEventListener) reducedMotion.addEventListener('change', start);
+    }
+
     window.Codex = {
         RARITIES, RARITY_ORDER, WORLD_TYPES, STATS, RANKS, CARD_BACKS,
         reducedMotion,
@@ -541,4 +680,6 @@
         renderNav, rarityFx, transformFx,
         powerOf, rankOf, mainAbility, thumbFor, hdFor, tinyFor, focusXY, focusOf, photoZoom
     };
+
+    startSky();
 })();

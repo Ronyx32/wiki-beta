@@ -34,6 +34,7 @@
             <h1><span class="h1-icon" aria-hidden="true">⚔️</span><span class="h1-text">Character Codex</span><span class="h1-icon" aria-hidden="true">⚔️</span></h1>
             <p class="subtitle">Enciclopédia Completa de Personagens</p>
             <p class="hero-lead">Explore as fichas de cada personagem: atributos, história, habilidades e relações.</p>
+            <div class="hero-showcase" id="heroShowcase" aria-label="Personagens em destaque"></div>
             <div class="hero-actions">
                 <a class="btn btn-primary" href="#codex">
                     Explorar personagens
@@ -1755,12 +1756,42 @@
             document.getElementById('heroCount').innerHTML =
                 `<strong>${characters.length}</strong> ${characters.length === 1 ? 'personagem catalogado' : 'personagens catalogados'}`;
             renderCharacters();
+            renderShowcase();
             world = await worldPromise;
             openFromHash();
             console.log('✅ Site inicializado com sucesso!');
         }
 
         document.getElementById('retryLoad').addEventListener('click', loadCharacters);
+
+        // 🃏 Vitrine do topo: os personagens mais fortes em leque, o mais forte no meio.
+        // No celular só os 5 do centro aparecem.
+        function renderShowcase() {
+            const box = document.getElementById('heroShowcase');
+            const order = k => Codex.RARITY_ORDER[k] || 0;
+            const picked = characters
+                .filter(c => c && c.id != null && c.name)
+                .sort((a, b) => (Boolean(b.image) - Boolean(a.image)) || (order(b.rarity) - order(a.rarity)) || (Codex.powerOf(b.stats || {}) - Codex.powerOf(a.stats || {})))
+                .slice(0, 7);
+            if (!picked.length) { box.hidden = true; return; }
+            // o 1º no centro, depois alternando direita/esquerda
+            const fan = [];
+            picked.forEach((c, i) => { if (i % 2) fan.push(c); else fan.unshift(c); });
+            const mid = (fan.length - 1) / 2;
+            box.innerHTML = fan.map((c, i) => {
+                const o = i - mid;
+                const r = Codex.rarity(c.rarity);
+                const src = c.image ? (Codex.thumbFor(c.image) || c.image) : '';
+                // o emoji fica atrás da foto e aparece se ela não carregar
+                const art = `<span class="sc-emoji" aria-hidden="true">${escapeHtml(c.emoji || '👤')}</span>` + (src
+                    ? `<img src="${escapeHtml(src)}" alt="" style="object-position: ${Codex.focusOf(c)}" decoding="async" onerror="this.remove()">`
+                    : '');
+                return `<a class="sc-card" href="#p/${c.id}" data-ring="${Math.ceil(Math.abs(o))}" style="--o: ${o}; --o2: ${o * o}; --c: ${r ? r.color : '#4ecdc4'}; --d: ${Math.round(Math.abs(o) * 90)}ms" aria-label="Abrir a ficha de ${escapeHtml(c.name)}">
+                    <span class="sc-float"><span class="sc-art">${art}</span><span class="sc-name" aria-hidden="true">${escapeHtml(c.name)}</span></span>
+                </a>`;
+            }).join('');
+            box.hidden = false;
+        }
 
         // Link direto para um personagem: index.html#p/3
         function openFromHash() {

@@ -73,6 +73,17 @@ body::before {
         radial-gradient(1px 1px at 6% 58%, rgba(255,255,255,0.5), transparent 60%);
 }
 
+/* 🌌 Fundo vivo (desenhado pelo shared.js); com ele, as estrelas fixas acima saem */
+.sky-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    pointer-events: none;
+}
+.has-sky body::before { display: none; }
+
 img { max-width: 100%; display: block; }
 button, input, select { font: inherit; color: inherit; }
 
@@ -206,6 +217,97 @@ h1 {
     justify-content: center;
     gap: 12px 18px;
     margin-bottom: 26px;
+}
+
+/* 🃏 Vitrine: os personagens em leque no topo */
+.hero-showcase {
+    --w: clamp(72px, 12.5vw, 128px);
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: calc(var(--w) * 4 / 3 + 34px);
+    padding: 10px 0 24px;
+    margin: -4px auto 18px;
+}
+.hero-showcase[hidden] { display: none; }
+.sc-card {
+    position: relative;
+    flex: 0 0 auto;
+    width: var(--w);
+    margin-inline: calc(var(--w) * -0.13);
+    z-index: calc(10 - var(--o2));
+    border-radius: 14px;
+    color: var(--text);
+    text-decoration: none;
+    transform: translateY(calc(var(--o2) * 4px)) rotate(calc(var(--o) * 7deg));
+    transform-origin: 50% 120%;
+    transition: transform 0.35s var(--ease), z-index 0s 0.1s;
+    animation: scDeal 0.7s var(--ease) var(--d) backwards;
+}
+.sc-float {
+    display: block;
+    animation: scFloat 5s ease-in-out calc(var(--o) * 0.7s) infinite;
+}
+.sc-art {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 3 / 4;
+    overflow: hidden;
+    border-radius: 14px;
+    background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--c) 45%, #141a3c), #0b0f2a);
+    border: 2px solid color-mix(in srgb, var(--c) 75%, white 10%);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45), 0 0 18px color-mix(in srgb, var(--c) 45%, transparent);
+    transition: box-shadow 0.35s var(--ease);
+}
+.sc-art > * { grid-area: 1 / 1; }
+.sc-art img { width: 100%; height: 100%; object-fit: cover; }
+.sc-emoji { font-size: calc(var(--w) * 0.42); }
+.sc-name {
+    position: absolute;
+    left: 50%;
+    top: calc(100% + 8px);
+    max-width: 150px;
+    transform: translate(-50%, -4px);
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(10, 14, 39, 0.9);
+    border: 1px solid color-mix(in srgb, var(--c) 60%, transparent);
+    font-size: 0.74rem;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.25s var(--ease);
+}
+.sc-card:hover, .sc-card:focus-visible {
+    z-index: 20;
+    transform: translateY(-12px) rotate(0deg) scale(1.1);
+    transition: transform 0.35s var(--ease), z-index 0s;
+}
+.sc-card:focus-visible { box-shadow: none; }
+.sc-card:focus-visible .sc-art { box-shadow: var(--focus); }
+.sc-card:hover .sc-art { box-shadow: 0 16px 34px rgba(0, 0, 0, 0.5), 0 0 30px color-mix(in srgb, var(--c) 75%, transparent); }
+.sc-card:hover .sc-name, .sc-card:focus-visible .sc-name { opacity: 1; transform: translate(-50%, 0); }
+@keyframes scDeal {
+    from { opacity: 0; transform: translateY(40px) rotate(0deg) scale(0.7); }
+}
+@keyframes scFloat {
+    0%, 100% { translate: 0 0; }
+    50% { translate: 0 -5px; }
+}
+@media (max-width: 560px) {
+    .hero-showcase { --w: clamp(62px, 19vw, 84px); padding-bottom: 14px; margin-bottom: 10px; }
+    .sc-card[data-ring="3"] { display: none; }
+}
+@media (hover: none) {
+    .sc-card:hover { transform: translateY(calc(var(--o2) * 4px)) rotate(calc(var(--o) * 7deg)); }
+    .sc-card:hover .sc-name { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .sc-card, .sc-float { animation: none; }
+    .sc-card { transition: none; }
 }
 
 .hero-count {
@@ -2613,4 +2715,34 @@ footer.site-footer {
 @media (prefers-reduced-motion: reduce) {
     .transform-btn.is-holding { animation: none; }
     .stat-delta { animation: none; }
+}
+
+/* ========================================
+   ✨ TROCA DE PÁGINA SUAVE
+   (Chrome, Edge, Android e Safari 18.2+; nos outros a página só troca normalmente)
+   O conteúdo dissolve, a página nova sobe de leve e o destaque do menu
+   desliza até a página escolhida.
+   ======================================== */
+@view-transition {
+    navigation: auto;
+    types: codex-page;
+}
+.site-nav-links { view-transition-name: site-links; }
+.site-nav-links a[aria-current="page"] { view-transition-name: nav-active; }
+::view-transition-old(root),
+::view-transition-new(root) { mix-blend-mode: normal; }
+::view-transition-old(root) { animation: vtOut 0.22s ease both; }
+::view-transition-new(root) { animation: vtIn 0.3s ease both; }
+::view-transition-group(nav-active) {
+    animation-duration: 0.42s;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+html:active-view-transition-type(codex-page) .container {
+    animation: vtRise 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@keyframes vtOut { to { opacity: 0; } }
+@keyframes vtIn { from { opacity: 0; } }
+@keyframes vtRise { from { opacity: 0.4; transform: translateY(18px); } }
+@media (prefers-reduced-motion: reduce) {
+    @view-transition { navigation: none; }
 }
