@@ -19,6 +19,7 @@
 | `mundo.css`, `cartas.css` | Visual das páginas novas |
 | `codex.css` | O visual, usado pelas duas páginas |
 | `images/` | As imagens dos personagens |
+| `music/` | Músicas enviadas pelo editor (temas sem anúncios) |
 
 ## Como adicionar um personagem
 
@@ -45,9 +46,12 @@ Também dá para editar `characters.json` direto pelo GitHub. Cada personagem te
 
 ## Tema musical
 
-Cada personagem pode ter uma música do YouTube. Ela começa a tocar quando alguém abre a ficha do personagem e para quando a ficha é fechada. No editor, é a etapa **Tema musical**: cole o link (botão **Compartilhar → Copiar link** no YouTube) e, se quiser, o nome, o artista e o segundo em que a música deve começar.
+Cada personagem pode ter uma música: um **arquivo enviado** (recomendado) ou um link do YouTube. Ela começa a tocar quando alguém abre a ficha do personagem e para quando a ficha é fechada. No editor, é a etapa **Tema musical**: cole o link (botão **Compartilhar → Copiar link** no YouTube) e, se quiser, o nome, o artista e o segundo em que a música deve começar.
 
 Alguns navegadores (principalmente no iPhone) não deixam tocar som sozinho; nesse caso aparece "Toque no play para ouvir o tema". Vídeos em que o dono bloqueou a incorporação não tocam fora do YouTube; o site mostra um link para abrir no YouTube.
+
+- **Arquivo de música (sem anúncios):** na etapa Tema musical, "📁 Escolher arquivo de música" (MP3, M4A ou OGG, até 15 MB). O arquivo vai para a pasta `music/` e a ficha toca direto do site, sem YouTube e sem anúncios. O editor também acha o ritmo (BPM) sozinho para o retrato vivo. Formas podem ter arquivo próprio. Envie só músicas que você pode publicar (suas, ou com licença livre): o repositório é público.
+- Com arquivo e link ao mesmo tempo, vale o arquivo.
 
 ## Galeria de fotos
 

@@ -248,7 +248,7 @@
             const base = currentCharacter;
             const i = index === undefined ? currentFormIndex : index;
             const form = i > 0 ? activeForms()[i - 1] : null;
-            const ownTheme = form && form.theme && form.theme.youtube ? form.theme : null;
+            const ownTheme = form && form.theme && (form.theme.youtube || form.theme.audio) ? form.theme : null;
             return {
                 formName: form ? form.name : '',
                 image: (form && form.image) || base.image,
@@ -645,8 +645,8 @@
 
         // Música e galeria da forma (só troca o que mudou)
         function syncFormMedia(prevView, view) {
-            const prevYt = (prevView.theme && prevView.theme.youtube) || '';
-            const nextYt = (view.theme && view.theme.youtube) || '';
+            const prevYt = (prevView.theme && (prevView.theme.audio || prevView.theme.youtube)) || '';
+            const nextYt = (view.theme && (view.theme.audio || view.theme.youtube)) || '';
             if (prevYt !== nextYt) {
                 startTheme({ id: currentCharacter.id, name: currentCharacter.name, emoji: currentCharacter.emoji, image: view.image, theme: view.theme });
             } else {
@@ -1380,7 +1380,7 @@
 
         // ========================================
         // 🎵 TEMA MUSICAL (YouTube, igual ao site dos namorados)
-        // Cada personagem pode ter: "theme": { "youtube": "link", "title": "", "artist": "", "start": 0, "bpm": 128, "beatOffset": 0.42 }
+        // Cada personagem pode ter: "theme": { "audio": "./music/arquivo.mp3" (sem anúncios) ou "youtube": "link", "title": "", "artist": "", "start": 0, "bpm": 128, "beatOffset": 0.42 }
         // ========================================
         const PLAY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>';
         const PAUSE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
@@ -1425,8 +1425,38 @@
             apiPromise: null,
             bpm: 0,
             beatOffset: 0,
-            clock: { ct: -1, at: 0 }
+            clock: { ct: -1, at: 0 },
+            mode: 'yt' // 'yt' = vídeo do YouTube · 'file' = arquivo de música do próprio site
         };
+
+        // 📁 Música enviada para o site (sem anúncios): um <audio> com os mesmos comandos do player do YouTube
+        const themeAudioEl = new Audio();
+        themeAudioEl.preload = 'auto';
+        const fileTheme = {
+            playVideo: () => themeAudioEl.play().catch(() => {
+                setThemePlaying(false);
+                setThemeStatus('▶ Toque no play para ouvir o tema.');
+            }),
+            pauseVideo: () => themeAudioEl.pause(),
+            seekTo: s => { themeAudioEl.currentTime = s; },
+            getCurrentTime: () => themeAudioEl.currentTime,
+            getDuration: () => (Number.isFinite(themeAudioEl.duration) ? themeAudioEl.duration : 0),
+            getPlaybackRate: () => themeAudioEl.playbackRate,
+            isMuted: () => themeAudioEl.muted,
+            mute: () => { themeAudioEl.muted = true; },
+            unMute: () => { themeAudioEl.muted = false; }
+        };
+        themeAudioEl.addEventListener('playing', () => { if (theme.mode === 'file') setThemePlaying(true); });
+        ['pause', 'ended'].forEach(ev => themeAudioEl.addEventListener(ev, () => { if (theme.mode === 'file') setThemePlaying(false); }));
+        themeAudioEl.addEventListener('error', () => {
+            if (theme.mode !== 'file' || !themeAudioEl.getAttribute('src')) return;
+            setThemePlaying(false);
+            setThemeStatus('Não foi possível tocar a música.');
+        });
+        function activeThemePlayer() {
+            if (theme.mode === 'file') return fileTheme;
+            return theme.player && theme.ready ? theme.player : null;
+        }
 
         function setThemeBeat(t) {
             theme.bpm = t && Number(t.bpm) > 0 ? Number(t.bpm) : 0;
@@ -1436,8 +1466,8 @@
         // Em que batida a música do tema está agora (ex.: 32.4), ou null se não estiver tocando.
         // O YouTube só informa o tempo do vídeo de tempos em tempos; entre uma informação e outra, o relógio do aparelho completa.
         function themeBeat() {
-            const p = theme.player;
-            if (!theme.playing || !theme.bpm || !p || !theme.ready || typeof p.getCurrentTime !== 'function') return null;
+            const p = activeThemePlayer();
+            if (!theme.playing || !theme.bpm || !p || typeof p.getCurrentTime !== 'function') return null;
             const ct = p.getCurrentTime() || 0;
             const now = performance.now();
             if (ct !== theme.clock.ct) { theme.clock.ct = ct; theme.clock.at = now; }
@@ -1486,8 +1516,8 @@
         }
 
         function updateThemeProgress() {
-            const p = theme.player;
-            if (!p || !theme.ready || typeof p.getCurrentTime !== 'function') return;
+            const p = activeThemePlayer();
+            if (!p || typeof p.getCurrentTime !== 'function') return;
             const duration = p.getDuration() || 0;
             const current = p.getCurrentTime() || 0;
             const range = document.getElementById('themeProgress');
@@ -1526,17 +1556,19 @@
         async function startTheme(character) {
             const box = document.getElementById('themePlayer');
             const info = character && character.theme ? parseYouTube(character.theme.youtube) : null;
+            const audioSrc = character && character.theme && typeof character.theme.audio === 'string' ? character.theme.audio : '';
             clearTimeout(theme.autoplayCheck);
 
             box.classList.remove('is-blocked');
-            if (!info) {
+            box.classList.toggle('is-audio', Boolean(audioSrc));
+            if (!info && !audioSrc) {
                 box.hidden = true;
                 document.getElementById('themeMini').hidden = true;
                 stopTheme();
                 return;
             }
 
-            const start = Number(character.theme.start) || info.start || 0;
+            const start = Number(character.theme.start) || (info && info.start) || 0;
             setThemeBeat(character.theme);
             box.hidden = false;
             document.getElementById('themeMini').hidden = false;
@@ -1551,6 +1583,22 @@
             document.getElementById('themeProgress').style.setProperty('--fill', '0%');
             setThemePlaying(false);
             setThemeStatus('<span class="theme-loading">Carregando música…</span>');
+
+            if (audioSrc) {
+                // Arquivo do próprio site: sem YouTube, sem anúncios
+                theme.mode = 'file';
+                if (theme.player && theme.ready && typeof theme.player.pauseVideo === 'function') theme.player.pauseVideo();
+                const src = audioSrc + (start ? `#t=${start}` : '');
+                if (themeAudioEl.getAttribute('src') !== src) themeAudioEl.src = src;
+                else themeAudioEl.currentTime = start;
+                fileTheme.playVideo();
+                theme.autoplayCheck = setTimeout(() => {
+                    if (!theme.playing && !box.hidden) setThemeStatus('▶ Toque no play para ouvir o tema.');
+                }, 3500);
+                return;
+            }
+            theme.mode = 'yt';
+            themeAudioEl.pause();
 
             try {
                 await loadYouTubeApi();
@@ -1572,12 +1620,14 @@
                     events: {
                         onReady: e => {
                             theme.ready = true;
+                            if (theme.mode !== 'yt') { e.target.pauseVideo(); return; }
                             if (!document.getElementById('characterModal').classList.contains('active')) { e.target.pauseVideo(); return; }
                             if (theme.videoId !== info.id) e.target.loadVideoById({ videoId: theme.videoId, startSeconds: theme.pendingStart || 0 });
                             else e.target.playVideo();
                             syncMuteButton();
                         },
                         onStateChange: e => {
+                            if (theme.mode !== 'yt') { if (e.data === YT.PlayerState.PLAYING) e.target.pauseVideo(); return; }
                             if (e.data === YT.PlayerState.PLAYING) setThemePlaying(true);
                             if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.ENDED) setThemePlaying(false);
                             if (e.data === YT.PlayerState.CUED) setThemePlaying(false);
@@ -1607,6 +1657,7 @@
         function stopTheme() {
             clearTimeout(theme.autoplayCheck);
             clearInterval(theme.timer);
+            themeAudioEl.pause();
             if (theme.player && theme.ready && typeof theme.player.pauseVideo === 'function') {
                 theme.player.pauseVideo();
             }
@@ -1618,7 +1669,8 @@
 
         function syncMuteButton() {
             const btn = document.getElementById('themeMuteBtn');
-            const muted = Boolean(theme.player && theme.ready && theme.player.isMuted && theme.player.isMuted());
+            const p = activeThemePlayer();
+            const muted = Boolean(p && p.isMuted && p.isMuted());
             btn.innerHTML = muted ? MUTED_SVG : SOUND_SVG;
             btn.setAttribute('aria-pressed', String(muted));
             btn.setAttribute('aria-label', muted ? 'Ativar som' : 'Silenciar');
@@ -1628,16 +1680,18 @@
         document.getElementById('themeMuteBtn').innerHTML = SOUND_SVG;
 
         function toggleTheme() {
-            if (!theme.player || !theme.ready) return;
-            if (theme.playing) theme.player.pauseVideo();
-            else { setThemeStatus(''); theme.player.playVideo(); }
+            const p = activeThemePlayer();
+            if (!p) return;
+            if (theme.playing) p.pauseVideo();
+            else { setThemeStatus(''); p.playVideo(); }
         }
         document.getElementById('themePlayBtn').addEventListener('click', toggleTheme);
         document.getElementById('themeMini').addEventListener('click', toggleTheme);
 
         document.getElementById('themeMuteBtn').addEventListener('click', () => {
-            if (!theme.player || !theme.ready) return;
-            if (theme.player.isMuted()) theme.player.unMute(); else theme.player.mute();
+            const p = activeThemePlayer();
+            if (!p) return;
+            if (p.isMuted()) p.unMute(); else p.mute();
             // isMuted() demora um instante para refletir a mudança
             setTimeout(syncMuteButton, 150);
         });
@@ -1650,7 +1704,8 @@
             document.getElementById('themeElapsed').textContent = fmtTime(themeProgress.value);
         });
         themeProgress.addEventListener('change', () => {
-            if (theme.player && theme.ready) theme.player.seekTo(Number(themeProgress.value), true);
+            const p = activeThemePlayer();
+            if (p) p.seekTo(Number(themeProgress.value), true);
             theme.seeking = false;
         });
 

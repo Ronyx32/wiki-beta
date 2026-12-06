@@ -1031,6 +1031,8 @@
         }
         .beat-light.is-tap { opacity: 1; box-shadow: 0 0 18px var(--teal, #4ecdc4); }
         .beat-player { margin-top: 8px; }
+        .form-audio { margin-top: 8px; }
+        .form-audio audio { width: 100%; margin-bottom: 6px; }
         .beat-player:empty { display: none; }
         .yt-found-title { color: var(--text-2); font-size: 0.9rem; margin-bottom: 8px; overflow-wrap: anywhere; }
 
@@ -1262,8 +1264,13 @@
                 <!-- 8. Tema musical -->
                 <section class="step" data-step="8" data-name="Tema musical" hidden>
                     <h2 class="step-title" tabindex="-1">Tema musical</h2>
-                    <p class="step-lead">Cole o link de uma música do YouTube. Ela começa a tocar quando alguém abre a ficha do personagem. É opcional.</p>
+                    <p class="step-lead">Envie o arquivo da música (sem anúncios) ou cole um link do YouTube. Ela começa a tocar quando alguém abre a ficha do personagem. É opcional.</p>
                     <div class="panel">
+                        <div class="field-block">
+                            <span class="field-label">📁 Arquivo da música <span class="opt">(recomendado: toca sem anúncios)</span></span>
+                            <div id="audioPanel"></div>
+                        </div>
+                        <div class="or-divider">ou use um link do YouTube (pode ter anúncios)</div>
                         <div class="field-block">
                             <label class="field-label" for="f-yt">Link do YouTube</label>
                             <input type="url" id="f-yt" data-theme="youtube" autocomplete="off" spellcheck="false" inputmode="url" placeholder="https://www.youtube.com/watch?v=… ou https://youtu.be/…" aria-describedby="yt-feedback">
@@ -1303,6 +1310,7 @@
                     <div class="panel" id="connectPanelReview" style="margin-top: 18px;"></div>
                     <div class="notice error" id="saveError" role="alert" hidden></div>
                 </section>
+                <input type="file" id="audioFileInput" accept="audio/*,.mp3,.m4a,.aac,.ogg,.opus,.wav,.flac" hidden>
             </form>
         </section>
 
@@ -1477,6 +1485,7 @@
         const DATA_PATH = 'characters.json';
         const WORLD_PATH = 'world.json';
         const IMAGE_DIR = 'images';
+        const MUSIC_DIR = 'music';
         const MAX_IMAGE_SIDE = 1200;
         const KEYS = {
             token: 'codex-editor-token',
@@ -1596,7 +1605,7 @@
                 story: [{ title: 'Origem', text: '' }],
                 abilities: [],
                 relationships: [],
-                theme: { youtube: '', title: '', artist: '', start: '', bpm: '', beatOffset: '' },
+                theme: { youtube: '', title: '', artist: '', start: '', bpm: '', beatOffset: '', audio: { kind: 'none', src: '', audioData: '', ext: 'mp3', name: '', size: 0 } },
                 gallery: [],
                 shortName: '',
                 cardBack: '',
@@ -1615,7 +1624,8 @@
         function saveDraft() {
             clearTimeout(draftTimer);
             draftTimer = setTimeout(() => {
-                const skipHd = (k, v) => (k === 'hdDataUrl' ? undefined : v);
+                // fotos grandes e músicas não cabem no rascunho do aparelho
+                const skipHd = (k, v) => (k === 'hdDataUrl' || k === 'audioData' ? undefined : v);
                 const ok = store.set(KEYS.draft, JSON.stringify({ state, step: currentStep, savedAt: Date.now() }, skipHd));
                 if (!ok) {
                     // Sem espaço no aparelho: guarda o rascunho sem as fotos ainda não enviadas
@@ -1720,6 +1730,7 @@
                     themeArtist: (f.theme && f.theme.artist) || '',
                     themeBpm: f.theme && Number(f.theme.bpm) ? String(f.theme.bpm).replace('.', ',') : '',
                     themeOffset: f.theme && Number(f.theme.beatOffset) ? String(f.theme.beatOffset) : '',
+                    themeAudio: audioFromData(f.theme && f.theme.audio),
                     abilities: (Array.isArray(f.abilities) ? f.abilities : []).filter(a => a && a.name)
                         .map(a => ({ name: a.name || '', type: a.type || 'ativa', description: a.description || '' })),
                     gallery: (Array.isArray(f.gallery) ? f.gallery : []).map(g => typeof g === 'string' ? { src: g } : g).filter(g => g && g.src)
@@ -1740,7 +1751,8 @@
                     artist: (ch.theme && ch.theme.artist) || '',
                     start: ch.theme && Number(ch.theme.start) ? formatStart(Number(ch.theme.start)) : '',
                     bpm: ch.theme && Number(ch.theme.bpm) ? String(ch.theme.bpm).replace('.', ',') : '',
-                    beatOffset: ch.theme && Number(ch.theme.beatOffset) ? String(ch.theme.beatOffset) : ''
+                    beatOffset: ch.theme && Number(ch.theme.beatOffset) ? String(ch.theme.beatOffset) : '',
+                    audio: audioFromData(ch.theme && ch.theme.audio)
                 },
                 extra
             };
@@ -1784,7 +1796,7 @@
                         if (f.image.kind === 'upload') out.image = f.image.dataUrl; // trocado pelo arquivo ao salvar
                         else if (f.image.kind !== 'none' && f.image.src) out.image = f.image.src;
                         if (f.aura) out.aura = f.aura;
-                        const ft = themeFromState({ youtube: f.themeYt || '', title: f.themeTitle || '', artist: f.themeArtist || '', start: '', bpm: f.themeBpm || '', beatOffset: f.themeOffset || '' });
+                        const ft = themeFromState({ youtube: f.themeYt || '', title: f.themeTitle || '', artist: f.themeArtist || '', start: '', bpm: f.themeBpm || '', beatOffset: f.themeOffset || '', audio: f.themeAudio });
                         if (ft) out.theme = ft;
                         const abs = (f.abilities || []).filter(a => a.name.trim()).map(a => {
                             const ab = { name: a.name.trim(), type: a.type || 'ativa' };
@@ -1863,12 +1875,15 @@
 
         function themeFromState(t) {
             const info = t ? parseYouTube(t.youtube) : null;
-            if (!info) return undefined;
+            const audio = t ? audioSrcOf(t.audio) : '';
+            if (!info && !audio) return undefined;
             const start = parseStart(t.start);
-            const out = { youtube: `https://www.youtube.com/watch?v=${info.id}` };
+            const out = {};
+            if (audio) out.audio = audio; // arquivo enviado: o caminho final é definido ao salvar
+            if (info) out.youtube = `https://www.youtube.com/watch?v=${info.id}`;
             if (t.title.trim()) out.title = t.title.trim();
             if (t.artist.trim()) out.artist = t.artist.trim();
-            const finalStart = start || info.start || 0;
+            const finalStart = start || (info && info.start) || 0;
             if (finalStart) out.start = finalStart;
             // 🥁 ritmo: o retrato da ficha pulsa na batida
             const bpm = parseBpm(t.bpm);
@@ -1880,9 +1895,209 @@
             return out;
         }
 
+        // ==========================================================
+        // 📁 Música em arquivo (fica no site: toca sem anúncios)
+        // ==========================================================
+        const MAX_AUDIO = 15 * 1024 * 1024;
+
+        function noAudio() {
+            return { kind: 'none', src: '', audioData: '', ext: 'mp3', name: '', size: 0 };
+        }
+        function audioFromData(src) {
+            return typeof src === 'string' && src ? { kind: 'existing', src, audioData: '', ext: 'mp3', name: '', size: 0 } : noAudio();
+        }
+        // Para tocar no editor (arquivo novo ainda não salvo = dados na memória)
+        function audioPlayableSrc(a) {
+            if (!a) return '';
+            if (a.kind === 'upload') return a.audioData || '';
+            return a.kind === 'existing' ? a.src : '';
+        }
+        // Para salvar na ficha
+        function audioSrcOf(a) {
+            if (!a) return '';
+            if (a.kind === 'upload') return a.audioData ? './music/(novo)' : '';
+            return a.kind === 'existing' ? a.src : '';
+        }
+
+        function renderAudioPanel(msg) {
+            const panel = $('#audioPanel');
+            if (!panel) return;
+            if (!state.theme.audio) state.theme.audio = noAudio();
+            const a = state.theme.audio;
+            if (a.kind === 'upload' && !a.audioData) {
+                state.theme.audio = noAudio();
+                msg = msg || 'O arquivo de música não fica guardado no rascunho. Escolha de novo.';
+            }
+            const src = audioPlayableSrc(state.theme.audio);
+            const cur = state.theme.audio;
+            panel.innerHTML = src ? `
+                <audio controls preload="metadata" src="${escapeHtml(src)}" style="width: 100%;"></audio>
+                <p class="size-note">📁 ${cur.kind === 'upload' ? `${escapeHtml(cur.name)} · ${formatBytes(cur.size)} · vai junto quando salvar` : escapeHtml(cur.src)}</p>
+                <div class="actions-row" style="margin-top: 8px;">
+                    <button type="button" class="btn btn-sm" data-action="pick-audio" data-target="-1">Trocar</button>
+                    <button type="button" class="btn btn-sm btn-ghost" data-action="remove-audio" data-target="-1">Remover</button>
+                </div>
+                ${parseYouTube(state.theme.youtube) ? '<p class="field-hint">Com o arquivo, o link do YouTube abaixo não é usado.</p>' : ''}`
+                : `<button type="button" class="btn" data-action="pick-audio" data-target="-1">📁 Escolher arquivo de música</button>
+                <p class="field-hint">MP3, M4A ou OGG, até 15 MB. O arquivo fica no próprio site: toca sem anúncios e o ritmo do retrato é detectado sozinho.</p>`;
+            panel.insertAdjacentHTML('beforeend', `<p class="field-hint" id="audioMsg" aria-live="polite">${escapeHtml(msg || '')}</p>`);
+        }
+
+        async function readAudioFile(file) {
+            const ext = ((file.name.match(/\.([a-z0-9]{2,5})$/i) || [])[1] || '').toLowerCase();
+            if (!/^audio\//.test(file.type) && !['mp3', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'wav', 'flac'].includes(ext)) {
+                throw new Error('Escolha um arquivo de música (MP3, M4A, OGG…).');
+            }
+            if (file.size > MAX_AUDIO) {
+                throw new Error(`O arquivo tem ${formatBytes(file.size)} e o limite é 15 MB. Dica: exporte em MP3 de 128 a 192 kbps.`);
+            }
+            return { kind: 'upload', src: '', audioData: await blobToDataUrl(file), ext: ext || 'mp3', name: file.name, size: file.size };
+        }
+
+        async function handleAudioFile(file, target) {
+            if (!file) return;
+            const say = text => {
+                const el = target < 0 ? $('#audioMsg') : $(`#form-audio-msg-${target}`);
+                if (el) el.textContent = text;
+            };
+            let a;
+            try {
+                a = await readAudioFile(file);
+            } catch (error) {
+                say('⚠️ ' + error.message);
+                return;
+            }
+            if (target < 0) { state.theme.audio = a; renderAudioPanel(); }
+            else if (state.forms[target]) { state.forms[target].themeAudio = a; renderForms(); }
+            saveDraft();
+            renderBeatBox();
+            say('🎧 Procurando o ritmo da música…');
+            try {
+                const res = await detectTempo(await file.arrayBuffer());
+                say(applyDetectedBeat(target, res));
+            } catch {
+                say('Não consegui analisar o ritmo deste arquivo. Dá para medir tocando no ritmo, na etapa Tema musical.');
+            }
+        }
+
+        // Guarda o ritmo detectado no alvo (base ou forma) e devolve a mensagem para mostrar
+        function applyDetectedBeat(target, res) {
+            if (!res || res.confidence < 1.15) {
+                return 'Não achei uma batida clara nesta música. Dá para medir tocando no ritmo, na etapa Tema musical.';
+            }
+            const bpmText = String(res.bpm).replace('.', ',');
+            const f = target >= 0 ? state.forms[target] : null;
+            if (f) { f.themeBpm = bpmText; f.themeOffset = res.offset.toFixed(2); }
+            else { state.theme.bpm = bpmText; state.theme.beatOffset = res.offset.toFixed(2); }
+            saveDraft();
+            if (beatTarget === target) renderBeatBox();
+            return `🎧 Ritmo detectado: ${bpmText} BPM. O retrato vai pulsar nessa batida (confira na etapa Tema musical; se piscar rápido ou devagar demais, use ÷2 ou ×2).`;
+        }
+
+        async function detectBeatForTarget() {
+            const target = beatTargets().find(t => t.i === beatTarget);
+            const info = $('#beatInfo');
+            if (!target || !target.audio) return;
+            info.textContent = '🎧 Procurando o ritmo da música…';
+            try {
+                const buf = await (await fetch(target.audio)).arrayBuffer();
+                const msg = applyDetectedBeat(beatTarget, await detectTempo(buf));
+                const el = $('#beatInfo');
+                if (el) el.textContent = msg;
+            } catch {
+                const el = $('#beatInfo');
+                if (el) el.textContent = 'Não consegui analisar o arquivo. Dá para medir tocando no ritmo.';
+            }
+        }
+
+        // 🎧 Acha o BPM e onde cai a 1ª batida, analisando o arquivo inteiro (tudo no aparelho)
+        async function detectTempo(arrayBuffer) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            const ac = new AC();
+            let buf;
+            try { buf = await ac.decodeAudioData(arrayBuffer.slice(0)); }
+            finally { if (ac.close) ac.close(); }
+            const SR = 11025;
+            const len = Math.max(1, Math.ceil(buf.duration * SR));
+            const off = new OfflineAudioContext(2, len, SR);
+            const src = off.createBufferSource();
+            src.buffer = buf;
+            const low = off.createBiquadFilter();
+            low.type = 'lowpass';
+            low.frequency.value = 160; // bumbo e graves
+            const merger = off.createChannelMerger(2);
+            src.connect(low);
+            low.connect(merger, 0, 0);
+            src.connect(merger, 0, 1); // som inteiro (caixa, pratos)
+            merger.connect(off.destination);
+            src.start();
+            const out = await off.startRendering();
+            const lowCh = out.getChannelData(0), fullCh = out.getChannelData(1);
+
+            // "força de ataque" a cada 10 ms
+            const FPS = 100, hop = SR / FPS, n = Math.floor(len / hop);
+            if (n < FPS * 8) return null; // música curta demais
+            const env = new Float32Array(n);
+            let prevL = 0, prevF = 0;
+            for (let i = 0; i < n; i++) {
+                const s0 = Math.floor(i * hop), s1 = Math.floor((i + 1) * hop);
+                let sl = 0, sf = 0;
+                for (let j = s0; j < s1; j++) { sl += lowCh[j] * lowCh[j]; sf += fullCh[j] * fullCh[j]; }
+                const l = Math.log1p(1000 * Math.sqrt(sl / (s1 - s0)));
+                const f = Math.log1p(1000 * Math.sqrt(sf / (s1 - s0)));
+                env[i] = Math.max(0, l - prevL) + 0.6 * Math.max(0, f - prevF);
+                prevL = l;
+                prevF = f;
+            }
+            // tira a média local: sobra só o que se destaca (as batidas)
+            const W = 25, sum = new Float64Array(n + 1);
+            for (let i = 0; i < n; i++) sum[i + 1] = sum[i] + env[i];
+            const on = new Float32Array(n);
+            for (let i = 0; i < n; i++) {
+                const a = Math.max(0, i - W), b = Math.min(n, i + W + 1);
+                on[i] = Math.max(0, env[i] - (sum[b] - sum[a]) / (b - a));
+            }
+
+            // 1) autocorrelação: qual intervalo se repete mais (60 a 200 BPM), com preferência perto de 120
+            const ac2 = lag => { let v = 0; for (let i = 0; i + lag < n; i++) v += on[i] * on[i + lag]; return v; };
+            const cache = {};
+            const AC2 = lag => (cache[lag] === undefined ? (cache[lag] = ac2(lag)) : cache[lag]);
+            let bestLag = 0, bestScore = -1;
+            for (let lag = 30; lag <= 100; lag++) {
+                const bpm = (60 * FPS) / lag;
+                const w = Math.exp(-0.5 * (Math.log2(bpm / 120) / 1) ** 2);
+                const score = w * (AC2(lag) + 0.5 * AC2(lag * 2));
+                if (score > bestScore) { bestScore = score; bestLag = lag; }
+            }
+            if (!bestLag) return null;
+
+            // 2) ajuste fino do BPM e da 1ª batida: o pente de batidas que mais acerta ao longo da música inteira
+            const bpm0 = (60 * FPS) / bestLag;
+            let best = { score: -1, bpm: bpm0, phase: 0 }, meanAll = 0, count = 0;
+            for (let bpm = bpm0 * 0.975; bpm <= bpm0 * 1.025; bpm += 0.02) {
+                const P = (60 * FPS) / bpm;
+                for (let ph = 0; ph < P; ph += 1) {
+                    let v = 0, k = 0;
+                    for (let x = ph; x < n; x += P, k++) v += on[Math.round(x)] || 0;
+                    const score = v / Math.max(1, k);
+                    meanAll += score;
+                    count++;
+                    if (score > best.score) best = { score, bpm, phase: ph };
+                }
+            }
+            const P = 60 / best.bpm;
+            // 127,99 → 128 (diferença que nem dá para perceber numa música inteira)
+            const near = Math.round(best.bpm);
+            return {
+                bpm: Math.abs(best.bpm - near) < 0.04 ? near : Math.round(best.bpm * 100) / 100,
+                offset: ((((best.phase + 0.5) / FPS) % P) + P) % P,
+                confidence: best.score / Math.max(1e-9, meanAll / count)
+            };
+        }
+
         function parseBpm(v) {
             const n = Number(String(v || '').trim().replace(',', '.'));
-            return n >= 40 && n <= 240 ? Math.round(n * 10) / 10 : 0;
+            return n >= 40 && n <= 240 ? Math.round(n * 100) / 100 : 0;
         }
 
         // ==========================================================
@@ -1890,6 +2105,7 @@
         // ==========================================================
         let beatTarget = -1;      // -1 = música da base; 0, 1… = forma com música própria
         let beatPlayer = null;    // player do YouTube usado para medir
+        let beatAudio = null;     // ou o <audio> do arquivo de música
         const beatClock = { ct: -1, at: 0 };
         const beatTaps = [];
         let beatTapMode = '';
@@ -1897,9 +2113,11 @@
 
         function beatTargets() {
             const list = [];
-            if (parseYouTube(state.theme.youtube)) list.push({ i: -1, label: 'Música da base', yt: state.theme.youtube });
+            const baseAudio = audioPlayableSrc(state.theme.audio);
+            if (baseAudio || parseYouTube(state.theme.youtube)) list.push({ i: -1, label: 'Música da base', yt: state.theme.youtube, audio: baseAudio });
             (state.forms || []).forEach((f, i) => {
-                if (f.themeYt && parseYouTube(f.themeYt)) list.push({ i, label: `Forma: ${f.name || `Forma ${i + 1}`}`, yt: f.themeYt });
+                const audio = audioPlayableSrc(f.themeAudio);
+                if (audio || (f.themeYt && parseYouTube(f.themeYt))) list.push({ i, label: `Forma: ${f.name || `Forma ${i + 1}`}`, yt: f.themeYt, audio });
             });
             return list;
         }
@@ -1941,6 +2159,10 @@
                     <li>Quando a batida começar, toque em <b>🥁 Toque no ritmo</b> junto com ela, umas 8 a 16 vezes.</li>
                     <li>A bolinha passa a piscar na batida; se ficar adiantada ou atrasada, use os ajustes.</li>
                 </ol>
+                ${targets.find(t => t.i === beatTarget).audio ? `<div class="beat-row">
+                    <button type="button" class="btn btn-sm" data-action="beat-detect">🎧 Detectar o ritmo sozinho</button>
+                    <span class="field-hint" style="margin: 0;">Com arquivo de música, o editor acha a batida sozinho (o ritmo é detectado ao enviar).</span>
+                </div>` : ''}
                 <div class="beat-row">
                     <button type="button" class="btn btn-sm" data-action="beat-play">▶ Tocar para medir</button>
                     <span class="beat-light" id="beatLight" aria-hidden="true"></span>
@@ -1955,11 +2177,14 @@
                     <span>Primeira batida em <strong id="beatOffsetVal">${(Number(cur.off) || 0).toFixed(2).replace('.', ',')} s</strong></span>
                     <button type="button" class="btn btn-sm btn-ghost" data-action="beat-shift" data-dir="-1">◀ −0,05 s</button>
                     <button type="button" class="btn btn-sm btn-ghost" data-action="beat-shift" data-dir="1">+0,05 s ▶</button>
+                    <button type="button" class="btn btn-sm btn-ghost" data-action="beat-half" title="Se a bolinha pisca rápido demais">÷2</button>
+                    <button type="button" class="btn btn-sm btn-ghost" data-action="beat-double" title="Se a bolinha pisca devagar demais">×2</button>
                     ${cur.bpm ? '<button type="button" class="btn btn-sm btn-ghost" data-action="beat-clear">Tirar ritmo</button>' : ''}
                 </div>
                 <div class="beat-player" id="beatPlayerBox"></div>`;
             beatTaps.length = 0;
             beatPlayer = null;
+            beatAudio = null;
             const sel = $('#beatTarget');
             if (sel) sel.addEventListener('change', () => { beatTarget = Number(sel.value); renderBeatBox(); });
             const input = $('#beatBpm');
@@ -1992,9 +2217,18 @@
 
         async function playBeatMusic() {
             const target = beatTargets().find(t => t.i === beatTarget);
-            const info = target && parseYouTube(target.yt);
             const box = $('#beatPlayerBox');
-            if (!info || !box) return;
+            if (!target || !box) return;
+            if (target.audio) {
+                box.innerHTML = '<audio controls preload="auto" style="width: 100%;"></audio>';
+                beatAudio = $('audio', box);
+                beatAudio.src = target.audio;
+                beatAudio.play().catch(() => {});
+                startBeatLight();
+                return;
+            }
+            const info = parseYouTube(target.yt);
+            if (!info) return;
             const start = beatTarget < 0 ? (parseStart(state.theme.start) || info.start || 0) : (info.start || 0);
             box.innerHTML = '<div class="yt-embed"><div id="beatYt"></div></div>';
             try { await loadYtApi(); } catch {
@@ -2014,6 +2248,7 @@
 
         // Tempo da música que está tocando (s), ou null
         function beatMusicTime() {
+            if (beatAudio && document.contains(beatAudio)) return beatAudio.paused ? null : beatAudio.currentTime;
             const p = beatPlayer;
             try {
                 if (!p || typeof p.getPlayerState !== 'function' || p.getPlayerState() !== 1 || !document.contains(p.getIframe())) return null;
@@ -2097,6 +2332,7 @@
             $('#f-yt-start').value = state.theme.start;
             $('#err-yt-start').textContent = '';
             $('#f-yt-start').removeAttribute('aria-invalid');
+            renderAudioPanel();
             renderThemeFeedback();
             renderBeatBox();
         }
@@ -3166,7 +3402,7 @@
                                 </div>`).join('')}
                         </div>
                     </div>
-                    <details class="form-extra" ${f.aura || f.themeYt || (f.abilities || []).length || (f.gallery || []).length ? 'open' : ''}>
+                    <details class="form-extra" ${f.aura || f.themeYt || audioSrcOf(f.themeAudio) || (f.abilities || []).length || (f.gallery || []).length ? 'open' : ''}>
                         <summary>✨ Identidade da forma <span class="opt">(aura, música, habilidades e fotos)</span></summary>
                         <div class="field-block">
                             <label class="check"><input type="checkbox" data-form-aura="${i}" ${f.aura ? 'checked' : ''}> Cor de aura própria</label>
@@ -3177,7 +3413,16 @@
                             <input type="url" id="form-yt-${i}" data-form="${i}" data-field="themeYt" value="${escapeHtml(f.themeYt || '')}" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://youtu.be/…">
                             <p class="field-hint" id="form-yt-fb-${i}">${f.themeYt ? (parseYouTube(f.themeYt) ? '✅ Link reconhecido.' : '⚠️ Não parece um link do YouTube.') : 'Vazio = continua a música da base.'}</p>
                             <input type="text" data-form="${i}" data-field="themeTitle" value="${escapeHtml(f.themeTitle || '')}" maxlength="80" placeholder="Nome da música (opcional)" aria-label="Nome da música da forma ${i + 1}" style="margin-top: 6px;">
-                            <p class="field-hint">🥁 O ritmo desta música (para o retrato pulsar) se mede na etapa Tema musical.${f.themeBpm ? ` Agora: ${escapeHtml(f.themeBpm)} BPM.` : ''}</p>
+                            <div class="form-audio">
+                                ${audioPlayableSrc(f.themeAudio) ? `
+                                    <audio controls preload="metadata" src="${escapeHtml(audioPlayableSrc(f.themeAudio))}"></audio>
+                                    <div class="actions-row">
+                                        <span class="size-note">📁 ${escapeHtml(f.themeAudio.name || f.themeAudio.src)}</span>
+                                        <button type="button" class="btn btn-sm btn-ghost" data-action="remove-audio" data-target="${i}">Remover arquivo</button>
+                                    </div>`
+                                : `<button type="button" class="btn btn-sm" data-action="pick-audio" data-target="${i}">📁 Enviar arquivo de música (sem anúncios)</button>`}
+                            </div>
+                            <p class="field-hint" id="form-audio-msg-${i}" aria-live="polite">🥁 O ritmo desta música (para o retrato pulsar) ${audioSrcOf(f.themeAudio) ? 'é detectado sozinho com o arquivo e pode ser conferido' : 'se mede'} na etapa Tema musical.${f.themeBpm ? ` Agora: ${escapeHtml(f.themeBpm)} BPM.` : ''}</p>
                         </div>
                         <div class="field-block">
                             <span class="field-label">🔓 Habilidades liberadas nesta forma</span>
@@ -3545,7 +3790,7 @@
                 ['Habilidades', ch.abilities.length > 0, `${ch.abilities.length}`, 6],
                 ['Relações', ch.relationships.length > 0, `${ch.relationships.length}`, 7],
                 ['Mundo', Boolean(ch.place || ch.faction || (ch.items || []).length), [ch.place && 'local', ch.faction && 'facção', (ch.items || []).length && `${ch.items.length} item(ns)`].filter(Boolean).join(', ') || 'Sem ligações', 7],
-                ['Tema musical', Boolean(ch.theme), ch.theme ? (ch.theme.title || 'Música do YouTube') : (state.theme.youtube.trim() ? 'Link inválido' : 'Sem música'), 8]
+                ['Tema musical', Boolean(ch.theme), ch.theme ? (ch.theme.title || (ch.theme.audio ? 'Arquivo de música' : 'Música do YouTube')) : (state.theme.youtube.trim() ? 'Link inválido' : 'Sem música'), 8]
             ];
             $('#reviewChecklist').innerHTML = items.map(([label, ok, value, step]) => `
                 <li>
@@ -3562,7 +3807,7 @@
         // ========================================
         const SAVE_STEPS = [
             ['read', 'Lendo o repositório'],
-            ['image', 'Enviando a foto'],
+            ['image', 'Enviando fotos e músicas'],
             ['data', 'Salvando a ficha'],
             ['publish', 'Publicando no site']
         ];
@@ -3631,6 +3876,23 @@
                             f.gallery[j].src = `./${IMAGE_DIR}/${fileName}`;
                         });
                     }
+                });
+            }
+            // 📁 Músicas enviadas (tocam sem anúncios)
+            const pushAudio = (a, name) => {
+                const fileName = `${name}.${a.ext}`;
+                images.push({ path: `${MUSIC_DIR}/${fileName}`, base64: a.audioData.split(',')[1] });
+                return `./${MUSIC_DIR}/${fileName}`;
+            };
+            const baseAudio = state.theme.audio;
+            if (character.theme && baseAudio && baseAudio.kind === 'upload' && baseAudio.audioData) {
+                character.theme.audio = pushAudio(baseAudio, `${slug}-${stamp}`);
+            }
+            if (character.forms) {
+                const named = state.forms.filter(f => f.name.trim());
+                character.forms.forEach((f, i) => {
+                    const a = named[i] && named[i].themeAudio;
+                    if (f.theme && a && a.kind === 'upload' && a.audioData) f.theme.audio = pushAudio(a, `${slug}-${stamp}-f${i + 1}`);
                 });
             }
             const isEdit = state.id != null;
@@ -3848,6 +4110,7 @@
         form.addEventListener('change', e => {
             const t = e.target;
             if (t.id === 'imageFile') handleImageFile(t.files[0]);
+            if (t.id === 'audioFileInput') { handleAudioFile(t.files[0], Number(t.dataset.target)); t.value = ''; }
             if (t.id === 'galleryFiles') { addGalleryFiles([...t.files]); t.value = ''; }
             if (t.dataset.formImage !== undefined) { setFormImage(Number(t.dataset.formImage), t.files[0]); t.value = ''; }
             if (t.dataset.formGallery !== undefined) { addFormGallery(Number(t.dataset.formGallery), [...t.files]); t.value = ''; }
@@ -3975,6 +4238,34 @@
                 case 'beat-play':
                     playBeatMusic();
                     return;
+                case 'pick-audio': {
+                    const input = $('#audioFileInput');
+                    input.dataset.target = btn.dataset.target;
+                    input.click();
+                    return;
+                }
+                case 'remove-audio': {
+                    const target = Number(btn.dataset.target);
+                    if (target < 0) { state.theme.audio = noAudio(); renderAudioPanel(); renderBeatBox(); }
+                    else { state.forms[target].themeAudio = noAudio(); renderForms(); }
+                    saveDraft();
+                    return;
+                }
+                case 'beat-detect':
+                    detectBeatForTarget();
+                    return;
+                case 'beat-double':
+                case 'beat-half': {
+                    const cur = beatGet();
+                    const bpm = parseBpm(cur.bpm);
+                    if (!bpm) return;
+                    const next = btn.dataset.action === 'beat-double' ? bpm * 2 : bpm / 2;
+                    if (next < 40 || next > 240) { $('#beatInfo').textContent = 'Fica fora do limite (40 a 240 BPM).'; return; }
+                    const P = 60 / next;
+                    beatSet(String(Math.round(next * 100) / 100).replace('.', ','), ((((Number(cur.off) || 0) % P) + P) % P).toFixed(2));
+                    renderBeatBox();
+                    return;
+                }
                 case 'beat-shift': {
                     const cur = beatGet();
                     const bpm = parseBpm(cur.bpm);
@@ -3990,7 +4281,7 @@
                     renderBeatBox();
                     return;
                 case 'remove-theme':
-                    state.theme = { youtube: '', title: '', artist: '', start: '', bpm: '', beatOffset: '' };
+                    state.theme = { youtube: '', title: '', artist: '', start: '', bpm: '', beatOffset: '', audio: { kind: 'none', src: '', audioData: '', ext: 'mp3', name: '', size: 0 } };
                     $('#yt-feedback').dataset.id = '';
                     renderTheme();
                     $('#f-yt').focus();
@@ -4008,7 +4299,7 @@
                         name: '', rarity: '', description: '',
                         stats: { ...(state.forms.length ? state.forms[state.forms.length - 1].stats : state.stats) },
                         image: { kind: 'none', src: '', dataUrl: '', ext: 'jpg' },
-                        aura: '', themeYt: '', themeTitle: '', themeArtist: '', themeBpm: '', themeOffset: '', abilities: [], gallery: []
+                        aura: '', themeYt: '', themeTitle: '', themeArtist: '', themeBpm: '', themeOffset: '', themeAudio: { kind: 'none', src: '', audioData: '', ext: 'mp3', name: '', size: 0 }, abilities: [], gallery: []
                     });
                     renderForms();
                     focusLast('[data-form][data-field="name"]');

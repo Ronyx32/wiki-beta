@@ -1989,6 +1989,9 @@ footer.site-footer {
 
 /* Vídeo bloqueado pelo YouTube: some o player travado, fica só o botão */
 .theme-player.is-blocked { grid-template-columns: 1fr; }
+/* Música em arquivo: não há vídeo, fica só o disco e os controles */
+.theme-player.is-audio { grid-template-columns: 1fr; }
+.theme-player.is-audio .theme-video { display: none; }
 .theme-player.is-blocked .theme-video,
 .theme-player.is-blocked .theme-controls,
 .theme-player.is-blocked .theme-waves { display: none; }
