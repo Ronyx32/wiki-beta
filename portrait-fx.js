@@ -78,6 +78,13 @@
         }
     };
 
+    // Contorno que cobre quase a imagem toda (ou quase nada) não separa o personagem do fundo
+    function usefulCut(m) {
+        if (!m) return null;
+        const cover = m.bits.reduce((a, b) => a + b, 0) / m.bits.length;
+        return cover > 0.85 || cover < 0.02 ? null : m;
+    }
+
     // "45.5% 22%" → {x: 0.455, y: 0.22}
     function parsePoint(str) {
         const m = /^(\d{1,3}(?:\.\d+)?)% (\d{1,3}(?:\.\d+)?)%$/.exec(String(str || ''));
@@ -292,7 +299,7 @@
         const cfg = FX[opts.element] || null;
         const eyes = (Array.isArray(opts.eyes) ? opts.eyes : []).map(parsePoint).filter(Boolean).slice(0, 4);
         const windM = Mask.decode(opts.windMask);
-        const cutM = Mask.decode(opts.cutMask);
+        const cutM = usefulCut(Mask.decode(opts.cutMask));
         const focus = parsePoint(opts.focus) || { x: 0.5, y: 0.18 };
         const color = opts.color || '#4ecdc4';
         const st = {
@@ -350,12 +357,13 @@
             const onVis = () => kick();
             document.addEventListener('visibilitychange', onVis);
             cleanups.push(() => document.removeEventListener('visibilitychange', onVis));
-            if (cutM) {
-                // profundidade: o mouse (ou inclinar o celular) move o personagem e o fundo em velocidades diferentes
+            {
+                // profundidade: o mouse (ou inclinar o celular) move o personagem, o fundo e as partículas em velocidades diferentes
                 const onMove = e => {
+                    if (e.pointerType === 'touch') return;
                     const r = host.getBoundingClientRect();
-                    st.ptr.x = clamp((e.clientX - (r.left + r.width / 2)) / (r.width * 1.6), -1, 1);
-                    st.ptr.y = clamp((e.clientY - (r.top + r.height / 2)) / (r.height * 1.6), -1, 1);
+                    st.ptr.x = clamp((e.clientX - (r.left + r.width / 2)) / Math.max(r.width * 1.6, window.innerWidth * 0.45), -1, 1);
+                    st.ptr.y = clamp((e.clientY - (r.top + r.height / 2)) / Math.max(r.height * 1.6, window.innerHeight * 0.45), -1, 1);
                 };
                 const onTilt = e => {
                     if (e.gamma == null) return;
@@ -501,8 +509,10 @@
             const sx = still ? 0 : Math.sin(t * 0.5) * 0.45 + st.cur.x;
             const sy = still ? 0 : Math.cos(t * 0.37) * 0.3 + st.cur.y;
             const k = Math.min(W, H) / 150 * dpr;
-            const bg = cutM ? { x: -sx * 2 * k, y: -sy * 1.4 * k } : { x: 0, y: 0 };
-            const fg = cutM ? { x: sx * 3.4 * k, y: sy * 2.4 * k } : { x: 0, y: 0 };
+            // 2.5D: fundo para um lado, personagem para o outro, partículas da frente ainda mais
+            const bg = cutM ? { x: -sx * 3 * k, y: -sy * 2 * k } : { x: 0, y: 0 };
+            const fg = cutM ? { x: sx * 5.5 * k, y: sy * 3.8 * k } : { x: 0, y: 0 };
+            const near = { x: (st.cur.x * 9 + (cutM ? sx : 0) * 3) * k, y: (st.cur.y * 7 + (cutM ? sy : 0) * 2) * k };
 
             ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.clearRect(0, 0, PW, PH);
@@ -570,7 +580,7 @@
             }
 
             if (!still) {
-                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                ctx.setTransform(dpr, 0, 0, dpr, near.x, near.y);
                 if (field) field.draw(ctx, t, color, L.char ? true : null, 1);
                 ctx.setTransform(1, 0, 0, 1, 0, 0);
                 drawFog(st.fogFront, H * 0.6, 9, 0.55, t);
@@ -636,5 +646,139 @@
         };
     }
 
-    Object.assign(Codex, { ELEMENTS, Mask, livePortrait, energyMap });
+    // ==========================================================
+    // 🖼️ Personagem saindo da moldura (#193)
+    // Com o contorno marcado no editor, a arte é posicionada para a cabeça do personagem
+    // ficar acima da borda de cima, e uma cópia recortada passa por cima da moldura.
+    // frame: caixa da arte (overflow hidden) · img: a <img> já carregada · host: o card
+    // ==========================================================
+    function popOut(frame, img, maskStr, opts = {}) {
+        const m = usefulCut(Mask.decode(maskStr));
+        if (!m || !frame || !img) return null;
+        let top = -1, n = 0;
+        for (let y = 0; y < m.h && top < 0; y++) for (let x = 0; x < m.w; x++) if (m.bits[y * m.w + x]) { top = y; break; }
+        if (top < 0) return null;
+        // centro horizontal da parte de cima (cabeça e ombros)
+        let sum = 0;
+        const headEnd = Math.min(m.h, top + Math.round(m.h * 0.22));
+        for (let y = top; y < headEnd; y++) for (let x = 0; x < m.w; x++) if (m.bits[y * m.w + x]) { sum += x; n++; }
+        const ty = top / m.h, cx = (sum / n + 0.5) / m.w;
+        const maskCv = Mask.toCanvas(m);
+        const host = opts.host || frame.parentElement;
+        const wrap = document.createElement('div');
+        wrap.className = 'pop-wrap';
+        wrap.setAttribute('aria-hidden', 'true');
+        const cv = document.createElement('canvas');
+        wrap.appendChild(cv);
+        let ro = null;
+
+        function reset() {
+            wrap.remove();
+            host.classList.remove('has-pop');
+            ['position', 'left', 'top', 'width', 'height', 'max-width', 'object-fit'].forEach(p => img.style.removeProperty(p));
+        }
+        function layout() {
+            if (!frame.isConnected || !img.isConnected) { if (ro) ro.disconnect(); return; }
+            const W = frame.clientWidth, H = frame.clientHeight;
+            const iw = img.naturalWidth, ih = img.naturalHeight;
+            if (!W || !H || !iw || !ih) return;
+            const want = H * (opts.pop || 0.1);
+            const s0 = Math.max(W / iw, H / ih);
+            const s = Math.min(Math.max(s0, (H + want) / (ih * (1 - ty))), s0 * 1.5);
+            const dw = iw * s, dh = ih * s;
+            const oy = Math.max(-want - ty * dh, H - dh);
+            const pop = -(oy + ty * dh);
+            if (pop < H * 0.03) { reset(); return; } // o personagem está baixo demais na arte
+            const ox = clamp(W / 2 - cx * dw, W - dw, 0);
+            Object.assign(img.style, { position: 'absolute', left: `${ox}px`, top: `${oy}px`, width: `${dw}px`, height: `${dh}px`, maxWidth: 'none', objectFit: 'fill' });
+            const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+            cv.width = Math.round(W * dpr);
+            cv.height = Math.round((H + pop) * dpr);
+            const x = cv.getContext('2d');
+            x.imageSmoothingQuality = 'high';
+            const dx = ox * dpr, dy = (oy + pop) * dpr;
+            x.drawImage(img, dx, dy, dw * dpr, dh * dpr);
+            x.globalCompositeOperation = 'destination-in';
+            x.drawImage(softBlur(maskCv, m.w * 4, m.h * 4, 2), dx, dy, dw * dpr, dh * dpr);
+            wrap.style.cssText = `left: ${frame.offsetLeft}px; top: ${frame.offsetTop - pop}px; width: ${W}px; height: ${H + pop}px;`;
+            if (!wrap.isConnected) host.appendChild(wrap);
+            host.classList.add('has-pop');
+            host.style.setProperty('--pop', `${Math.round(pop)}px`);
+        }
+        layout();
+        let t = 0;
+        ro = new ResizeObserver(() => { clearTimeout(t); t = setTimeout(layout, 80); });
+        ro.observe(frame);
+        return { stop() { if (ro) ro.disconnect(); reset(); } };
+    }
+
+    // ==========================================================
+    // 🪟 Inclinação 3D do retrato (#194): o retrato gira de leve na direção do mouse
+    // (ou do celular inclinado) e um reflexo de luz corre pela arte.
+    // ==========================================================
+    function tilt3d(host) {
+        if (!host || reduced()) return { stop() {} };
+        const glare = document.createElement('span');
+        glare.className = 'lp-glare';
+        glare.setAttribute('aria-hidden', 'true');
+        host.appendChild(glare);
+        host.classList.add('is-tilt');
+        const ptr = { x: 0, y: 0, at: 0 }, cur = { x: 0, y: 0 };
+        let raf = 0, visible = true;
+        const t0 = performance.now();
+        const onMove = e => {
+            if (e.pointerType === 'touch') return;
+            const r = host.getBoundingClientRect();
+            ptr.x = clamp((e.clientX - (r.left + r.width / 2)) / Math.max(r.width * 1.5, window.innerWidth * 0.4), -1, 1);
+            ptr.y = clamp((e.clientY - (r.top + r.height / 2)) / Math.max(r.height * 1.5, window.innerHeight * 0.4), -1, 1);
+            ptr.at = performance.now();
+            run();
+        };
+        const onTilt = e => {
+            if (e.gamma == null) return;
+            ptr.x = clamp(e.gamma / 25, -1, 1);
+            ptr.y = clamp((e.beta - 40) / 25, -1, 1);
+            ptr.at = performance.now();
+            run();
+        };
+        function frame(now) {
+            raf = 0;
+            // sem mouse por um tempo: balanço lento sozinho
+            const idle = now - ptr.at > 2500;
+            const t = (now - t0) / 1000;
+            const tx = idle ? Math.sin(t * 0.6) * 0.35 : ptr.x;
+            const tyv = idle ? Math.cos(t * 0.45) * 0.25 : ptr.y;
+            cur.x += (tx - cur.x) * 0.08;
+            cur.y += (tyv - cur.y) * 0.08;
+            host.style.setProperty('--ry', `${(cur.x * 9).toFixed(2)}deg`);
+            host.style.setProperty('--rx', `${(-cur.y * 7).toFixed(2)}deg`);
+            host.style.setProperty('--gx', `${(50 + cur.x * 45).toFixed(1)}%`);
+            host.style.setProperty('--gy', `${(40 + cur.y * 40).toFixed(1)}%`);
+            run();
+        }
+        function run() {
+            if (!raf && visible && document.visibilityState === 'visible') raf = requestAnimationFrame(frame);
+        }
+        const io = new IntersectionObserver(es => { visible = es[0].isIntersecting; if (!visible && raf) { cancelAnimationFrame(raf); raf = 0; } else run(); });
+        io.observe(host);
+        const onVis = () => run();
+        window.addEventListener('pointermove', onMove, { passive: true });
+        window.addEventListener('deviceorientation', onTilt);
+        document.addEventListener('visibilitychange', onVis);
+        run();
+        return {
+            stop() {
+                if (raf) cancelAnimationFrame(raf);
+                io.disconnect();
+                window.removeEventListener('pointermove', onMove);
+                window.removeEventListener('deviceorientation', onTilt);
+                document.removeEventListener('visibilitychange', onVis);
+                glare.remove();
+                host.classList.remove('is-tilt');
+                ['--rx', '--ry', '--gx', '--gy'].forEach(p => host.style.removeProperty(p));
+            }
+        };
+    }
+
+    Object.assign(Codex, { ELEMENTS, Mask, livePortrait, energyMap, popOut, tilt3d });
 })();

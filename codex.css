@@ -376,14 +376,17 @@ h1 {
     cursor: pointer;
     transition: background 0.2s var(--ease), border-color 0.2s var(--ease);
 }
+/* 🛡️ Brasão de cada raridade (o símbolo vem de --rarity-icon, logo abaixo) */
 .rarity-chip::before {
     content: '';
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
+    flex: 0 0 auto;
+    width: 15px;
+    height: 15px;
     background: var(--rarity-color);
-    box-shadow: 0 0 8px var(--rarity-color);
+    -webkit-mask: var(--rarity-icon, radial-gradient(circle, #000 60%, transparent 62%)) center / contain no-repeat;
+    mask: var(--rarity-icon, radial-gradient(circle, #000 60%, transparent 62%)) center / contain no-repeat;
 }
+.rarity-chip:hover::before, .rarity-chip[aria-pressed="true"]::before { background: color-mix(in srgb, var(--rarity-color) 55%, white); }
 .rarity-chip:hover { background: color-mix(in srgb, var(--rarity-color) 24%, transparent); }
 .rarity-chip[aria-pressed="true"] {
     background: color-mix(in srgb, var(--rarity-color) 32%, transparent);
@@ -676,6 +679,29 @@ select:focus-visible, input:focus-visible {
 
 .character-card:hover .character-image img { transform: scale(1.03); }
 
+/* 🖼️ Personagem saindo da moldura (cards com o contorno marcado no editor) */
+.character-grid.has-pops { padding-top: 34px; row-gap: clamp(44px, 5vw, 56px); }
+.character-card.has-pop { overflow: visible; }
+.character-card.has-pop::before { border-radius: 20px 20px 0 0; }
+.character-card.has-pop::after { border-radius: inherit; }
+.character-card.has-pop .character-image { border-radius: 19px 19px 0 0; }
+.character-card.has-pop:hover .character-image img { transform: none; }
+.pop-wrap {
+    position: absolute;
+    z-index: 4;
+    pointer-events: none;
+    filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5));
+    transition: filter 0.35s var(--ease);
+    /* some suave no alto, caso a arte original corte o topo da cabeça */
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14px);
+    mask-image: linear-gradient(to bottom, transparent, #000 14px);
+}
+.pop-wrap canvas { display: block; width: 100%; height: 100%; }
+.character-card.has-pop:hover .pop-wrap,
+.character-card.has-pop:focus-within .pop-wrap {
+    filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 12px color-mix(in srgb, var(--rarity-color) 70%, transparent));
+}
+
 /* Estado de carregamento da imagem */
 .is-loading {
     background-image: linear-gradient(100deg, rgba(255,255,255,0.03) 30%, rgba(255,255,255,0.09) 50%, rgba(255,255,255,0.03) 70%);
@@ -721,6 +747,7 @@ select:focus-visible, input:focus-visible {
     gap: 12px;
     margin-bottom: 14px;
 }
+.card-header .rarity-badge { padding: 5px 9px; letter-spacing: 0.05em; }
 
 .character-name {
     font-family: var(--font-display);
@@ -746,7 +773,20 @@ select:focus-visible, input:focus-visible {
 .card-link:focus-visible { box-shadow: none; }
 .card-link:focus-visible::after { box-shadow: inset 0 0 0 3px var(--teal); }
 
+/* Brasões: comum = pedra, incomum = folha, raro = gema, épico = estrela,
+   mítico = chama, lendário = coroa, Calamidades = olho rasgado */
+.rarity-comum { --rarity-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='6.5'/%3E%3C/svg%3E"); }
+.rarity-incomum { --rarity-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20 3.5C10.5 3.5 4 8.6 4 15.8c0 1.6.4 3 1.1 4.2 1-4.2 4-7.6 8.6-9.4-3.9 2.6-6.3 5.7-7.3 9.6C14.6 20.4 20 15 20 3.5z'/%3E%3C/svg%3E"); }
+.rarity-raro { --rarity-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5l8.5 9.5-8.5 9.5L3.5 12z'/%3E%3C/svg%3E"); }
+.rarity-epico { --rarity-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z'/%3E%3C/svg%3E"); }
+.rarity-mitico { --rarity-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12.6 2c.8 4.3 6.4 6.6 6.4 12.6a7 7 0 0 1-14 0c0-3.4 1.7-5.6 3.4-6.8-.2 2.2.8 3.9 2.4 4.6-.6-4 .2-7.6 1.8-10.4z'/%3E%3C/svg%3E"); }
+.rarity-lendario { --rarity-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2.5 7.5l5 4.2L12 4l4.5 7.7 5-4.2-2.2 11.5H4.7zM4.9 20.5h14.2V22H4.9z'/%3E%3C/svg%3E"); }
+.rarity-calamidades { --rarity-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 5C5.8 5 1.5 12 1.5 12S5.8 19 12 19s10.5-7 10.5-7S18.2 5 12 5zm0 2.6c1.2 1.4 1.8 2.8 1.8 4.4s-.6 3-1.8 4.4c-1.2-1.4-1.8-2.8-1.8-4.4s.6-3 1.8-4.4z'/%3E%3C/svg%3E"); }
+
 .rarity-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     flex-shrink: 0;
     padding: 5px 11px;
     border-radius: 999px;
@@ -759,6 +799,18 @@ select:focus-visible, input:focus-visible {
     border: 1px solid color-mix(in srgb, var(--rarity-color) 65%, transparent);
     color: color-mix(in srgb, var(--rarity-color) 40%, white);
 }
+
+.rarity-badge::before {
+    content: '';
+    flex: 0 0 auto;
+    width: 1.15em;
+    height: 1.15em;
+    margin-left: -3px;
+    background: currentColor;
+    -webkit-mask: var(--rarity-icon, radial-gradient(circle, #000 40%, transparent 42%)) center / contain no-repeat;
+    mask: var(--rarity-icon, radial-gradient(circle, #000 40%, transparent 42%)) center / contain no-repeat;
+}
+.rarity-badge:empty::before { display: none; }
 
 .rarity-badge.rarity-calamidades {
     border-color: transparent;
@@ -1017,6 +1069,22 @@ body.modal-open { overflow: hidden; }
     transition: opacity 0.6s ease;
 }
 .lp-canvas.is-on { opacity: 1; }
+/* 🪟 Inclinação 3D do retrato + reflexo de luz */
+.modal-character-image.is-tilt {
+    transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    will-change: transform;
+}
+.lp-glare {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    border-radius: inherit;
+    background:
+        radial-gradient(circle at var(--gx, 50%) var(--gy, 40%), rgba(255, 255, 255, 0.28), transparent 48%),
+        linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.08) 50%, transparent 65%);
+    mix-blend-mode: soft-light;
+}
 /* partículas do elemento em volta do retrato, atrás do texto */
 .lp-ambient {
     position: absolute;
@@ -2687,7 +2755,7 @@ footer.site-footer {
     position: absolute;
     left: 10px;
     top: 10px;
-    z-index: 2;
+    z-index: 5;
     padding: 4px 10px;
     border-radius: 999px;
     background: rgba(10, 14, 39, 0.82);

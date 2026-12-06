@@ -234,7 +234,7 @@
             const present = new Set(cards.map(c => c.rarity));
             const chips = [{ key: '', label: 'Todas', color: '#4ecdc4' }, ...Codex.RARITIES.filter(r => present.has(r.key))];
             document.getElementById('cardFilters').innerHTML = chips.map(r => `
-                <li><button type="button" class="rarity-chip" style="--rarity-color: ${r.color}" data-filter="${r.key}" aria-pressed="${filter === r.key}">${r.label}</button></li>`).join('');
+                <li><button type="button" class="rarity-chip rarity-${r.key}" style="--rarity-color: ${r.color}" data-filter="${r.key}" aria-pressed="${filter === r.key}">${r.label}</button></li>`).join('');
         }
 
         function computeShown() {

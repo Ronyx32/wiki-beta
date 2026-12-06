@@ -430,9 +430,9 @@
             document.getElementById('noResults').style.display = 'none';
 
             grid.innerHTML = filtered.map((char, index) => `
-                <article class="character-card rarity-${char.rarity}" style="--i: ${index}" onclick="openCharacter(${char.id})">
+                <article class="character-card rarity-${char.rarity}" data-id="${char.id}" style="--i: ${index}" onclick="openCharacter(${char.id})">
+                    ${activeForms(char).length ? `<span class="forms-badge">⚡ ${activeForms(char).length} ${activeForms(char).length === 1 ? 'forma' : 'formas'}</span>` : ''}
                     <div class="character-image${char.image ? ' is-loading' : ''}" ${char.image ? `style="${tinyBg(char.image)}"` : ''}>
-                        ${activeForms(char).length ? `<span class="forms-badge">⚡ ${activeForms(char).length} ${activeForms(char).length === 1 ? 'forma' : 'formas'}</span>` : ''}
                         ${char.image ? imageMarkup(char) : imageFallback(char)}
                     </div>
                     <div class="character-info">
@@ -459,6 +459,29 @@
                     </div>
                 </article>
             `).join('');
+            setupPopOuts(filtered);
+        }
+
+        // 🖼️ Personagem saindo da moldura: só para quem tem o contorno marcado no editor
+        function setupPopOuts(list) {
+            const grid = document.getElementById('characterGrid');
+            grid.classList.remove('has-pops');
+            if (!Codex.popOut) return;
+            list.forEach(char => {
+                if (!char.image || !char.cutMask) return;
+                const card = grid.querySelector(`.character-card[data-id="${char.id}"]`);
+                const frame = card && card.querySelector('.character-image');
+                const img = frame && frame.querySelector('img');
+                if (!img) return;
+                const go = () => {
+                    if (!img.naturalWidth || !img.isConnected) return;
+                    Codex.popOut(frame, img, char.cutMask, { host: card });
+                    // espaço extra entre as fileiras só quando algum personagem realmente sai da moldura
+                    grid.classList.toggle('has-pops', Boolean(grid.querySelector('.has-pop')));
+                };
+                if (img.complete && img.naturalWidth) go();
+                else img.addEventListener('load', go, { once: true });
+            });
         }
 
         function updateResultsInfo(count, isFiltered) {
@@ -484,15 +507,18 @@
         }
 
         // ✨ Retrato vivo (portrait-fx.js): partículas, energia, olhos, vento, profundidade e névoa
-        let portraitFx = null;
+        let portraitFx = null, portraitTilt = null;
         function stopPortraitFx() {
             if (portraitFx) portraitFx.stop();
-            portraitFx = null;
+            if (portraitTilt) portraitTilt.stop();
+            portraitFx = portraitTilt = null;
         }
         function startPortraitFx(view) {
             stopPortraitFx();
             if (!Codex.livePortrait) return;
             const host = document.getElementById('modalImage');
+            // 🪟 retrato inclina em 3D com o mouse ou o celular (todos os personagens com imagem)
+            if (view.image && Codex.tilt3d) portraitTilt = Codex.tilt3d(host);
             portraitFx = Codex.livePortrait(host, {
                 src: view.image ? (Codex.hdFor(view.image) || view.image) : '',
                 fallbackSrc: view.image,
