@@ -1990,7 +1990,12 @@
             if (f) { f.themeBpm = bpmText; f.themeOffset = res.offset.toFixed(2); }
             else { state.theme.bpm = bpmText; state.theme.beatOffset = res.offset.toFixed(2); }
             saveDraft();
-            if (beatTarget === target) renderBeatBox();
+            if (beatTarget === target && $('#beatBpm')) {
+                $('#beatBpm').value = bpmText;
+                $('#beatOffsetRow').hidden = false;
+                $('#beatOffsetVal').textContent = `${res.offset.toFixed(2).replace('.', ',')} s`;
+                startBeatLight();
+            } else if (beatTarget === target) renderBeatBox();
             return `🎧 Ritmo detectado: ${bpmText} BPM. O retrato vai pulsar nessa batida (confira na etapa Tema musical; se piscar rápido ou devagar demais, use ÷2 ou ×2).`;
         }
 
@@ -2010,6 +2015,96 @@
             }
         }
 
+        // 🎤 Detectar pelo microfone: a música toca aqui (YouTube) e o microfone escuta.
+        // Cada pedaço de som captado é ligado ao segundo do vídeo, então dá para achar o BPM e onde cai a 1ª batida.
+        let micJob = null;
+        async function detectBeatByMic() {
+            const say = t => { const el = $('#beatInfo'); if (el) el.textContent = t; };
+            if (micJob) { micJob.cancel(); return; }
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                say('Este navegador não deixa usar o microfone. Use o 🥁 Toque no ritmo.');
+                return;
+            }
+            const target = beatTarget;
+            let stream;
+            try {
+                // sem cancelamento de eco: senão o navegador "apaga" justamente a música que sai da caixa de som
+                stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+            } catch {
+                say('Sem permissão para o microfone. Libere o microfone para este site ou use o 🥁 Toque no ritmo.');
+                return;
+            }
+            const stopStream = () => stream.getTracks().forEach(t => t.stop());
+            if (beatMusicTime() == null) {
+                say('▶ Começando a música…');
+                if (beatPlayer && typeof beatPlayer.playVideo === 'function') beatPlayer.playVideo();
+                else if (beatAudio) beatAudio.play().catch(() => {});
+                else await playBeatMusic();
+                for (let i = 0; i < 40 && beatMusicTime() == null; i++) await new Promise(r => setTimeout(r, 250));
+            }
+            if (beatMusicTime() == null) {
+                stopStream();
+                say('A música não começou a tocar. Toque no play do vídeo e tente de novo.');
+                return;
+            }
+
+            const AC = window.AudioContext || window.webkitAudioContext;
+            const ctx = new AC();
+            const sr = ctx.sampleRate;
+            const node = ctx.createMediaStreamSource(stream);
+            const proc = ctx.createScriptProcessor(1024, 1, 1);
+            const chunks = [], marks = [];
+            let received = 0, peak = 0, cancelled = false;
+            proc.onaudioprocess = e => {
+                const data = e.inputBuffer.getChannelData(0);
+                chunks.push(new Float32Array(data));
+                received += data.length;
+                const vt = beatMusicTime();
+                if (vt != null) marks.push(vt - received / sr); // segundo do vídeo em que a gravação começou
+                for (let i = 0; i < data.length; i += 32) peak = Math.max(peak, Math.abs(data[i]));
+            };
+            node.connect(proc);
+            proc.connect(ctx.destination); // não toca nada (saída vazia), só mantém a escuta ativa
+            micJob = { cancel: () => { cancelled = true; } };
+            const btn = $('[data-action="beat-mic"]');
+            if (btn) btn.textContent = '⏹ Parar';
+            const SECS = 20;
+            const t0 = performance.now();
+            while (!cancelled && performance.now() - t0 < SECS * 1000) {
+                const left = Math.ceil(SECS - (performance.now() - t0) / 1000);
+                const bars = Math.min(8, Math.round(peak * 20));
+                say(`🎤 Ouvindo… ${left} s · volume ${'▮'.repeat(bars)}${'▯'.repeat(8 - bars)}${peak < 0.02 ? ' (aumente o som)' : ''}`);
+                peak *= 0.5;
+                await new Promise(r => setTimeout(r, 250));
+            }
+            proc.onaudioprocess = null;
+            proc.disconnect();
+            node.disconnect();
+            stopStream();
+            const inLatency = Number(stream.getAudioTracks()[0] && stream.getAudioTracks()[0].getSettings().latency) || 0.02;
+            ctx.close();
+            micJob = null;
+            const b2 = $('[data-action="beat-mic"]');
+            if (b2) b2.textContent = '🎤 Detectar pelo microfone';
+            if (cancelled && performance.now() - t0 < 8000) { say('Detecção cancelada.'); return; }
+            if (received < sr * 8 || marks.length < 10) { say('Ouvi pouco tempo de música. Tente de novo.'); return; }
+
+            say('🎧 Analisando…');
+            const recorded = new AudioBuffer({ length: received, numberOfChannels: 1, sampleRate: sr });
+            const ch = recorded.getChannelData(0);
+            let pos = 0;
+            chunks.forEach(c => { ch.set(c, pos); pos += c.length; });
+            let res;
+            try { res = await detectTempoBuffer(recorded); } catch { res = null; }
+            if (!res) { say('Não consegui analisar o som. Tente de novo, com a música mais alta.'); return; }
+            // começo da gravação no vídeo (mediana: ignora atrasos ocasionais) menos o atraso do som (caixa → microfone)
+            const sorted = marks.slice().sort((x, y) => x - y);
+            const start = sorted[Math.floor(sorted.length / 2)];
+            const P = 60 / res.bpm;
+            const offset = ((((start + res.offset - inLatency - 0.03) % P) + P) % P);
+            say(applyDetectedBeat(target, { bpm: res.bpm, offset, confidence: res.confidence }));
+        }
+
         // 🎧 Acha o BPM e onde cai a 1ª batida, analisando o arquivo inteiro (tudo no aparelho)
         async function detectTempo(arrayBuffer) {
             const AC = window.AudioContext || window.webkitAudioContext;
@@ -2017,6 +2112,10 @@
             let buf;
             try { buf = await ac.decodeAudioData(arrayBuffer.slice(0)); }
             finally { if (ac.close) ac.close(); }
+            return detectTempoBuffer(buf);
+        }
+
+        async function detectTempoBuffer(buf) {
             const SR = 11025;
             const len = Math.max(1, Math.ceil(buf.duration * SR));
             const off = new OfflineAudioContext(2, len, SR);
@@ -2154,15 +2253,19 @@
                 <p class="field-hint">Com o ritmo, o retrato da ficha pulsa na batida enquanto a música toca: a energia a cada batida, os olhos nas batidas fortes e um brilho maior a cada frase.</p>
                 ${targets.length > 1 ? `<div class="beat-row"><label for="beatTarget">Ritmo de</label>
                     <select id="beatTarget">${targets.map(t => `<option value="${t.i}"${t.i === beatTarget ? ' selected' : ''}>${escapeHtml(t.label)}</option>`).join('')}</select></div>` : ''}
+                ${targets.find(t => t.i === beatTarget).audio ? `<div class="beat-row">
+                    <button type="button" class="btn btn-sm" data-action="beat-detect">🎧 Detectar o ritmo sozinho</button>
+                    <span class="field-hint" style="margin: 0;">Com arquivo de música, o editor acha a batida sozinho (o ritmo é detectado ao enviar).</span>
+                </div>` : `<div class="beat-row">
+                    <button type="button" class="btn btn-sm" data-action="beat-mic">🎤 Detectar pelo microfone</button>
+                    <span class="field-hint" style="margin: 0;">A música toca em voz alta (sem fone) e o editor escuta por 20 segundos. O som é analisado só neste aparelho; nada é gravado nem enviado.</span>
+                </div>`}
+                <p class="field-hint" style="margin: 10px 0 0;">Ou meça tocando no ritmo:</p>
                 <ol class="field-hint" style="margin: 6px 0 0 18px;">
                     <li>Toque em <b>▶ Tocar para medir</b>.</li>
                     <li>Quando a batida começar, toque em <b>🥁 Toque no ritmo</b> junto com ela, umas 8 a 16 vezes.</li>
                     <li>A bolinha passa a piscar na batida; se ficar adiantada ou atrasada, use os ajustes.</li>
                 </ol>
-                ${targets.find(t => t.i === beatTarget).audio ? `<div class="beat-row">
-                    <button type="button" class="btn btn-sm" data-action="beat-detect">🎧 Detectar o ritmo sozinho</button>
-                    <span class="field-hint" style="margin: 0;">Com arquivo de música, o editor acha a batida sozinho (o ritmo é detectado ao enviar).</span>
-                </div>` : ''}
                 <div class="beat-row">
                     <button type="button" class="btn btn-sm" data-action="beat-play">▶ Tocar para medir</button>
                     <span class="beat-light" id="beatLight" aria-hidden="true"></span>
@@ -2182,6 +2285,7 @@
                     ${cur.bpm ? '<button type="button" class="btn btn-sm btn-ghost" data-action="beat-clear">Tirar ritmo</button>' : ''}
                 </div>
                 <div class="beat-player" id="beatPlayerBox"></div>`;
+            if (micJob) micJob.cancel();
             beatTaps.length = 0;
             beatPlayer = null;
             beatAudio = null;
@@ -4253,6 +4357,9 @@
                 }
                 case 'beat-detect':
                     detectBeatForTarget();
+                    return;
+                case 'beat-mic':
+                    detectBeatByMic();
                     return;
                 case 'beat-double':
                 case 'beat-half': {
