@@ -501,7 +501,9 @@
                 eyes: view.eyes,
                 windMask: view.windMask,
                 cutMask: view.cutMask,
-                ambientHost: host.closest('.modal-header')
+                ambientHost: host.closest('.modal-header'),
+                // 🥁 com o ritmo (BPM) do tema informado no editor, o retrato pulsa na batida
+                beat: view.theme && Number(view.theme.bpm) > 0 ? themeBeat : null
             });
         }
 
@@ -647,6 +649,8 @@
             const nextYt = (view.theme && view.theme.youtube) || '';
             if (prevYt !== nextYt) {
                 startTheme({ id: currentCharacter.id, name: currentCharacter.name, emoji: currentCharacter.emoji, image: view.image, theme: view.theme });
+            } else {
+                setThemeBeat(view.theme);
             }
             if (prevView.gallery || view.gallery) renderGallery(view.gallery || currentCharacter);
         }
@@ -1376,7 +1380,7 @@
 
         // ========================================
         // 🎵 TEMA MUSICAL (YouTube, igual ao site dos namorados)
-        // Cada personagem pode ter: "theme": { "youtube": "link", "title": "", "artist": "", "start": 0 }
+        // Cada personagem pode ter: "theme": { "youtube": "link", "title": "", "artist": "", "start": 0, "bpm": 128, "beatOffset": 0.42 }
         // ========================================
         const PLAY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>';
         const PAUSE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
@@ -1418,8 +1422,29 @@
             timer: null,
             autoplayCheck: null,
             seeking: false,
-            apiPromise: null
+            apiPromise: null,
+            bpm: 0,
+            beatOffset: 0,
+            clock: { ct: -1, at: 0 }
         };
+
+        function setThemeBeat(t) {
+            theme.bpm = t && Number(t.bpm) > 0 ? Number(t.bpm) : 0;
+            theme.beatOffset = t && Number(t.beatOffset) > 0 ? Number(t.beatOffset) : 0;
+        }
+
+        // Em que batida a música do tema está agora (ex.: 32.4), ou null se não estiver tocando.
+        // O YouTube só informa o tempo do vídeo de tempos em tempos; entre uma informação e outra, o relógio do aparelho completa.
+        function themeBeat() {
+            const p = theme.player;
+            if (!theme.playing || !theme.bpm || !p || !theme.ready || typeof p.getCurrentTime !== 'function') return null;
+            const ct = p.getCurrentTime() || 0;
+            const now = performance.now();
+            if (ct !== theme.clock.ct) { theme.clock.ct = ct; theme.clock.at = now; }
+            const rate = typeof p.getPlaybackRate === 'function' ? p.getPlaybackRate() || 1 : 1;
+            const time = ct + Math.min(1, (now - theme.clock.at) / 1000) * rate;
+            return ((time - theme.beatOffset) * theme.bpm) / 60;
+        }
 
         function loadYouTubeApi() {
             if (window.YT && window.YT.Player) return Promise.resolve();
@@ -1512,6 +1537,7 @@
             }
 
             const start = Number(character.theme.start) || info.start || 0;
+            setThemeBeat(character.theme);
             box.hidden = false;
             document.getElementById('themeMini').hidden = false;
             document.getElementById('themeTitle').textContent = (character.theme.title || '').trim() || `Tema de ${character.name.trim()}`;

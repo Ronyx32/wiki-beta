@@ -1009,6 +1009,29 @@
         }
         .yt-embed iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
         .yt-ok { color: #3ddc84; font-weight: 700; margin-bottom: 4px; }
+
+        /* 🥁 Ritmo do retrato */
+        .beat-box {
+            margin: 6px 0 18px;
+            padding-top: 16px;
+            border-top: 1px solid var(--border);
+        }
+        .beat-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0; }
+        .beat-row input[type="text"] { max-width: 110px; }
+        .beat-row select { max-width: 260px; }
+        .beat-tap { min-width: 170px; min-height: 48px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+        .beat-light {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: var(--teal, #4ecdc4);
+            opacity: 0.12;
+            box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2);
+            flex: none;
+        }
+        .beat-light.is-tap { opacity: 1; box-shadow: 0 0 18px var(--teal, #4ecdc4); }
+        .beat-player { margin-top: 8px; }
+        .beat-player:empty { display: none; }
         .yt-found-title { color: var(--text-2); font-size: 0.9rem; margin-bottom: 8px; overflow-wrap: anywhere; }
 
         @media (max-width: 600px) {
@@ -1262,6 +1285,7 @@
                             <input type="text" id="f-yt-start" data-theme="start" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="0:00" style="max-width: 140px;" aria-describedby="err-yt-start">
                             <p class="field-error" id="err-yt-start" aria-live="polite"></p>
                         </div>
+                        <div class="beat-box" id="beatBox"></div>
                         <button type="button" class="btn btn-sm btn-ghost" data-action="remove-theme" id="removeThemeBtn">Remover música</button>
                     </div>
                 </section>
@@ -1572,7 +1596,7 @@
                 story: [{ title: 'Origem', text: '' }],
                 abilities: [],
                 relationships: [],
-                theme: { youtube: '', title: '', artist: '', start: '' },
+                theme: { youtube: '', title: '', artist: '', start: '', bpm: '', beatOffset: '' },
                 gallery: [],
                 shortName: '',
                 cardBack: '',
@@ -1694,6 +1718,8 @@
                     themeYt: (f.theme && f.theme.youtube) || '',
                     themeTitle: (f.theme && f.theme.title) || '',
                     themeArtist: (f.theme && f.theme.artist) || '',
+                    themeBpm: f.theme && Number(f.theme.bpm) ? String(f.theme.bpm).replace('.', ',') : '',
+                    themeOffset: f.theme && Number(f.theme.beatOffset) ? String(f.theme.beatOffset) : '',
                     abilities: (Array.isArray(f.abilities) ? f.abilities : []).filter(a => a && a.name)
                         .map(a => ({ name: a.name || '', type: a.type || 'ativa', description: a.description || '' })),
                     gallery: (Array.isArray(f.gallery) ? f.gallery : []).map(g => typeof g === 'string' ? { src: g } : g).filter(g => g && g.src)
@@ -1712,7 +1738,9 @@
                     youtube: (ch.theme && ch.theme.youtube) || '',
                     title: (ch.theme && ch.theme.title) || '',
                     artist: (ch.theme && ch.theme.artist) || '',
-                    start: ch.theme && Number(ch.theme.start) ? formatStart(Number(ch.theme.start)) : ''
+                    start: ch.theme && Number(ch.theme.start) ? formatStart(Number(ch.theme.start)) : '',
+                    bpm: ch.theme && Number(ch.theme.bpm) ? String(ch.theme.bpm).replace('.', ',') : '',
+                    beatOffset: ch.theme && Number(ch.theme.beatOffset) ? String(ch.theme.beatOffset) : ''
                 },
                 extra
             };
@@ -1756,7 +1784,7 @@
                         if (f.image.kind === 'upload') out.image = f.image.dataUrl; // trocado pelo arquivo ao salvar
                         else if (f.image.kind !== 'none' && f.image.src) out.image = f.image.src;
                         if (f.aura) out.aura = f.aura;
-                        const ft = themeFromState({ youtube: f.themeYt || '', title: f.themeTitle || '', artist: f.themeArtist || '', start: '' });
+                        const ft = themeFromState({ youtube: f.themeYt || '', title: f.themeTitle || '', artist: f.themeArtist || '', start: '', bpm: f.themeBpm || '', beatOffset: f.themeOffset || '' });
                         if (ft) out.theme = ft;
                         const abs = (f.abilities || []).filter(a => a.name.trim()).map(a => {
                             const ab = { name: a.name.trim(), type: a.type || 'ativa' };
@@ -1842,7 +1870,221 @@
             if (t.artist.trim()) out.artist = t.artist.trim();
             const finalStart = start || info.start || 0;
             if (finalStart) out.start = finalStart;
+            // 🥁 ritmo: o retrato da ficha pulsa na batida
+            const bpm = parseBpm(t.bpm);
+            if (bpm) {
+                out.bpm = bpm;
+                const off = Number(t.beatOffset);
+                if (off > 0 && off < 60 / bpm) out.beatOffset = Math.round(off * 100) / 100;
+            }
             return out;
+        }
+
+        function parseBpm(v) {
+            const n = Number(String(v || '').trim().replace(',', '.'));
+            return n >= 40 && n <= 240 ? Math.round(n * 10) / 10 : 0;
+        }
+
+        // ==========================================================
+        // 🥁 Ritmo do retrato: medir o BPM tocando junto com a música
+        // ==========================================================
+        let beatTarget = -1;      // -1 = música da base; 0, 1… = forma com música própria
+        let beatPlayer = null;    // player do YouTube usado para medir
+        const beatClock = { ct: -1, at: 0 };
+        const beatTaps = [];
+        let beatTapMode = '';
+        let beatRaf = 0;
+
+        function beatTargets() {
+            const list = [];
+            if (parseYouTube(state.theme.youtube)) list.push({ i: -1, label: 'Música da base', yt: state.theme.youtube });
+            (state.forms || []).forEach((f, i) => {
+                if (f.themeYt && parseYouTube(f.themeYt)) list.push({ i, label: `Forma: ${f.name || `Forma ${i + 1}`}`, yt: f.themeYt });
+            });
+            return list;
+        }
+
+        // Lê e grava o BPM e a 1ª batida do alvo escolhido (base ou forma)
+        function beatGet() {
+            const f = beatTarget >= 0 ? state.forms[beatTarget] : null;
+            return f ? { bpm: f.themeBpm || '', off: f.themeOffset || '' } : { bpm: state.theme.bpm || '', off: state.theme.beatOffset || '' };
+        }
+        function beatSet(bpm, off) {
+            const f = beatTarget >= 0 ? state.forms[beatTarget] : null;
+            if (f) {
+                if (bpm !== undefined) f.themeBpm = bpm;
+                if (off !== undefined) f.themeOffset = off;
+            } else {
+                if (bpm !== undefined) state.theme.bpm = bpm;
+                if (off !== undefined) state.theme.beatOffset = off;
+            }
+            saveDraft();
+        }
+
+        function renderBeatBox() {
+            const box = $('#beatBox');
+            if (!box) return;
+            const targets = beatTargets();
+            if (!targets.length) {
+                box.innerHTML = '<p class="field-label">🥁 Ritmo do retrato <span class="opt">(opcional)</span></p><p class="field-hint">Com o link da música, dá para fazer o retrato da ficha pulsar na batida.</p>';
+                return;
+            }
+            if (!targets.some(t => t.i === beatTarget)) beatTarget = targets[0].i;
+            const cur = beatGet();
+            box.innerHTML = `
+                <p class="field-label">🥁 Ritmo do retrato <span class="opt">(opcional)</span></p>
+                <p class="field-hint">Com o ritmo, o retrato da ficha pulsa na batida enquanto a música toca: a energia a cada batida, os olhos nas batidas fortes e um brilho maior a cada frase.</p>
+                ${targets.length > 1 ? `<div class="beat-row"><label for="beatTarget">Ritmo de</label>
+                    <select id="beatTarget">${targets.map(t => `<option value="${t.i}"${t.i === beatTarget ? ' selected' : ''}>${escapeHtml(t.label)}</option>`).join('')}</select></div>` : ''}
+                <ol class="field-hint" style="margin: 6px 0 0 18px;">
+                    <li>Toque em <b>▶ Tocar para medir</b>.</li>
+                    <li>Quando a batida começar, toque em <b>🥁 Toque no ritmo</b> junto com ela, umas 8 a 16 vezes.</li>
+                    <li>A bolinha passa a piscar na batida; se ficar adiantada ou atrasada, use os ajustes.</li>
+                </ol>
+                <div class="beat-row">
+                    <button type="button" class="btn btn-sm" data-action="beat-play">▶ Tocar para medir</button>
+                    <span class="beat-light" id="beatLight" aria-hidden="true"></span>
+                </div>
+                <div class="beat-row">
+                    <button type="button" class="btn beat-tap" id="beatTapBtn">🥁 Toque no ritmo</button>
+                    <label for="beatBpm">BPM</label>
+                    <input type="text" id="beatBpm" inputmode="decimal" maxlength="6" autocomplete="off" placeholder="Ex.: 128" value="${escapeHtml(cur.bpm)}">
+                </div>
+                <p class="field-hint" id="beatInfo" aria-live="polite"></p>
+                <div class="beat-row" id="beatOffsetRow"${parseBpm(cur.bpm) ? '' : ' hidden'}>
+                    <span>Primeira batida em <strong id="beatOffsetVal">${(Number(cur.off) || 0).toFixed(2).replace('.', ',')} s</strong></span>
+                    <button type="button" class="btn btn-sm btn-ghost" data-action="beat-shift" data-dir="-1">◀ −0,05 s</button>
+                    <button type="button" class="btn btn-sm btn-ghost" data-action="beat-shift" data-dir="1">+0,05 s ▶</button>
+                    ${cur.bpm ? '<button type="button" class="btn btn-sm btn-ghost" data-action="beat-clear">Tirar ritmo</button>' : ''}
+                </div>
+                <div class="beat-player" id="beatPlayerBox"></div>`;
+            beatTaps.length = 0;
+            beatPlayer = null;
+            const sel = $('#beatTarget');
+            if (sel) sel.addEventListener('change', () => { beatTarget = Number(sel.value); renderBeatBox(); });
+            const input = $('#beatBpm');
+            input.addEventListener('input', () => {
+                beatSet(input.value);
+                const ok = !input.value.trim() || parseBpm(input.value);
+                $('#beatInfo').textContent = ok ? '' : 'Use um número entre 40 e 240 (ex.: 128 ou 127,5).';
+                $('#beatOffsetRow').hidden = !parseBpm(input.value);
+            });
+            const tap = $('#beatTapBtn');
+            // pointerdown (e não click): o toque conta na hora em que o dedo encosta
+            tap.addEventListener('pointerdown', e => { if (e.button > 0) return; e.preventDefault(); tapBeat(); });
+            tap.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) tapBeat(); } });
+        }
+
+        function loadYtApi() {
+            if (window.YT && window.YT.Player) return Promise.resolve();
+            if (!loadYtApi.p) {
+                loadYtApi.p = new Promise((resolve, reject) => {
+                    const prev = window.onYouTubeIframeAPIReady;
+                    window.onYouTubeIframeAPIReady = () => { if (prev) prev(); resolve(); };
+                    const sc = document.createElement('script');
+                    sc.src = 'https://www.youtube.com/iframe_api';
+                    sc.onerror = () => { loadYtApi.p = null; reject(new Error('api')); };
+                    document.head.append(sc);
+                });
+            }
+            return loadYtApi.p;
+        }
+
+        async function playBeatMusic() {
+            const target = beatTargets().find(t => t.i === beatTarget);
+            const info = target && parseYouTube(target.yt);
+            const box = $('#beatPlayerBox');
+            if (!info || !box) return;
+            const start = beatTarget < 0 ? (parseStart(state.theme.start) || info.start || 0) : (info.start || 0);
+            box.innerHTML = '<div class="yt-embed"><div id="beatYt"></div></div>';
+            try { await loadYtApi(); } catch {
+                $('#beatInfo').textContent = 'Não consegui carregar o player do YouTube. Dá para tocar no ritmo ouvindo a música em outro lugar (só o BPM é medido).';
+                box.innerHTML = '';
+                return;
+            }
+            if (!$('#beatYt')) return;
+            beatPlayer = new YT.Player('beatYt', {
+                videoId: info.id,
+                host: 'https://www.youtube-nocookie.com',
+                playerVars: { autoplay: 1, start, rel: 0, playsinline: 1 },
+                events: { onReady: e => e.target.playVideo() }
+            });
+            startBeatLight();
+        }
+
+        // Tempo da música que está tocando (s), ou null
+        function beatMusicTime() {
+            const p = beatPlayer;
+            try {
+                if (!p || typeof p.getPlayerState !== 'function' || p.getPlayerState() !== 1 || !document.contains(p.getIframe())) return null;
+            } catch { return null; }
+            const ct = p.getCurrentTime() || 0;
+            const now = performance.now();
+            if (ct !== beatClock.ct) { beatClock.ct = ct; beatClock.at = now; }
+            return ct + Math.min(1, (now - beatClock.at) / 1000);
+        }
+
+        function tapBeat() {
+            const light = $('#beatLight');
+            if (light) { light.classList.add('is-tap'); setTimeout(() => light.classList.remove('is-tap'), 90); }
+            const vt = beatMusicTime();
+            const mode = vt == null ? 'clock' : 'music';
+            const t = vt == null ? performance.now() / 1000 : vt;
+            const last = beatTaps[beatTaps.length - 1];
+            if (mode !== beatTapMode || last === undefined || t - last > 2.2 || t <= last) beatTaps.length = 0;
+            beatTapMode = mode;
+            beatTaps.push(t);
+            if (beatTaps.length > 32) beatTaps.shift();
+            const info = $('#beatInfo');
+            if (beatTaps.length < 4) { info.textContent = `Continue tocando no ritmo… (${beatTaps.length})`; return; }
+            // reta que passa pelos toques: a inclinação é o tempo entre batidas
+            const n = beatTaps.length, mx = (n - 1) / 2, my = beatTaps.reduce((a, b) => a + b, 0) / n;
+            let sxy = 0, sxx = 0;
+            beatTaps.forEach((y, i) => { sxy += (i - mx) * (y - my); sxx += (i - mx) ** 2; });
+            const period = sxy / sxx;
+            if (!(period >= 0.25 && period <= 1.5)) { info.textContent = 'O ritmo ficou irregular. Tente de novo, com toques constantes.'; beatTaps.length = 0; return; }
+            const bpm = Math.round(600 / period) / 10;
+            let off;
+            if (mode === 'music') {
+                // média "circular" dos toques dentro de uma batida = onde a batida cai na música
+                const P = 60 / bpm;
+                let sn = 0, cs = 0;
+                beatTaps.forEach(x => { const a = ((x % P) / P) * Math.PI * 2; sn += Math.sin(a); cs += Math.cos(a); });
+                off = ((((Math.atan2(sn, cs) / (Math.PI * 2)) * P) % P) + P) % P;
+            }
+            const bpmText = String(bpm).replace('.', ',');
+            beatSet(bpmText, off === undefined ? undefined : off.toFixed(2));
+            $('#beatBpm').value = bpmText;
+            $('#beatOffsetRow').hidden = false;
+            if (off !== undefined) $('#beatOffsetVal').textContent = `${off.toFixed(2).replace('.', ',')} s`;
+            info.textContent = mode === 'music'
+                ? `${n} toques · ${bpmText} BPM · alinhado com a música ✓ (mais toques = mais preciso)`
+                : `${n} toques · ${bpmText} BPM. Para alinhar com a batida, toque com a música tocando aqui (▶ Tocar para medir).`;
+            startBeatLight();
+        }
+
+        // A bolinha pisca na batida calculada, para conferir se está certo
+        function startBeatLight() {
+            if (beatRaf) return;
+            const loop = () => {
+                beatRaf = 0;
+                const light = $('#beatLight');
+                if (!light || !light.offsetParent) return;
+                const cur = beatGet();
+                const bpm = parseBpm(cur.bpm);
+                const vt = beatMusicTime();
+                if (bpm && vt != null && !light.classList.contains('is-tap')) {
+                    const b = ((vt - (Number(cur.off) || 0)) * bpm) / 60;
+                    const k = Math.exp(-(b - Math.floor(b)) * 6);
+                    light.style.opacity = String(0.12 + 0.88 * k);
+                    light.style.transform = `scale(${1 + (Math.floor(b) % 4 === 0 ? 0.45 : 0.2) * k})`;
+                } else if (!light.classList.contains('is-tap')) {
+                    light.style.opacity = '';
+                    light.style.transform = '';
+                }
+                beatRaf = requestAnimationFrame(loop);
+            };
+            beatRaf = requestAnimationFrame(loop);
         }
 
         let ytLookupTimer = null;
@@ -1856,6 +2098,7 @@
             $('#err-yt-start').textContent = '';
             $('#f-yt-start').removeAttribute('aria-invalid');
             renderThemeFeedback();
+            renderBeatBox();
         }
 
         function renderThemeFeedback() {
@@ -2934,6 +3177,7 @@
                             <input type="url" id="form-yt-${i}" data-form="${i}" data-field="themeYt" value="${escapeHtml(f.themeYt || '')}" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://youtu.be/…">
                             <p class="field-hint" id="form-yt-fb-${i}">${f.themeYt ? (parseYouTube(f.themeYt) ? '✅ Link reconhecido.' : '⚠️ Não parece um link do YouTube.') : 'Vazio = continua a música da base.'}</p>
                             <input type="text" data-form="${i}" data-field="themeTitle" value="${escapeHtml(f.themeTitle || '')}" maxlength="80" placeholder="Nome da música (opcional)" aria-label="Nome da música da forma ${i + 1}" style="margin-top: 6px;">
+                            <p class="field-hint">🥁 O ritmo desta música (para o retrato pulsar) se mede na etapa Tema musical.${f.themeBpm ? ` Agora: ${escapeHtml(f.themeBpm)} BPM.` : ''}</p>
                         </div>
                         <div class="field-block">
                             <span class="field-label">🔓 Habilidades liberadas nesta forma</span>
@@ -3589,7 +3833,7 @@
                 state.gallery[Number(t.dataset.gallery)].caption = t.value;
             } else if (t.dataset.theme) {
                 state.theme[t.dataset.theme] = t.value;
-                if (t.dataset.theme === 'youtube') renderThemeFeedback();
+                if (t.dataset.theme === 'youtube') { renderThemeFeedback(); renderBeatBox(); }
                 if (t.dataset.theme === 'start') {
                     const ok = parseStart(t.value) !== null;
                     $('#err-yt-start').textContent = ok ? '' : 'Use minutos:segundos, ex.: 1:30';
@@ -3728,8 +3972,25 @@
                     btn.textContent = '↻ Recomeçar prévia';
                     return;
                 }
+                case 'beat-play':
+                    playBeatMusic();
+                    return;
+                case 'beat-shift': {
+                    const cur = beatGet();
+                    const bpm = parseBpm(cur.bpm);
+                    if (!bpm) return;
+                    const P = 60 / bpm;
+                    const off = ((((Number(cur.off) || 0) + Number(btn.dataset.dir) * 0.05) % P) + P) % P;
+                    beatSet(undefined, off.toFixed(2));
+                    $('#beatOffsetVal').textContent = `${off.toFixed(2).replace('.', ',')} s`;
+                    return;
+                }
+                case 'beat-clear':
+                    beatSet('', '');
+                    renderBeatBox();
+                    return;
                 case 'remove-theme':
-                    state.theme = { youtube: '', title: '', artist: '', start: '' };
+                    state.theme = { youtube: '', title: '', artist: '', start: '', bpm: '', beatOffset: '' };
                     $('#yt-feedback').dataset.id = '';
                     renderTheme();
                     $('#f-yt').focus();
@@ -3747,7 +4008,7 @@
                         name: '', rarity: '', description: '',
                         stats: { ...(state.forms.length ? state.forms[state.forms.length - 1].stats : state.stats) },
                         image: { kind: 'none', src: '', dataUrl: '', ext: 'jpg' },
-                        aura: '', themeYt: '', themeTitle: '', themeArtist: '', abilities: [], gallery: []
+                        aura: '', themeYt: '', themeTitle: '', themeArtist: '', themeBpm: '', themeOffset: '', abilities: [], gallery: []
                     });
                     renderForms();
                     focusLast('[data-form][data-field="name"]');

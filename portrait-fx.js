@@ -285,7 +285,8 @@
 
     // ==========================================================
     // host: elemento do retrato (position: relative; overflow: hidden)
-    // opts: { src, fallbackSrc, focus "50% 18%", color, element, eyes[], windMask, cutMask, ambientHost }
+    // opts: { src, fallbackSrc, focus "50% 18%", color, element, eyes[], windMask, cutMask, ambientHost,
+    //         beat: função que devolve em que batida a música está (ex.: 12.4) ou null quando parada }
     // ==========================================================
     function livePortrait(host, opts) {
         const cfg = FX[opts.element] || null;
@@ -297,7 +298,7 @@
         const st = {
             stopped: false, raf: 0, visible: true, last: 0, t0: performance.now(), burstT: -99,
             img: null, energy: null, W: 0, H: 0, dpr: 1, layers: {}, rect: null,
-            ptr: { x: 0, y: 0 }, cur: { x: 0, y: 0 }, bolt: null, nextBolt: rand(2, 5), fogFront: null, fogBack: null, rows: null
+            ptr: { x: 0, y: 0 }, cur: { x: 0, y: 0 }, bolt: null, lastBeat: -1, nextBolt: rand(2, 5), fogFront: null, fogBack: null, rows: null
         };
         let cv = null, ctx = null, amb = null, actx = null, field = null, ambField = null;
         const cleanups = [];
@@ -319,7 +320,7 @@
                 if (st.stopped) return;
                 if (st.img) st.energy = energyMap(st.img);
             }
-            const hasArt = Boolean(st.img && (st.energy || eyes.length || windM || cutM));
+            const hasArt = Boolean(st.img && (st.energy || eyes.length || windM || cutM || opts.beat));
             if (!hasArt && !cfg) return; // nada para animar
             cv = makeCanvas(1, 1);
             cv.className = 'lp-canvas';
@@ -476,6 +477,24 @@
             const PW = cv.width, PH = cv.height;
             const burst = clamp(1 - (t - st.burstT) / 1.6, 0, 1);
 
+            // 🥁 batida do tema: pico na batida, que some até a próxima
+            let beat = 0, strong = 0, phrase = 0, onBeat = false;
+            const b = !still && opts.beat ? opts.beat() : null;
+            if (b != null && Number.isFinite(b) && b >= 0) {
+                onBeat = true;
+                const n = Math.floor(b);
+                beat = Math.exp(-(b - n) * 5);
+                strong = n % 4 === 0 ? beat : 0;   // batida forte do compasso
+                phrase = n % 16 === 0 ? beat : 0;  // começo de frase
+                if (n !== st.lastBeat) {
+                    st.lastBeat = n;
+                    if (n % 16 === 0 && cfg && cfg.bolts && !st.bolt) st.nextBolt = t; // relâmpago no começo da frase
+                }
+            }
+            const kick = 1 + beat * 2.2;
+            const zoom = 1 + 0.012 * beat + 0.01 * phrase;
+            const artT = () => ctx.setTransform(zoom, 0, 0, zoom, (PW * (1 - zoom)) / 2, (PH * (1 - zoom)) / 2);
+
             // balanço automático + mouse/inclinação (só com o personagem recortado)
             st.cur.x += (st.ptr.x - st.cur.x) * Math.min(1, dt * 4);
             st.cur.y += (st.ptr.y - st.cur.y) * Math.min(1, dt * 4);
@@ -487,6 +506,7 @@
 
             ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.clearRect(0, 0, PW, PH);
+            artT();
             if (L.base) {
                 ctx.drawImage(L.base, bg.x, bg.y);
                 if (L.fill) ctx.drawImage(L.fill, bg.x, bg.y);
@@ -496,9 +516,9 @@
             // partículas de trás (passam atrás do personagem recortado)
             if (field && !still) {
                 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-                field.step(dt, t, W, H);
+                field.step(dt * kick, t, W, H);
                 if (L.char) field.draw(ctx, t, color, false, 1);
-                ctx.setTransform(1, 0, 0, 1, 0, 0);
+                artT();
             }
             if (L.char) ctx.drawImage(L.char, fg.x, fg.y);
 
@@ -523,7 +543,8 @@
             // ⚡ energia pulsando
             if (L.energy) {
                 ctx.globalCompositeOperation = 'lighter';
-                ctx.globalAlpha = clamp((still ? 0.4 : 0.22 + 0.42 * (0.5 + 0.5 * Math.sin(t * 2.3))) + burst * 0.7, 0, 1);
+                const pulse = onBeat ? 0.12 + 0.6 * beat + 0.3 * phrase : 0.22 + 0.42 * (0.5 + 0.5 * Math.sin(t * 2.3));
+                ctx.globalAlpha = clamp((still ? 0.4 : pulse) + burst * 0.7, 0, 1);
                 ctx.drawImage(L.energy, fg.x, fg.y);
                 ctx.globalAlpha = 1;
                 ctx.globalCompositeOperation = 'source-over';
@@ -532,7 +553,7 @@
             // 👁️ olhos: brilho fraco sempre, e um clarão de tempos em tempos
             if (eyes.length && st.rect) {
                 const ph = (t % 4.6) / 4.6;
-                const flash = still ? 0 : (ph < 0.1 ? ph / 0.1 : ph < 0.35 ? 1 - (ph - 0.1) / 0.25 : 0);
+                const flash = still ? 0 : onBeat ? strong : (ph < 0.1 ? ph / 0.1 : ph < 0.35 ? 1 - (ph - 0.1) / 0.25 : 0);
                 const power = 0.28 + 0.72 * flash + burst * 1.3;
                 ctx.globalCompositeOperation = 'lighter';
                 eyes.forEach(e => {
@@ -594,7 +615,7 @@
                 actx.setTransform(1, 0, 0, 1, 0, 0);
                 actx.clearRect(0, 0, amb.width, amb.height);
                 actx.setTransform(dpr, 0, 0, dpr, 0, 0);
-                ambField.step(dt, t, aw, ah);
+                ambField.step(dt * kick, t, aw, ah);
                 ambField.draw(actx, t, color, null, 0.55);
             }
         }

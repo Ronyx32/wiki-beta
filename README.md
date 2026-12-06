@@ -97,6 +97,7 @@ O retrato no topo da ficha ganha movimento (desligado para quem pede "reduzir mo
   - **👁️ Olhos:** toque no centro de cada olho (até 4). Eles acendem de tempos em tempos e forte na transformação.
   - **🌬️ Partes ao vento:** pinte cabelo, capa ou roupa solta; só isso balança.
   - **✂️ Contorno:** pinte o personagem (ou use a 🔮 Varinha e toque no fundo). Personagem e fundo passam a se mover separados, com partículas e névoa entre eles.
+- **🥁 Ritmo:** na etapa Tema musical, toque em "▶ Tocar para medir" e depois em "🥁 Toque no ritmo" junto com a batida. O editor calcula o BPM e onde cai a primeira batida (`"bpm"` e `"beatOffset"` dentro de `"theme"`). Com a música tocando na ficha, a energia pulsa em cada batida, os olhos acendem nas batidas fortes e vem um brilho maior a cada frase (com relâmpago, no elemento Raio). Formas com música própria medem o ritmo no mesmo lugar ("Ritmo de").
 - Fica guardado em `"element"`, `"eyes"`, `"windMask"` e `"cutMask"`. Olhos e máscaras valem para a imagem principal; formas com imagem própria usam só a energia e o elemento. Trocar a imagem apaga as marcações antigas.
 
 ## Links diretos
