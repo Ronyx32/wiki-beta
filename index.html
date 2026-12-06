@@ -217,6 +217,7 @@
     </div>
 
     <script src="shared.js"></script>
+    <script src="portrait-fx.js"></script>
     <script>
         // ========================================
         // 🎮 PERSONAGENS
@@ -252,6 +253,11 @@
                 formName: form ? form.name : '',
                 image: (form && form.image) || base.image,
                 focus: Codex.focusOf(form && form.image ? form : base),
+                // Retrato vivo: olhos e máscaras valem para a arte em que foram marcados
+                element: base.element || '',
+                eyes: form && form.image ? [] : (base.eyes || []),
+                windMask: form && form.image ? '' : (base.windMask || ''),
+                cutMask: form && form.image ? '' : (base.cutMask || ''),
                 rarity: (form && form.rarity) || base.rarity,
                 stats: form && form.stats ? Object.assign({}, base.stats, form.stats) : base.stats,
                 description: form ? (form.description || '') : '',
@@ -476,6 +482,29 @@
             return text.substring(0, 120) + '...';
         }
 
+        // ✨ Retrato vivo (portrait-fx.js): partículas, energia, olhos, vento, profundidade e névoa
+        let portraitFx = null;
+        function stopPortraitFx() {
+            if (portraitFx) portraitFx.stop();
+            portraitFx = null;
+        }
+        function startPortraitFx(view) {
+            stopPortraitFx();
+            if (!Codex.livePortrait) return;
+            const host = document.getElementById('modalImage');
+            portraitFx = Codex.livePortrait(host, {
+                src: view.image ? (Codex.hdFor(view.image) || view.image) : '',
+                fallbackSrc: view.image,
+                focus: view.focus,
+                color: viewColor(view),
+                element: view.element,
+                eyes: view.eyes,
+                windMask: view.windMask,
+                cutMask: view.cutMask,
+                ambientHost: host.closest('.modal-header')
+            });
+        }
+
         function applyHeader(view) {
             const content = document.getElementById('modalContent');
             content.style.setProperty('--rarity-color', viewColor(view));
@@ -493,6 +522,7 @@
                 modalImage.removeAttribute('style');
                 modalImage.innerHTML = `<span aria-hidden="true">${currentCharacter.emoji || '👤'}</span>`;
             }
+            startPortraitFx(view);
             const modalRarity = document.getElementById('modalRarity');
             modalRarity.textContent = rarityLabel(view.rarity);
             modalRarity.className = `rarity-badge rarity-${view.rarity}`;
@@ -582,6 +612,7 @@
                     void avatar.offsetWidth;
                     avatar.classList.add('is-transforming');
                     setTimeout(() => avatar.classList.remove('is-transforming'), 950);
+                    if (portraitFx) portraitFx.burst();
                     Codex.rarityFx(content, view.rarity);
                     if (statsVisible) { animateStatBars(prevView.stats); tweenRadar(prevView.stats, view.stats); }
                 } else if (statsVisible) {
@@ -710,6 +741,7 @@
             document.body.classList.remove('modal-open');
             document.getElementById('lightbox').hidden = true;
             stopTheme();
+            stopPortraitFx();
             document.getElementById('modalContent').classList.remove('fx-pulse', 'fx-glitch');
             try { history.replaceState(null, '', location.pathname + location.search); } catch {}
             if (lastFocusedElement && document.contains(lastFocusedElement)) {
