@@ -488,6 +488,27 @@
         .lp-preview figcaption { margin-top: 6px; font-size: 0.8rem; color: var(--text-2); }
         .lp-brush label { display: inline-flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--text-2); }
         .lp-brush input[type="range"] { width: 110px; }
+        .lp-brush .btn[aria-pressed="true"] { background: rgba(78, 205, 196, 0.2); border-color: var(--teal, #4ecdc4); }
+        .lp-cut-hint { margin: 0 0 8px; }
+        .lp-paint.is-busy { cursor: progress; }
+        .lp-paint.is-busy::after {
+            content: '✂️ Recortando…';
+            position: absolute;
+            inset: auto 8px 8px;
+            padding: 6px 10px;
+            border-radius: 10px;
+            background: rgba(10, 14, 39, 0.85);
+            color: #fff;
+            font-size: 0.85rem;
+            line-height: 1.3;
+            text-align: center;
+        }
+        .lp-previews { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+        .lp-pop-preview { padding-top: 40px; }
+        @media (min-width: 700px) { .lp-previews { flex-direction: column; } .lp-pop-preview { padding-top: 34px; } }
+        .lp-pop-preview .character-card { width: 150px; animation: none; cursor: default; }
+        .lp-pop-preview .character-card:hover { transform: none; }
+        .lp-pop-preview .character-image { border-radius: 19px !important; font-size: 1em; }
         .size-note strong { color: #3ddc84; }
 
         .or-divider {
@@ -3039,22 +3060,34 @@
         // ==========================================================
         // ✨ Retrato vivo: elemento, olhos, partes ao vento e contorno
         // ==========================================================
-        const lpUi = { tool: 'eyes', brush: 3, erase: false, wand: false };
+        const lpUi = { tool: 'eyes', brush: 3, erase: false, cutMode: 'rect' };
+        let lpCut = null;      // recorte em andamento: retângulo, riscos e histórico (só nesta sessão)
+        let lpPop = null;      // prévia do personagem saindo da moldura
         let lpMask = null;     // máscara em edição (vento ou contorno)
-        let lpPixels = null;   // cores da imagem na grade da máscara (varinha)
         let lpFx = null;
         let lpTimer = 0;
         const LP_HINTS = {
             eyes: 'Toque no centro de cada olho (até 4). Toque de novo para tirar. Na ficha eles acendem na cor da aura de tempos em tempos, e forte na transformação.',
             wind: 'Pinte o cabelo, a capa ou a roupa solta. Só o que estiver pintado balança ao vento.',
-            cut: 'Pinte o personagem inteiro. Atalho: 🔮 Varinha e toque no fundo (ela pinta o resto sozinha). Na ficha, personagem e fundo se movem separados e a névoa passa entre eles.'
+            cut: 'Separe o personagem do fundo. Na ficha ele se move na frente do fundo, e no card a cabeça dele sai por cima da moldura.'
         };
+        const CUT_HINTS = {
+            rect: '1️⃣ Arraste um retângulo em volta do personagem, do alto da cabeça (ou da arma) até os pés. O editor recorta sozinho.',
+            plus: '➕ Risque o que é do personagem mas ficou escuro. O recorte se refaz sozinho.',
+            minus: '➖ Risque o que é fundo mas ficou claro (dentro do recorte).'
+        };
+        // contorno que cobre quase tudo (ou quase nada) não separa o personagem do fundo
+        function cutCoverage(str) {
+            const m = Codex.Mask && Codex.Mask.decode(str);
+            return m ? m.bits.reduce((a, b) => a + b, 0) / m.bits.length : 0;
+        }
+        const cutUseful = str => { const c = cutCoverage(str); return c >= 0.02 && c <= 0.85; };
 
         function resetLiveMarks() {
             state.eyes = [];
             state.windMask = '';
             state.cutMask = '';
-            lpPixels = null;
+            lpCut = null;
         }
 
         function eyeXY(p) {
@@ -3067,18 +3100,28 @@
             const chips = [{ key: '', label: 'Nenhum', icon: '⭕' }, ...(Codex.ELEMENTS || [])].map(e =>
                 `<button type="button" class="lp-chip${el === e.key ? ' is-on' : ''}" data-lp-el="${e.key}" aria-pressed="${el === e.key}">${e.icon} ${e.label}</button>`).join('');
             const eyes = (state.eyes || []).map(eyeXY).filter(Boolean);
-            const marks = { eyes: eyes.length ? String(eyes.length) : '', wind: state.windMask ? '✓' : '', cut: state.cutMask ? '✓' : '' };
+            const marks = { eyes: eyes.length ? String(eyes.length) : '', wind: state.windMask ? '✓' : '', cut: state.cutMask ? (cutUseful(state.cutMask) ? '✓' : '⚠️') : '' };
             const tools = [['eyes', '👁️ Olhos'], ['wind', '🌬️ Partes ao vento'], ['cut', '✂️ Contorno']]
                 .map(([k, label]) => `<button type="button" class="lp-tool${lpUi.tool === k ? ' is-on' : ''}" data-lp-tool="${k}" aria-pressed="${lpUi.tool === k}">${label}${marks[k] ? ` <small>${marks[k]}</small>` : ''}</button>`).join('');
             const f = Codex.focusXY({ imageFocus: state.imageFocus });
             const paint = lpUi.tool !== 'eyes';
             const on = v => (v ? '' : ' btn-ghost');
-            const tools2 = paint ? `
+            const cutMode = lpUi.cutMode;
+            const tools2 = lpUi.tool === 'cut' ? `
+                <div class="lp-brush" role="group" aria-label="Como marcar o contorno">
+                    <button type="button" class="btn btn-sm${on(cutMode === 'rect')}" data-lp-cut="rect" aria-pressed="${cutMode === 'rect'}">▭ Retângulo</button>
+                    <button type="button" class="btn btn-sm${on(cutMode === 'plus')}" data-lp-cut="plus" aria-pressed="${cutMode === 'plus'}">➕ Personagem</button>
+                    <button type="button" class="btn btn-sm${on(cutMode === 'minus')}" data-lp-cut="minus" aria-pressed="${cutMode === 'minus'}">➖ Fundo</button>
+                </div>
+                <p class="field-hint lp-cut-hint" id="lpCutHint">${CUT_HINTS[cutMode]}</p>
                 <div class="lp-brush">
                     <label>Pincel <input type="range" min="1" max="8" value="${lpUi.brush}" data-lp="brush" aria-label="Tamanho do pincel"></label>
-                    <button type="button" class="btn btn-sm${on(lpUi.erase && !lpUi.wand)}" data-lp="erase" aria-pressed="${lpUi.erase}">🧽 Apagar</button>
-                    ${lpUi.tool === 'cut' ? `<button type="button" class="btn btn-sm${on(lpUi.wand)}" data-lp="wand" aria-pressed="${lpUi.wand}">🔮 Varinha</button>
-                    <button type="button" class="btn btn-sm btn-ghost" data-lp="fill">🖌️ Pintar tudo</button>` : ''}
+                    <button type="button" class="btn btn-sm btn-ghost" data-lp="undo"${lpCut && lpCut.history.length ? '' : ' disabled'}>↩️ Desfazer</button>
+                    <button type="button" class="btn btn-sm btn-ghost" data-lp="clear">Limpar</button>
+                </div>` : paint ? `
+                <div class="lp-brush">
+                    <label>Pincel <input type="range" min="1" max="8" value="${lpUi.brush}" data-lp="brush" aria-label="Tamanho do pincel"></label>
+                    <button type="button" class="btn btn-sm${on(lpUi.erase)}" data-lp="erase" aria-pressed="${lpUi.erase}">🧽 Apagar</button>
                     <button type="button" class="btn btn-sm btn-ghost" data-lp="clear">Limpar</button>
                 </div>` : `<div class="lp-brush"><button type="button" class="btn btn-sm btn-ghost" data-lp="clear"${eyes.length ? '' : ' disabled'}>Limpar olhos</button></div>`;
             return `
@@ -3094,12 +3137,18 @@
                         <div class="lp-paint" id="lpPaint" role="group" aria-label="Imagem para marcar">
                             <img src="${escapeHtml(src)}" alt="" draggable="false">
                             <canvas aria-hidden="true"></canvas>
-                            ${eyes.map(p => `<span class="lp-eye" style="left: ${p.x}%; top: ${p.y}%"></span>`).join('')}
+                            ${lpUi.tool === 'eyes' ? eyes.map(p => `<span class="lp-eye" style="left: ${p.x}%; top: ${p.y}%"></span>`).join('') : ''}
                         </div>
+                        <div class="lp-previews">
                         <figure class="lp-preview">
                             <div id="lpPreview"><img src="${escapeHtml(src)}" style="object-position: ${f.x}% ${f.y}%" alt=""></div>
                             <figcaption>Prévia na ficha</figcaption>
                         </figure>
+                        ${lpUi.tool === 'cut' ? `<figure class="lp-preview lp-pop-preview">
+                            <article class="character-card rarity-${escapeHtml(state.rarity || 'comum')}" id="lpPopCard"><div class="character-image"><img src="${escapeHtml(src)}" style="object-position: ${f.x}% ${f.y}%" alt=""></div></article>
+                            <figcaption>Prévia no card</figcaption>
+                        </figure>` : ''}
+                        </div>
                     </div>
                     ${tools2}
                     <p class="field-hint" id="lpMsg" aria-live="polite"></p>` : '<p class="field-hint">Com uma imagem, dá para marcar olhos que brilham, partes ao vento e o contorno do personagem.</p>'}
@@ -3136,7 +3185,19 @@
                     windMask: state.windMask,
                     cutMask: state.cutMask
                 });
+                refreshPopPreview();
             }, delay);
+        }
+
+        // 🖼️ Prévia no card: a cabeça sai por cima da moldura (só com um contorno que separa de verdade)
+        function refreshPopPreview() {
+            if (lpPop) { lpPop.stop(); lpPop = null; }
+            const card = $('#lpPopCard', document);
+            if (!card || !Codex.popOut) return;
+            const frame = $('.character-image', card), img = $('img', frame);
+            const go = () => { if (img.isConnected && state.cutMask) lpPop = Codex.popOut(frame, img, state.cutMask, { host: card }); };
+            if (img.complete && img.naturalWidth) go();
+            else img.addEventListener('load', go, { once: true });
         }
 
         function commitMask() {
@@ -3144,7 +3205,10 @@
             state[key] = Codex.Mask.encode(lpMask);
             saveDraft();
             const tab = $(`[data-lp-tool="${lpUi.tool}"]`);
-            if (tab) tab.innerHTML = `${lpUi.tool === 'wind' ? '🌬️ Partes ao vento' : '✂️ Contorno'}${state[key] ? ' <small>✓</small>' : ''}`;
+            const mark = !state[key] ? '' : key === 'cutMask' && !cutUseful(state[key]) ? '⚠️' : '✓';
+            if (tab) tab.innerHTML = `${lpUi.tool === 'wind' ? '🌬️ Partes ao vento' : '✂️ Contorno'}${mark ? ` <small>${mark}</small>` : ''}`;
+            const undo = $('#liveEditor [data-lp="undo"]', document);
+            if (undo) undo.disabled = !(lpCut && lpCut.history.length);
             const paint = $('#lpPaint', document);
             if (paint && paint.lpDraw) paint.lpDraw();
             refreshLivePreview();
@@ -3164,17 +3228,18 @@
                 }
                 if (b.dataset.lpTool) {
                     lpUi.tool = b.dataset.lpTool;
-                    lpUi.wand = false;
+                    if (lpUi.tool === 'cut') lpUi.cutMode = cutUseful(state.cutMask) ? 'plus' : 'rect';
                     renderLiveEditor();
                     return;
                 }
+                if (b.dataset.lpCut) { setCutMode(b.dataset.lpCut); return; }
                 switch (b.dataset.lp) {
-                    case 'erase': lpUi.erase = !lpUi.erase; lpUi.wand = false; renderLiveEditor(); break;
-                    case 'wand': lpUi.wand = !lpUi.wand; renderLiveEditor(); break;
-                    case 'fill': if (lpMask) { lpMask.bits.fill(1); commitMask(); renderLiveEditor(); } break;
+                    case 'erase': lpUi.erase = !lpUi.erase; renderLiveEditor(); break;
+                    case 'undo': undoCut(); break;
                     case 'clear':
                         if (lpUi.tool === 'eyes') state.eyes = [];
                         else state[lpUi.tool === 'wind' ? 'windMask' : 'cutMask'] = '';
+                        if (lpUi.tool === 'cut') { lpCut = null; lpUi.cutMode = 'rect'; }
                         saveDraft();
                         renderLiveEditor();
                         break;
@@ -3186,7 +3251,7 @@
             const paint = $('#lpPaint', box);
             if (!paint) return;
             const img = $('img', paint);
-            const ready = () => setupLivePaint(paint, img, $('canvas', paint));
+            const ready = () => (lpUi.tool === 'cut' ? setupCutTool : setupLivePaint)(paint, img, $('canvas', paint));
             if (img.complete && img.naturalWidth) ready();
             else img.addEventListener('load', ready, { once: true });
         }
@@ -3241,7 +3306,6 @@
                 if (p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) return;
                 e.preventDefault();
                 if (tool === 'eyes') { toggleEye(p); return; }
-                if (lpUi.wand) { wandAt(img, p); return; }
                 down = true;
                 last = p;
                 try { paint.setPointerCapture(e.pointerId); } catch {}
@@ -3285,58 +3349,221 @@
             refreshLivePreview();
         }
 
-        // 🔮 Varinha: tira do contorno a área parecida com a cor tocada (o fundo)
-        function wandAt(img, p) {
-            const m = lpMask;
-            if (!lpPixels || lpPixels.src !== img.src || lpPixels.w !== m.w || lpPixels.h !== m.h) {
-                const c = document.createElement('canvas');
-                c.width = m.w;
-                c.height = m.h;
-                const x = c.getContext('2d', { willReadFrequently: true });
-                x.filter = 'blur(1px)'; // tira a textura fina (gelo, nuvens) para a área sair inteira
-                x.drawImage(img, 0, 0, m.w, m.h);
-                try { lpPixels = { src: img.src, w: m.w, h: m.h, data: x.getImageData(0, 0, m.w, m.h).data }; }
-                catch { lpMessage('Essa imagem vem de outro site e não deixa usar a varinha. Pinte à mão.'); return; }
-            }
-            if (!m.bits.some(Boolean)) m.bits.fill(1); // primeira vez: começa com tudo pintado
-            const d = lpPixels.data;
-            const si = Math.min(m.h - 1, Math.floor(p.y * m.h)) * m.w + Math.min(m.w - 1, Math.floor(p.x * m.w));
-            const seen = new Uint8Array(m.w * m.h);
-            const stack = [si];
-            seen[si] = 1;
-            const removed = new Uint8Array(m.w * m.h);
-            const diff = (a, b) => Math.abs(d[a * 4] - d[b * 4]) + Math.abs(d[a * 4 + 1] - d[b * 4 + 1]) + Math.abs(d[a * 4 + 2] - d[b * 4 + 2]);
-            while (stack.length) {
-                const i = stack.pop();
-                removed[i] = 1;
-                const x = i % m.w, y = (i / m.w) | 0;
-                [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
-                    const nx = x + dx, ny = y + dy;
-                    if (nx < 0 || ny < 0 || nx >= m.w || ny >= m.h) return;
-                    const j = ny * m.w + nx;
-                    if (seen[j]) return;
-                    seen[j] = 1;
-                    // perto da cor tocada e sem "borda" forte entre um ponto e o vizinho
-                    if (diff(j, si) < 150 && diff(j, i) < 50) stack.push(j);
-                });
-            }
-            // pontinhos soltos que sobraram no meio do fundo também saem
-            for (let y = 0; y < m.h; y++) {
-                for (let x = 0; x < m.w; x++) {
-                    const i = y * m.w + x;
-                    if (removed[i]) continue;
-                    let around = 0;
-                    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-                        const nx = x + dx, ny = y + dy;
-                        if ((dx || dy) && nx >= 0 && ny >= 0 && nx < m.w && ny < m.h && removed[ny * m.w + nx] === 1) around++;
-                    }
-                    if (around >= 6) removed[i] = 2;
-                }
-            }
-            let n = 0;
-            removed.forEach((r, i) => { if (r && m.bits[i]) { m.bits[i] = 0; n++; } });
+        // ✂️ Contorno com recorte automático:
+        // 1) arrastar um retângulo em volta do personagem → o editor separa personagem e fundo sozinho
+        // 2) riscos ➕ (é personagem) e ➖ (é fundo) corrigem, e o recorte se refaz
+        function setCutMode(mode) {
+            lpUi.cutMode = mode;
+            document.querySelectorAll('#liveEditor [data-lp-cut]').forEach(btn => {
+                const on = btn.dataset.lpCut === mode;
+                btn.setAttribute('aria-pressed', String(on));
+                btn.classList.toggle('btn-ghost', !on);
+            });
+            const hint = $('#lpCutHint', document);
+            if (hint) hint.textContent = CUT_HINTS[mode];
+        }
+
+        function cutSnapshot() {
+            if (!lpCut || !lpMask) return;
+            lpCut.history.push({ bits: lpMask.bits.slice(), hint: lpCut.hint.slice(), rect: lpCut.rect && { ...lpCut.rect } });
+            if (lpCut.history.length > 25) lpCut.history.shift();
+        }
+
+        function undoCut() {
+            if (!lpCut || !lpCut.history.length || !lpMask) return;
+            const h = lpCut.history.pop();
+            lpMask.bits.set(h.bits);
+            lpCut.hint.set(h.hint);
+            lpCut.rect = h.rect;
             commitMask();
-            lpMessage(n ? `🔮 ${Math.round((n / (m.w * m.h)) * 100)}% da imagem saiu do contorno. Toque em outras partes do fundo; se a varinha levar parte do personagem, pinte de volta com o pincel.` : '🔮 Essa área já estava fora do contorno.');
+            lpMessage('↩️ Desfeito.');
+        }
+
+        function setupCutTool(paint, img, cv) {
+            const gw = 96;
+            const gh = Math.max(1, Math.min(2400, Math.round((gw * img.naturalHeight) / img.naturalWidth)));
+            const old = Codex.Mask.decode(state.cutMask);
+            lpMask = old && old.w === gw && old.h === gh ? old : Codex.Mask.create(gw, gh, false);
+            if (!lpCut || lpCut.src !== img.src || lpCut.w !== gw || lpCut.h !== gh) {
+                lpCut = { src: img.src, w: gw, h: gh, rect: null, hint: new Int8Array(gw * gh), history: [] };
+            }
+            let drag = null, busy = false;
+
+            const draw = paint.lpDraw = () => {
+                const r = img.getBoundingClientRect();
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                cv.width = Math.max(1, Math.round(r.width * dpr));
+                cv.height = Math.max(1, Math.round(r.height * dpr));
+                const x = cv.getContext('2d');
+                x.clearRect(0, 0, cv.width, cv.height);
+                const has = lpMask.bits.some(Boolean);
+                if (has) {
+                    // o que é fundo fica escuro; o personagem fica como na arte, com uma linha em volta
+                    const m = Codex.Mask.toCanvas(lpMask);
+                    const dark = document.createElement('canvas');
+                    dark.width = cv.width;
+                    dark.height = cv.height;
+                    const dx = dark.getContext('2d');
+                    dx.fillStyle = 'rgba(5, 8, 25, 0.72)';
+                    dx.fillRect(0, 0, dark.width, dark.height);
+                    dx.globalCompositeOperation = 'destination-out';
+                    dx.drawImage(m, 0, 0, dark.width, dark.height);
+                    x.drawImage(dark, 0, 0);
+                    const edge = Codex.Mask.create(lpMask.w, lpMask.h, false);
+                    for (let y = 0; y < lpMask.h; y++) for (let xx = 0; xx < lpMask.w; xx++) {
+                        const i = y * lpMask.w + xx;
+                        if (!lpMask.bits[i]) continue;
+                        if (xx === 0 || y === 0 || xx === lpMask.w - 1 || y === lpMask.h - 1 || !lpMask.bits[i - 1] || !lpMask.bits[i + 1] || !lpMask.bits[i - lpMask.w] || !lpMask.bits[i + lpMask.w]) edge.bits[i] = 1;
+                    }
+                    const e = Codex.Mask.toCanvas(edge);
+                    const ex = e.getContext('2d');
+                    ex.globalCompositeOperation = 'source-in';
+                    ex.fillStyle = '#ff5caa';
+                    ex.fillRect(0, 0, e.width, e.height);
+                    x.imageSmoothingEnabled = false;
+                    x.globalAlpha = 0.9;
+                    x.drawImage(e, 0, 0, cv.width, cv.height);
+                    x.globalAlpha = 1;
+                    x.imageSmoothingEnabled = true;
+                }
+                // riscos de correção
+                if (lpCut.hint.some(Boolean)) {
+                    const hc = document.createElement('canvas');
+                    hc.width = lpCut.w;
+                    hc.height = lpCut.h;
+                    const hx = hc.getContext('2d');
+                    const d = hx.createImageData(lpCut.w, lpCut.h);
+                    lpCut.hint.forEach((v, i) => {
+                        if (!v) return;
+                        d.data.set(v > 0 ? [61, 220, 132, 120] : [255, 92, 92, 120], i * 4);
+                    });
+                    hx.putImageData(d, 0, 0);
+                    x.imageSmoothingEnabled = false;
+                    x.drawImage(hc, 0, 0, cv.width, cv.height);
+                    x.imageSmoothingEnabled = true;
+                }
+                // retângulo
+                const rc = drag && drag.kind === 'rect' ? rectFrom(drag.a, drag.b) : null;
+                const showRect = rc || (lpCut.rect && { x0: lpCut.rect.x0 / lpCut.w, y0: lpCut.rect.y0 / lpCut.h, x1: (lpCut.rect.x1 + 1) / lpCut.w, y1: (lpCut.rect.y1 + 1) / lpCut.h });
+                if (showRect) {
+                    x.save();
+                    x.setLineDash([8 * dpr, 6 * dpr]);
+                    x.lineWidth = 2 * dpr;
+                    x.strokeStyle = rc ? '#4ecdc4' : 'rgba(255, 255, 255, 0.45)';
+                    x.strokeRect(showRect.x0 * cv.width, showRect.y0 * cv.height, (showRect.x1 - showRect.x0) * cv.width, (showRect.y1 - showRect.y0) * cv.height);
+                    x.restore();
+                }
+            };
+            draw();
+
+            const at = e => {
+                const r = img.getBoundingClientRect();
+                return { x: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y: Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) };
+            };
+            const rectFrom = (a, b) => ({ x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y) });
+            const stamp = (a, b, v) => {
+                const m = lpMask, R = lpUi.brush;
+                const ax = a.x * m.w, ay = a.y * m.h, bx = b.x * m.w, by = b.y * m.h;
+                const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / Math.max(0.5, R / 2)));
+                for (let s = 0; s <= steps; s++) {
+                    const cx = ax + ((bx - ax) * s) / steps, cy = ay + ((by - ay) * s) / steps;
+                    for (let y = Math.max(0, Math.floor(cy - R)); y <= Math.min(m.h - 1, Math.ceil(cy + R)); y++) {
+                        for (let x = Math.max(0, Math.floor(cx - R)); x <= Math.min(m.w - 1, Math.ceil(cx + R)); x++) {
+                            if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 > R * R) continue;
+                            const i = y * m.w + x;
+                            lpCut.hint[i] = v;
+                            m.bits[i] = v > 0 ? 1 : 0; // aparece na hora; o recorte refeito vem logo depois
+                        }
+                    }
+                }
+            };
+
+            function bboxRect() {
+                let x0 = lpMask.w, y0 = lpMask.h, x1 = -1, y1 = -1;
+                for (let y = 0; y < lpMask.h; y++) for (let x = 0; x < lpMask.w; x++) {
+                    if (!lpMask.bits[y * lpMask.w + x] || lpCut.hint[y * lpMask.w + x] > 0) continue;
+                    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+                }
+                if (x1 < 0) return null;
+                const pad = 3;
+                return { x0: Math.max(0, x0 - pad), y0: Math.max(0, y0 - pad), x1: Math.min(lpMask.w - 1, x1 + pad), y1: Math.min(lpMask.h - 1, y1 + pad) };
+            }
+
+            function run() {
+                const rect = lpCut.rect || bboxRect();
+                if (!rect) { lpMessage('Primeiro arraste um retângulo em volta do personagem.'); setCutMode('rect'); return; }
+                // riscos fora do retângulo: o retângulo cresce para incluí-los
+                const r = { ...rect };
+                lpCut.hint.forEach((v, i) => {
+                    if (v <= 0) return;
+                    const x = i % lpCut.w, y = (i / lpCut.w) | 0;
+                    r.x0 = Math.min(r.x0, x); r.x1 = Math.max(r.x1, x); r.y0 = Math.min(r.y0, y); r.y1 = Math.max(r.y1, y);
+                });
+                busy = true;
+                paint.classList.add('is-busy');
+                lpMessage('✂️ Recortando…');
+                // deixa a tela mostrar o aviso antes da conta (leva menos de um segundo)
+                setTimeout(() => {
+                    try {
+                        const lab = Codex.segment(img, lpCut.w, lpCut.h, { rect: r, hint: lpCut.hint, init: lpCut.rect ? undefined : lpMask.bits.slice() });
+                        lpMask.bits.set(lab);
+                        commitMask();
+                        const c = cutCoverage(state.cutMask);
+                        lpMessage(c > 0.85 ? '⚠️ O recorte pegou quase a imagem toda, e assim ele não separa nada. Arraste um retângulo mais justo ou risque o fundo com ➖.'
+                            : c < 0.02 ? '⚠️ Quase nada ficou como personagem. Risque o personagem com ➕.'
+                            : `✅ Recorte pronto. O que ficou escuro é fundo. Se algo ficou errado, risque com ➕ ou ➖. Confira a prévia no card.`);
+                    } catch (err) {
+                        console.error(err);
+                        lpMessage('Essa imagem vem de outro site e não deixa recortar. Envie a imagem pelo editor.');
+                    }
+                    busy = false;
+                    paint.classList.remove('is-busy');
+                }, 30);
+            }
+
+            paint.addEventListener('pointerdown', e => {
+                if (e.button > 0 || busy) return;
+                const r = img.getBoundingClientRect();
+                if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+                e.preventDefault();
+                const p = at(e);
+                try { paint.setPointerCapture(e.pointerId); } catch {}
+                if (lpUi.cutMode === 'rect') {
+                    drag = { kind: 'rect', a: p, b: p };
+                } else {
+                    if (!lpCut.rect && !lpMask.bits.some(Boolean)) { lpMessage('Primeiro arraste um retângulo em volta do personagem.'); setCutMode('rect'); return; }
+                    cutSnapshot();
+                    drag = { kind: 'stroke', last: p, v: lpUi.cutMode === 'plus' ? 1 : -1 };
+                    stamp(p, p, drag.v);
+                }
+                draw();
+            });
+            paint.addEventListener('pointermove', e => {
+                if (!drag) return;
+                const p = at(e);
+                if (drag.kind === 'rect') drag.b = p;
+                else { stamp(drag.last, p, drag.v); drag.last = p; }
+                draw();
+            });
+            const up = () => {
+                if (!drag) return;
+                const d = drag;
+                drag = null;
+                if (d.kind === 'rect') {
+                    const rc = rectFrom(d.a, d.b);
+                    const rect = { x0: Math.floor(rc.x0 * lpCut.w), y0: Math.floor(rc.y0 * lpCut.h), x1: Math.min(lpCut.w - 1, Math.ceil(rc.x1 * lpCut.w) - 1), y1: Math.min(lpCut.h - 1, Math.ceil(rc.y1 * lpCut.h) - 1) };
+                    if (rect.x1 - rect.x0 < 6 || rect.y1 - rect.y0 < 6) { draw(); lpMessage('Arraste um retângulo maior, em volta do personagem inteiro.'); return; }
+                    cutSnapshot();
+                    lpCut.rect = rect;
+                    lpCut.hint.fill(0);
+                    run();
+                    setCutMode('plus');
+                    return;
+                }
+                run();
+            };
+            paint.addEventListener('pointerup', up);
+            paint.addEventListener('pointercancel', up);
         }
 
         function loadImageElement(file) {

@@ -780,5 +780,244 @@
         };
     }
 
-    Object.assign(Codex, { ELEMENTS, Mask, livePortrait, energyMap, popOut, tilt3d });
+    // ==========================================================
+    // ✂️ Recorte automático (no estilo do GrabCut)
+    // Recebe um retângulo em volta do personagem (o que está fora é fundo) e, se quiser,
+    // riscos de "é personagem" / "é fundo". Aprende as cores de cada um e acha a linha
+    // de corte que separa os dois passando onde a cor muda (corte mínimo num grafo).
+    // img: imagem carregada · w, h: grade da máscara
+    // opts: { rect: {x0, y0, x1, y1} em células, hint: Int8Array (1 personagem, -1 fundo), init: Uint8Array }
+    // devolve Uint8Array (1 = personagem)
+    // ==========================================================
+    function segment(img, w, h, opts) {
+        const N = w * h;
+        // amostra da arte na grade (reduz em duas etapas para não serrilhar)
+        const big = makeCanvas(w * 4, h * 4);
+        const bx = big.getContext('2d');
+        bx.imageSmoothingQuality = 'high';
+        bx.drawImage(img, 0, 0, big.width, big.height);
+        const small = makeCanvas(w, h);
+        const sx = small.getContext('2d', { willReadFrequently: true });
+        sx.imageSmoothingQuality = 'high';
+        sx.drawImage(big, 0, 0, w, h);
+        const px = sx.getImageData(0, 0, w, h).data; // pode lançar erro com imagem de outro site
+        const col = new Float32Array(N * 3);
+        for (let i = 0; i < N; i++) { col[i * 3] = px[i * 4]; col[i * 3 + 1] = px[i * 4 + 1]; col[i * 3 + 2] = px[i * 4 + 2]; }
+
+        const r = opts.rect || { x0: 0, y0: 0, x1: w - 1, y1: h - 1 };
+        // preferência leve pelo centro do retângulo (ajuda quando personagem e fundo têm cores parecidas)
+        const prior = new Float32Array(N);
+        const pk = opts.prior == null ? 3 : opts.prior;
+        const rcx = (r.x0 + r.x1) / 2, rcy = (r.y0 + r.y1) / 2, rrx = Math.max(1, (r.x1 - r.x0) / 2), rry = Math.max(1, (r.y1 - r.y0) / 2);
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+            const d = Math.hypot((x - rcx) / rrx, (y - rcy) / rry);
+            prior[y * w + x] = pk * (d - 0.75); // > 0 perto da borda (puxa para fundo), < 0 no meio
+        }
+        const hint = opts.hint || new Int8Array(N);
+        // fixo: fora do retângulo e riscos de fundo = fundo; riscos de personagem = personagem
+        const fixed = new Int8Array(N);
+        const lab = new Uint8Array(N);
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+            const i = y * w + x;
+            const inside = x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
+            if (hint[i] > 0) fixed[i] = 1;
+            else if (hint[i] < 0 || !inside) fixed[i] = -1;
+            lab[i] = fixed[i] > 0 ? 1 : fixed[i] < 0 ? 0 : opts.init ? opts.init[i] : 1;
+        }
+
+        // ---- modelo de cores: mistura de gaussianas (k-médias + covariância) ----
+        function fitGMM(sel) {
+            const K = 5, idx = [];
+            for (let i = 0; i < N; i++) if (sel(i)) idx.push(i);
+            if (!idx.length) return null;
+            const cen = [];
+            for (let k = 0; k < K; k++) { const i = idx[Math.floor(((k + 0.5) / K) * idx.length)]; cen.push([col[i * 3], col[i * 3 + 1], col[i * 3 + 2]]); }
+            const asg = new Uint8Array(idx.length);
+            for (let it = 0; it < 6; it++) {
+                const sum = cen.map(() => [0, 0, 0, 0]);
+                idx.forEach((i, n) => {
+                    let best = 0, bd = Infinity;
+                    for (let k = 0; k < K; k++) {
+                        const d = (col[i * 3] - cen[k][0]) ** 2 + (col[i * 3 + 1] - cen[k][1]) ** 2 + (col[i * 3 + 2] - cen[k][2]) ** 2;
+                        if (d < bd) { bd = d; best = k; }
+                    }
+                    asg[n] = best;
+                    const s = sum[best];
+                    s[0] += col[i * 3]; s[1] += col[i * 3 + 1]; s[2] += col[i * 3 + 2]; s[3]++;
+                });
+                sum.forEach((s, k) => { if (s[3]) cen[k] = [s[0] / s[3], s[1] / s[3], s[2] / s[3]]; });
+            }
+            const comps = [];
+            for (let k = 0; k < K; k++) {
+                let n = 0;
+                const c = [0, 0, 0, 0, 0, 0]; // xx xy xz yy yz zz
+                idx.forEach((i, m) => {
+                    if (asg[m] !== k) return;
+                    n++;
+                    const a = col[i * 3] - cen[k][0], b = col[i * 3 + 1] - cen[k][1], d = col[i * 3 + 2] - cen[k][2];
+                    c[0] += a * a; c[1] += a * b; c[2] += a * d; c[3] += b * b; c[4] += b * d; c[5] += d * d;
+                });
+                if (n < 3) continue;
+                const e = 30; // regularização (tons quase iguais não viram uma gaussiana fina demais)
+                const m = [c[0] / n + e, c[1] / n, c[2] / n, c[3] / n + e, c[4] / n, c[5] / n + e];
+                const det = m[0] * (m[3] * m[5] - m[4] * m[4]) - m[1] * (m[1] * m[5] - m[4] * m[2]) + m[2] * (m[1] * m[4] - m[3] * m[2]);
+                if (!(det > 0)) continue;
+                const inv = [
+                    (m[3] * m[5] - m[4] * m[4]) / det, (m[2] * m[4] - m[1] * m[5]) / det, (m[1] * m[4] - m[2] * m[3]) / det,
+                    (m[0] * m[5] - m[2] * m[2]) / det, (m[1] * m[2] - m[0] * m[4]) / det, (m[0] * m[3] - m[1] * m[1]) / det
+                ];
+                comps.push({ w: n / idx.length, mu: cen[k], inv, norm: 1 / Math.sqrt(det) });
+            }
+            return comps.length ? comps : null;
+        }
+        function cost(gmm, i) {
+            if (!gmm) return 0;
+            const x = col[i * 3], y = col[i * 3 + 1], z = col[i * 3 + 2];
+            let p = 0;
+            for (const g of gmm) {
+                const a = x - g.mu[0], b = y - g.mu[1], d = z - g.mu[2];
+                const q = g.inv[0] * a * a + g.inv[3] * b * b + g.inv[5] * d * d + 2 * (g.inv[1] * a * b + g.inv[2] * a * d + g.inv[4] * b * d);
+                p += g.w * g.norm * Math.exp(-0.5 * q);
+            }
+            return -Math.log(Math.max(p, 1e-40));
+        }
+
+        // ---- vizinhos (8 direções) e o peso de cortar entre eles ----
+        const NB = [[1, 0, 1], [0, 1, 1], [1, 1, Math.SQRT1_2], [-1, 1, Math.SQRT1_2]];
+        let dsum = 0, dn = 0;
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (const [dx, dy] of NB) {
+            const X = x + dx, Y = y + dy;
+            if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+            const i = y * w + x, j = Y * w + X;
+            dsum += (col[i * 3] - col[j * 3]) ** 2 + (col[i * 3 + 1] - col[j * 3 + 1]) ** 2 + (col[i * 3 + 2] - col[j * 3 + 2]) ** 2;
+            dn++;
+        }
+        const beta = 1 / (2 * Math.max(1, dsum / dn));
+        const gamma = opts.smooth || 10;
+
+        // ---- corte mínimo (Dinic) ----
+        const S = N, T = N + 1, V = N + 2;
+        const maxE = 2 * (2 * N + 4 * N) + 16;
+        const head = new Int32Array(V), nxt = new Int32Array(maxE), to = new Int32Array(maxE), from = new Int32Array(maxE);
+        const cap = new Float64Array(maxE);
+        let E = 0;
+        const add = (u, v, c, rc) => {
+            to[E] = v; from[E] = u; cap[E] = c; nxt[E] = head[u]; head[u] = E++;
+            to[E] = u; from[E] = v; cap[E] = rc; nxt[E] = head[v]; head[v] = E++;
+        };
+        const level = new Int32Array(V), it = new Int32Array(V), queue = new Int32Array(V);
+        const INF = 1e9;
+        function cutOnce(fg, bg) {
+            head.fill(-1);
+            E = 0;
+            for (let i = 0; i < N; i++) {
+                let cs, ct;
+                if (fixed[i] > 0) { cs = INF; ct = 0; }
+                else if (fixed[i] < 0) { cs = 0; ct = INF; }
+                else {
+                    cs = cost(bg, i);
+                    ct = cost(fg, i);
+                    if (prior[i] > 0) ct += prior[i]; else cs -= prior[i];
+                    const m = Math.min(cs, ct);
+                    cs -= m;
+                    ct -= m;
+                }
+                if (cs > 0) add(S, i, cs, 0);
+                if (ct > 0) add(i, T, ct, 0);
+            }
+            for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (const [dx, dy, k] of NB) {
+                const X = x + dx, Y = y + dy;
+                if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+                const i = y * w + x, j = Y * w + X;
+                const d = (col[i * 3] - col[j * 3]) ** 2 + (col[i * 3 + 1] - col[j * 3 + 1]) ** 2 + (col[i * 3 + 2] - col[j * 3 + 2]) ** 2;
+                const c = gamma * k * Math.exp(-beta * d);
+                add(i, j, c, c);
+            }
+            const bfs = () => {
+                level.fill(-1);
+                let qh = 0, qt = 0;
+                queue[qt++] = S;
+                level[S] = 0;
+                while (qh < qt) {
+                    const u = queue[qh++];
+                    for (let e = head[u]; e !== -1; e = nxt[e]) {
+                        if (cap[e] > 1e-9 && level[to[e]] < 0) { level[to[e]] = level[u] + 1; queue[qt++] = to[e]; }
+                    }
+                }
+                return level[T] >= 0;
+            };
+            const path = new Int32Array(V);
+            while (bfs()) {
+                it.set(head);
+                let len = 0, u = S;
+                for (;;) {
+                    if (u === T) {
+                        let f = Infinity, cut = 0;
+                        for (let k = 0; k < len; k++) if (cap[path[k]] < f) { f = cap[path[k]]; cut = k; }
+                        for (let k = 0; k < len; k++) { cap[path[k]] -= f; cap[path[k] ^ 1] += f; }
+                        len = cut;
+                        u = len ? to[path[len - 1]] : S;
+                        continue;
+                    }
+                    let e = it[u];
+                    while (e !== -1 && !(cap[e] > 1e-9 && level[to[e]] === level[u] + 1)) e = nxt[e];
+                    it[u] = e;
+                    if (e !== -1) { path[len++] = e; u = to[e]; continue; }
+                    level[u] = -1; // beco sem saída
+                    if (!len) break;
+                    const back = path[--len];
+                    u = from[back];
+                    it[u] = nxt[it[u]];
+                }
+            }
+            // personagem = o que ainda é alcançável a partir da origem
+            const seen = new Uint8Array(V);
+            let qh = 0, qt = 0;
+            queue[qt++] = S;
+            seen[S] = 1;
+            while (qh < qt) {
+                const u = queue[qh++];
+                for (let e = head[u]; e !== -1; e = nxt[e]) if (cap[e] > 1e-9 && !seen[to[e]]) { seen[to[e]] = 1; queue[qt++] = to[e]; }
+            }
+            for (let i = 0; i < N; i++) lab[i] = seen[i];
+        }
+
+        for (let round = 0; round < (opts.rounds || 4); round++) {
+            const fg = fitGMM(i => lab[i] === 1), bg = fitGMM(i => lab[i] === 0);
+            if (!fg || !bg) break;
+            cutOnce(fg, bg);
+        }
+
+        // limpeza: tira ilhas pequenas soltas e fecha furinhos
+        const comp = (val, keep) => {
+            const id = new Int32Array(N).fill(-1), sizes = [], touches = [];
+            for (let s = 0; s < N; s++) {
+                if (lab[s] !== val || id[s] >= 0) continue;
+                const c = sizes.length;
+                let n = 0, edge = false;
+                const st = [s];
+                id[s] = c;
+                while (st.length) {
+                    const i = st.pop();
+                    n++;
+                    const x = i % w, y = (i / w) | 0;
+                    if (x === 0 || y === 0 || x === w - 1 || y === h - 1) edge = true;
+                    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                        const X = x + dx, Y = y + dy;
+                        if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+                        const j = Y * w + X;
+                        if (lab[j] === val && id[j] < 0) { id[j] = c; st.push(j); }
+                    }
+                }
+                sizes.push(n);
+                touches.push(edge);
+            }
+            for (let i = 0; i < N; i++) if (id[i] >= 0 && !keep(sizes[id[i]], touches[id[i]], sizes) && fixed[i] === 0) lab[i] = 1 - val;
+        };
+        comp(1, (n, edge, all) => n >= Math.max(4, Math.max(...all) * 0.04));
+        comp(0, (n, edge) => edge || n > N * 0.004);
+        return lab;
+    }
+
+    Object.assign(Codex, { ELEMENTS, Mask, livePortrait, energyMap, popOut, tilt3d, segment });
 })();
