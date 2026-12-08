@@ -1856,7 +1856,7 @@
             const el = (Codex.ELEMENTS || []).find(e => e.key === ch.element);
             const ult = (last && Array.isArray(last.abilities) && last.abilities.find(a => a && a.name && a.type === 'ultimate')) || Codex.mainAbility(ch);
             const auto = [p.classe, p.especie, p.origem && `De ${p.origem}`, p.fraqueza && `Fraqueza: ${p.fraqueza}`]
-                .concat((ch.abilities || []).filter(a => a && a.name && a !== ult).slice(0, 2).map(a => a.name))
+                .concat((ch.abilities || []).filter(a => a && a.name && a !== ult).slice(0, 2).map(a => String(a.name).replace(/^[\s·•\-–—]+/, '')))
                 .filter(Boolean);
             const own = (Array.isArray(op.lines) ? op.lines : []).map(s => String(s || '').trim()).filter(Boolean);
             const baseRank = Codex.rankOf(base.stats, base.uniqueStats, base.rank);

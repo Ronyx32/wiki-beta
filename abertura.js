@@ -49,7 +49,7 @@
 
     function parseFocus(f) {
         const m = String(f || '').match(/^(\d{1,3}(?:\.\d+)?)% (\d{1,3}(?:\.\d+)?)%$/);
-        return m ? { x: Math.min(100, Number(m[1])), y: Math.min(100, Number(m[2])) } : { x: 50, y: 20 };
+        return m ? { x: Math.min(100, Number(m[1])), y: Math.min(100, Number(m[2])), known: true } : { x: 50, y: 20, known: false };
     }
     // aceita "url" ou { src, focus: "50% 20%" }
     function toShot(s) {
@@ -372,6 +372,8 @@
             if (!list.length) return;
             if (!kind) kind = calm ? CALM_SHOTS[kindIdx++ % CALM_SHOTS.length] : style.shots[kindIdx++ % style.shots.length];
             const main = only || list[imgIdx = (imgIdx + 1) % list.length];
+            // sem ponto de foco marcado, não dá para saber onde estão os olhos: troca por um plano aberto
+            if (kind === 'eyes' && !main.known) kind = 'push';
             const layer = shots[shotIdx = 1 - shotIdx];
             const old = shots[1 - shotIdx];
             layer.className = `op-shot k-${kind}`;
@@ -387,7 +389,9 @@
                 const cam = layer.firstChild, img = cam.firstChild;
                 img.src = main.src;
                 if (AIM[kind]) {
-                    const go = () => aim(cam, img, main, AIM[kind]);
+                    const zoom = main.known ? AIM[kind] : Math.min(AIM[kind], 1.6);
+                    if (!main.known) layer.style.setProperty('--zf', zoom);
+                    const go = () => aim(cam, img, main, zoom);
                     if (img.complete) go(); else img.addEventListener('load', go, { once: true });
                 }
             }
