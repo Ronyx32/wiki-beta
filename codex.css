@@ -3321,7 +3321,7 @@ html.op-open { overflow: hidden; }
     margin: 0;
     font-family: var(--op-title-font);
     font-weight: 800;
-    font-size: clamp(2.2rem, 5.6vw, 4.8rem);
+    font-size: clamp(2rem, 4.8vw, 4.4rem);
     line-height: 1.02;
     text-transform: uppercase;
 }
