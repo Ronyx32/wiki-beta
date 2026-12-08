@@ -5042,7 +5042,7 @@
                 case 'pick-idea-cat': {
                     ideaCat = btn.dataset.cat;
                     renderUniqueIdeas();
-                    const b = $('.idea-cat-btn').find(x => x.dataset.cat === ideaCat);
+                    const b = $$('.idea-cat-btn').find(x => x.dataset.cat === ideaCat);
                     if (b) b.focus();
                     return;
                 }
