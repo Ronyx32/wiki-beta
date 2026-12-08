@@ -3038,6 +3038,7 @@ html.op-open { overflow: hidden; }
     background: radial-gradient(circle at 30% 50%, color-mix(in srgb, var(--op-color) 30%, transparent), rgba(3, 3, 12, 0.94) 70%);
 }
 .op.is-final .op-final { opacity: 1; }
+.op-final > :last-child { position: relative; z-index: 1; }
 .op-final-art {
     justify-self: end;
     width: min(36vw, 420px);
@@ -3120,8 +3121,9 @@ html.op-open { overflow: hidden; }
 }
 .op-btn:hover { background: rgba(255, 255, 255, 0.16); }
 .op-btn:focus-visible { outline: 3px solid var(--op-color); outline-offset: 2px; }
-.op-btn-main { background: var(--op-color); border-color: transparent; color: #06060f; }
-.op-btn-main:hover { background: color-mix(in srgb, var(--op-color) 80%, white); }
+/* branco com brilho da cor: lê bem com qualquer aura, clara ou escura */
+.op-btn-main { background: #fff; border-color: transparent; color: #06060f; box-shadow: 0 0 24px color-mix(in srgb, var(--op-color) 70%, transparent); }
+.op-btn-main:hover { background: #e8e8f0; }
 .op-end { position: absolute; z-index: 10; left: 0; right: 0; bottom: 5vh; display: flex; justify-content: center; gap: 10px; animation: opRise 0.5s ease both; }
 .op-end[hidden], .op-btn[hidden], .op-wait[hidden] { display: none; }
 
@@ -3186,7 +3188,8 @@ html.op-open { overflow: hidden; }
 
 @media (max-width: 700px) {
     .op-final { grid-template-columns: 1fr; justify-items: center; align-content: center; gap: 18px; text-align: center; padding: 10vh 6vw 16vh; }
-    .op-final-art { justify-self: center; width: min(56vw, 260px); }
+    .op-final-art { justify-self: center; width: min(56vw, 260px, 30vh); }
+    .op-final { padding: 7vh 6vw 15vh; gap: 14px; }
     .op-credit { bottom: 3vh; font-size: 0.72rem; }
     .op-line { bottom: 22%; }
 }
