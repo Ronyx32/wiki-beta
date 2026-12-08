@@ -166,6 +166,11 @@
                     <div class="radar-chart">
                         <canvas id="radarChart" width="400" height="400" role="img" aria-label="Gráfico radar dos atributos"></canvas>
                     </div>
+                    <section class="unique-stats" id="uniqueStats" aria-labelledby="uniqueStatsTitle" hidden>
+                        <h3 class="unique-stats-title" id="uniqueStatsTitle"><span aria-hidden="true">✨</span> Atributos únicos</h3>
+                        <p class="unique-stats-note">Só deste personagem. Não entram no Poder nem no Rank.</p>
+                        <div class="stats-detailed unique-stats-grid" id="uniqueStatsGrid"></div>
+                    </section>
                 </div>
 
                 <div id="storyTab" class="tab-content" role="tabpanel" aria-labelledby="tab-story" tabindex="0">
@@ -819,6 +824,34 @@
                     </div>
                 </div>`;
             }).join('');
+            renderUniqueStats();
+        }
+
+        // ✨ Atributos únicos: só na ficha, fora da soma do Poder e do Rank
+        function renderUniqueStats() {
+            const section = document.getElementById('uniqueStats');
+            const grid = document.getElementById('uniqueStatsGrid');
+            const list = (Array.isArray(currentCharacter.uniqueStats) ? currentCharacter.uniqueStats : [])
+                .filter(u => u && String(u.name || '').trim())
+                .slice(0, 8);
+            if (!list.length) { section.hidden = true; grid.innerHTML = ''; return; }
+            section.hidden = false;
+            grid.innerHTML = list.map(u => {
+                const value = Math.max(0, Math.min(100, Math.round(Number(u.value) || 0)));
+                const name = String(u.name).trim();
+                const emoji = String(u.emoji || '✨').trim();
+                return `
+                <div class="stat-detailed">
+                    <div class="stat-detailed-label"><span aria-hidden="true">${escapeHtml(emoji)}</span> ${escapeHtml(name)}</div>
+                    <div class="stat-detailed-value">${value}</div>
+                    <div class="stat-bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${value}" aria-label="${escapeHtml(name)}">
+                        <div class="stat-bar-fill" data-value="${value}"></div>
+                    </div>
+                </div>`;
+            }).join('');
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                grid.querySelectorAll('.stat-bar-fill').forEach(bar => { bar.style.width = bar.dataset.value + '%'; });
+            }));
         }
 
         function animateStatBars(fromStats) {
