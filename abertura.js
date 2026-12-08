@@ -505,7 +505,8 @@
             } else if (t >= INTRO_END && !isFinal) {
                 const len = build ? fastLen : cutLen;
                 const key = (build ? 'b' : 'n') + Math.floor((t - first) / len);
-                if (key !== lastKey) {
+                // um plano nunca dura menos de 0,35 s (o corte forçado do título não vira um piscar)
+                if (key !== lastKey && (t - cutT >= 0.35 || forceKind)) {
                     lastKey = key;
                     const kind = forceKind || (build && !calm ? BUILD_SHOTS[kindIdx++ % BUILD_SHOTS.length] : null);
                     forceKind = null;
