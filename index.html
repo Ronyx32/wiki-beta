@@ -22,7 +22,7 @@
     <meta name="twitter:card" content="summary_large_image">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="codex.css">
 </head>
 <body class="has-site-nav">
@@ -1844,11 +1844,12 @@
             const first = period ? ((((Number(t.beatOffset) || 0) - start) % period) + period) % period : 0;
             const op = ch.opening && typeof ch.opening === 'object' ? ch.opening : {};
             const toOpening = s => (Number(s) > 0 ? Math.max(0, Number(s) - start) : null);
-            const imgs = (image, gallery) => {
+            // fotos com o ponto de foco (rosto), para a câmera da abertura mirar certo
+            const imgs = (image, focus, gallery) => {
                 const out = [];
-                const add = s => { if (s && !out.includes(s)) out.push(s); };
-                add(image);
-                (Array.isArray(gallery) ? gallery : []).forEach(g => add(typeof g === 'string' ? g : g && g.src));
+                const add = (src, f) => { if (src && !out.some(x => x.src === src)) out.push({ src, focus: f || '' }); };
+                add(image, focus);
+                (Array.isArray(gallery) ? gallery : []).forEach(g => (typeof g === 'string' ? add(g) : g && add(g.src, g.imageFocus || g.focus)));
                 return out;
             };
             const p = ch.profile || {};
@@ -1864,14 +1865,18 @@
             const credits = [
                 (title || artist) && `Tema: ${title || 'sem nome'}${artist ? ' — ' + artist : ''}`,
                 el && `Elemento: ${el.icon} ${el.label}`,
-                rarityLabel(ch.rarity),
+                `Raridade: ${rarityLabel(ch.rarity)}`,
                 p.alinhamento && `Alinhamento: ${p.alinhamento}`,
                 p.escala && `Escala: ${p.escala}`,
-                'Character Codex'
+                'Produção: Character Codex'
             ].filter(Boolean);
+            const formFocus = last ? (last.imageFocus || (last.image ? '' : ch.imageFocus)) : '';
             if (hasMusic) restartThemeForOpening(ch, start);
             Codex.Opening.play({
                 name: ch.name.trim(),
+                title: String(ch.shortName || ch.name).trim(),
+                subtitle: [el && `${el.icon} ${el.label}`, rarityLabel(ch.rarity)].filter(Boolean).join('  ·  '),
+                song: title ? `${title}${artist ? ' — ' + artist : ''}` : '',
                 emoji: ch.emoji || (el && el.icon) || '✦',
                 element: ch.element || '',
                 color: viewColor(base),
@@ -1879,13 +1884,17 @@
                 character: ch,
                 lines: own.length ? own : auto,
                 credits,
-                ultimate: ult ? { name: ult.name, kicker: ult.type === 'ultimate' ? 'Ultimate' : 'Golpe especial' } : null,
-                baseImages: imgs(ch.image, ch.gallery),
+                ultimate: ult ? {
+                    name: String(ult.name).replace(/^[\s·•\-–—]+/, ''),
+                    kicker: ult.type === 'ultimate' ? 'Ultimate' : 'Golpe especial',
+                    fromForm: Boolean(last && Array.isArray(last.abilities) && last.abilities.includes(ult))
+                } : null,
+                baseImages: imgs(ch.image, ch.imageFocus, ch.gallery),
                 form: last ? {
-                    name: last.name, images: imgs(last.image || ch.image, last.gallery), color: viewColor(fin),
+                    name: last.name, images: imgs(last.image || ch.image, formFocus, last.gallery), color: viewColor(fin),
                     rarity: fin.rarity, rankFrom: baseRank.rank, rankTo: finRank.rank
                 } : null,
-                finale: { image: fin.image || ch.image || '', rank: finRank, power: Codex.powerOf(fin.stats, fin.uniqueStats), label: last ? last.name : rarityLabel(ch.rarity) },
+                finale: { image: fin.image || ch.image || '', focus: last ? formFocus : (ch.imageFocus || ''), rank: finRank, power: Codex.powerOf(fin.stats, fin.uniqueStats), label: last ? last.name : rarityLabel(ch.rarity) },
                 transformAt: toOpening(op.transformAt),
                 rankAt: toOpening(op.rankAt),
                 beat: period ? { period, first } : null,
