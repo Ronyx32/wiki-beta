@@ -638,6 +638,20 @@
         #uniqueIdeas { padding: 12px 14px 14px; display: grid; gap: 12px; }
         .idea-group-title { font-size: 0.85rem; font-weight: 700; color: var(--text-2); margin-bottom: 6px; }
         .idea-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+        .idea-cats { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+        .idea-cat-btn {
+            min-height: 38px;
+            padding: 6px 12px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--text-2);
+            font-weight: 700;
+            font-size: 0.88rem;
+            cursor: pointer;
+        }
+        .idea-cat-btn:hover { color: var(--text); border-color: var(--border-strong); }
+        .idea-cat-btn[aria-pressed="true"] { background: rgba(78, 205, 196, 0.14); border-color: var(--teal); color: var(--text); }
         .idea-chip {
             min-height: 36px;
             padding: 6px 12px;
@@ -1383,10 +1397,10 @@
                         <div class="item-list" id="uniqueStatList"></div>
                         <button type="button" class="add-btn" data-action="add-unique">＋ Atributo personalizado</button>
                         <details class="unique-ideas">
-                            <summary>💡 Ideias por categoria <span class="opt">(toque para adicionar)</span></summary>
+                            <summary>💡 Ideias por categoria <span class="opt">(escolha a categoria e toque para adicionar)</span></summary>
                             <div id="uniqueIdeas"></div>
                         </details>
-                        <datalist id="uniqueStatIdeas"></datalist>
+                        <div id="uniqueDatalists"></div>
                     </div>
                 </section>
 
@@ -4189,25 +4203,30 @@
             });
         }
 
+        let ideaCat = ''; // categoria aberta na caixa de ideias
         function renderUniqueIdeas() {
             const box = $('#uniqueIdeas');
             const used = new Set((state.uniqueStats || []).map(u => u.name.trim().toLowerCase()));
             const full = (state.uniqueStats || []).length >= MAX_UNIQUE_STATS;
             const cats = (attrCatalog || defaultAttrCatalog()).categories;
-            box.innerHTML = (cats.length ? cats.map(c => `
-                <div class="idea-group">
-                    <p class="idea-group-title">${escapeHtml(c.icon ? c.icon + ' ' : '')}${escapeHtml(c.name)}</p>
-                    <div class="idea-chips">
-                        ${c.items.length ? c.items.map(({ emoji, name }) => {
-                            const isUsed = used.has(name.toLowerCase());
-                            return `<button type="button" class="idea-chip" data-action="add-unique-idea" data-idea-emoji="${escapeHtml(emoji)}" data-name="${escapeHtml(name)}" data-cat="${escapeHtml(c.name)}" ${isUsed || full ? 'disabled' : ''} aria-pressed="${isUsed}"><span aria-hidden="true">${escapeHtml(emoji)}</span> ${escapeHtml(name)}</button>`;
-                        }).join('') : '<span class="field-hint">Sem atributos ainda.</span>'}
-                    </div>
-                </div>`).join('') : '<p class="field-hint">Nenhuma categoria. Crie na tela inicial → aba <b>Atributos</b>.</p>')
+            if (!cats.some(c => c.name === ideaCat)) ideaCat = cats.length ? cats[0].name : '';
+            const open = cats.find(c => c.name === ideaCat);
+            box.innerHTML = (cats.length ? `
+                <div class="idea-cats" role="group" aria-label="Escolha a categoria">
+                    ${cats.map(c => `<button type="button" class="idea-cat-btn" data-action="pick-idea-cat" data-cat="${escapeHtml(c.name)}" aria-pressed="${c === open}">${escapeHtml(c.icon ? c.icon + ' ' : '')}${escapeHtml(c.name)}</button>`).join('')}
+                </div>
+                <div class="idea-chips" id="ideaChips" aria-live="polite">
+                    ${open.items.length ? open.items.map(({ emoji, name }) => {
+                        const isUsed = used.has(name.toLowerCase());
+                        return `<button type="button" class="idea-chip" data-action="add-unique-idea" data-idea-emoji="${escapeHtml(emoji)}" data-name="${escapeHtml(name)}" data-cat="${escapeHtml(open.name)}" ${isUsed || full ? 'disabled' : ''} aria-pressed="${isUsed}"><span aria-hidden="true">${escapeHtml(emoji)}</span> ${escapeHtml(name)}</button>`;
+                    }).join('') : '<span class="field-hint">Sem atributos nesta categoria ainda.</span>'}
+                </div>` : '<p class="field-hint">Nenhuma categoria. Crie na tela inicial → aba <b>Atributos</b>.</p>')
                 + (full ? '<p class="field-hint">Limite de 8 atributos únicos atingido.</p>' : '')
                 + '<p class="field-hint" style="margin: 0;">Para mudar esta lista, vá na tela inicial → aba <b>📊 Atributos</b>.</p>';
-            const dl = $('#uniqueStatIdeas');
-            if (dl) dl.innerHTML = cats.flatMap(c => c.items).map(it => `<option value="${escapeHtml(it.name)}"></option>`).join('');
+            // sugestões do campo Nome: uma lista por categoria (e uma com todas, para quem está sem categoria)
+            const opts = items => items.map(it => `<option value="${escapeHtml(it.name)}"></option>`).join('');
+            $('#uniqueDatalists').innerHTML = `<datalist id="uniqueStatIdeas">${opts(cats.flatMap(c => c.items))}</datalist>` +
+                cats.map((c, ci) => `<datalist id="uniqueStatIdeas-${ci}">${opts(c.items)}</datalist>`).join('');
         }
 
         // Ordem dos grupos: a da lista de categorias, depois categorias que não estão mais nela, e "Sem categoria" por último
@@ -4239,11 +4258,12 @@
             const row = (u, i) => {
                 const cat = (u.category || '').trim();
                 const options = cats.map(c => c.name);
+                const catIdx = cats.findIndex(c => c.name === cat);
                 if (cat && !options.includes(cat)) options.push(cat);
                 return `
                 <div class="unique-row">
                     <input type="text" class="unique-emoji" id="unique-emoji-${i}" data-unique="${i}" data-field="emoji" value="${escapeHtml(u.emoji)}" maxlength="4" placeholder="✨" aria-label="Emoji do atributo ${i + 1}">
-                    <input type="text" id="unique-name-${i}" data-unique="${i}" data-field="name" value="${escapeHtml(u.name)}" maxlength="30" list="uniqueStatIdeas" placeholder="Ex.: Fome de batalha" aria-label="Nome do atributo ${i + 1}">
+                    <input type="text" id="unique-name-${i}" data-unique="${i}" data-field="name" value="${escapeHtml(u.name)}" maxlength="30" list="${catIdx >= 0 ? `uniqueStatIdeas-${catIdx}` : 'uniqueStatIdeas'}" placeholder="${catIdx >= 0 && cats[catIdx].items.length ? `Ex.: ${escapeHtml(cats[catIdx].items[0].name)}` : 'Ex.: Fome de batalha'}" aria-label="Nome do atributo ${i + 1}">
                     <select id="unique-cat-${i}" data-unique="${i}" data-field="category" aria-label="Categoria do atributo ${escapeHtml(u.name.trim() || String(i + 1))}">
                         <option value="">Sem categoria</option>
                         ${options.map(n => {
@@ -4802,7 +4822,16 @@
                     range.style.setProperty('--fill', v + '%');
                 } else {
                     u[t.dataset.field] = t.value;
-                    if (t.dataset.field === 'name') renderUniqueIdeas();
+                    if (t.dataset.field === 'name') {
+                        const cats = (attrCatalog || defaultAttrCatalog()).categories;
+                        const key = t.value.trim().toLowerCase();
+                        const pool = u.category ? cats.filter(c => c.name === u.category) : cats;
+                        let hit = null;
+                        pool.some(c => { const it = c.items.find(x => x.name.toLowerCase() === key); if (it) hit = { c, it }; return !!it; });
+                        if (hit && !u.emoji.trim()) { u.emoji = hit.it.emoji; const em = $(`#unique-emoji-${idx}`); if (em) em.value = u.emoji; }
+                        if (hit && !u.category) { u.category = hit.c.name; const cs = $(`#unique-cat-${idx}`); if (cs) cs.value = u.category; }
+                        renderUniqueIdeas();
+                    }
                 }
             } else if (t.dataset.profile) {
                 if (!state.profile || typeof state.profile !== 'object') state.profile = blankProfile();
@@ -5010,6 +5039,13 @@
                     renderUniqueStats();
                     focusLast(`#unique-name-${state.uniqueStats.length - 1}`);
                     break;
+                case 'pick-idea-cat': {
+                    ideaCat = btn.dataset.cat;
+                    renderUniqueIdeas();
+                    const b = $('.idea-cat-btn').find(x => x.dataset.cat === ideaCat);
+                    if (b) b.focus();
+                    return;
+                }
                 case 'add-unique-idea': {
                     if (!Array.isArray(state.uniqueStats)) state.uniqueStats = [];
                     if (state.uniqueStats.length >= MAX_UNIQUE_STATS) break;
