@@ -610,6 +610,8 @@
             font-weight: 700;
             margin-bottom: 6px;
         }
+        .opening-lines { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        @media (max-width: 600px) { .opening-lines { grid-template-columns: 1fr; } }
         .unique-title .opt { font-family: inherit; font-weight: 500; font-size: 0.85rem; color: var(--text-3); }
         .unique-row {
             display: grid;
@@ -1490,6 +1492,42 @@
                         <div class="beat-box" id="beatBox"></div>
                         <button type="button" class="btn btn-sm btn-ghost" data-action="remove-theme" id="removeThemeBtn">Remover música</button>
                     </div>
+                    <div class="panel unique-panel">
+                        <h3 class="unique-title">🎬 Abertura <span class="opt">(opcional)</span></h3>
+                        <p class="field-hint" style="margin: 0 0 14px;">Na ficha, o botão <b>🎬 Abertura</b> monta uma abertura de anime com esta música, as fotos da galeria, as formas e o rank. Aqui você ajusta o jeito dela.</p>
+                        <div class="field-block">
+                            <label class="field-label" for="op-style">Estilo</label>
+                            <select id="op-style" data-opening="style">
+                                <option value="">Automático (pela raridade, alinhamento e elemento)</option>
+                                <option value="heroi">⭐ Herói — cortes rápidos, luz e cor</option>
+                                <option value="vilao">🩸 Vilão — escuro, vermelho e falhas na imagem</option>
+                                <option value="cosmico">🌌 Cósmico — lento, estrelas e grandeza</option>
+                                <option value="calamidade">☠️ Calamidade — tremor, vermelho e caos</option>
+                            </select>
+                        </div>
+                        <div class="two-cols">
+                            <div class="field-block">
+                                <label class="field-label" for="op-transform">Transformar aos <span class="opt">(minutos:segundos)</span></label>
+                                <input type="text" id="op-transform" data-opening="transformAt" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="Ex.: 0:42" aria-describedby="err-op-transform">
+                                <p class="field-error" id="err-op-transform" aria-live="polite"></p>
+                            </div>
+                            <div class="field-block">
+                                <label class="field-label" for="op-rank">Mostrar o rank aos <span class="opt">(minutos:segundos)</span></label>
+                                <input type="text" id="op-rank" data-opening="rankAt" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="Ex.: 1:05" aria-describedby="err-op-rank">
+                                <p class="field-error" id="err-op-rank" aria-live="polite"></p>
+                            </div>
+                        </div>
+                        <p class="field-hint">Use o tempo da música, o mesmo que aparece no player da ficha (bom para cair no "drop"). Vazio = o site escolhe. "Transformar" só vale se o personagem tiver formas.</p>
+                        <div class="field-block">
+                            <span class="field-label">Frases da abertura <span class="opt">(até 4; vazio = usa classe, espécie, fraqueza e habilidades)</span></span>
+                            <div class="opening-lines">
+                                <input type="text" id="op-line-0" data-opening="line" data-index="0" maxlength="60" autocomplete="off" placeholder="Ex.: O céu vai cair" aria-label="Frase 1 da abertura">
+                                <input type="text" id="op-line-1" data-opening="line" data-index="1" maxlength="60" autocomplete="off" placeholder="Ex.: Nenhum selo dura para sempre" aria-label="Frase 2 da abertura">
+                                <input type="text" id="op-line-2" data-opening="line" data-index="2" maxlength="60" autocomplete="off" aria-label="Frase 3 da abertura">
+                                <input type="text" id="op-line-3" data-opening="line" data-index="3" maxlength="60" autocomplete="off" aria-label="Frase 4 da abertura">
+                            </div>
+                        </div>
+                    </div>
                 </section>
 
                 <!-- 9. Revisar -->
@@ -1911,6 +1949,7 @@
                 abilities: [],
                 relationships: [],
                 theme: { youtube: '', title: '', artist: '', start: '', bpm: '', beatOffset: '', audio: { kind: 'none', src: '', audioData: '', ext: 'mp3', name: '', size: 0 } },
+                opening: blankOpening(),
                 gallery: [],
                 shortName: '',
                 cardBack: '',
@@ -1997,7 +2036,7 @@
         }
 
         function characterToState(ch) {
-            const known = ['id', 'name', 'rarity', 'image', 'imageFocus', 'element', 'eyes', 'windMask', 'cutMask', 'emoji', 'stats', 'uniqueStats', 'rank', 'profile', 'story', 'relationships', 'abilities', 'theme', 'gallery', 'forms', 'place', 'faction', 'items', 'shortName', 'cardBack'];
+            const known = ['id', 'name', 'rarity', 'image', 'imageFocus', 'element', 'eyes', 'windMask', 'cutMask', 'emoji', 'stats', 'uniqueStats', 'rank', 'opening', 'profile', 'story', 'relationships', 'abilities', 'theme', 'gallery', 'forms', 'place', 'faction', 'items', 'shortName', 'cardBack'];
             const extra = Object.fromEntries(Object.entries(ch).filter(([k]) => !known.includes(k)));
             return {
                 id: ch.id,
@@ -2069,6 +2108,7 @@
                     beatOffset: ch.theme && Number(ch.theme.beatOffset) ? String(ch.theme.beatOffset) : '',
                     audio: audioFromData(ch.theme && ch.theme.audio)
                 },
+                opening: openingToState(ch.opening),
                 extra
             };
         }
@@ -2119,6 +2159,7 @@
                     }),
                 // undefined remove o tema ao editar (o JSON não guarda campos undefined)
                 theme: themeFromState(s.theme),
+                opening: openingFromState(s.opening),
                 forms: (s.forms || []).filter(f => f.name.trim()).length
                     ? s.forms.filter(f => f.name.trim()).map(f => {
                         const out = { name: f.name.trim() };
@@ -2209,6 +2250,39 @@
         function formatStart(seconds) {
             const s = Math.max(0, Math.floor(seconds));
             return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+        }
+
+        // 🎬 Abertura: estilo, momentos (segundos da música) e frases
+        const OPENING_STYLES = { heroi: 'Herói', vilao: 'Vilão', cosmico: 'Cósmico', calamidade: 'Calamidade' };
+        function blankOpening() { return { style: '', transformAt: '', rankAt: '', lines: ['', '', '', ''] }; }
+        function openingToState(o) {
+            const out = blankOpening();
+            if (!o || typeof o !== 'object') return out;
+            if (OPENING_STYLES[o.style]) out.style = o.style;
+            if (Number(o.transformAt) > 0) out.transformAt = formatStart(Number(o.transformAt));
+            if (Number(o.rankAt) > 0) out.rankAt = formatStart(Number(o.rankAt));
+            (Array.isArray(o.lines) ? o.lines : []).slice(0, 4).forEach((l, i) => { out.lines[i] = String(l || ''); });
+            return out;
+        }
+        function openingFromState(o) {
+            if (!o) return undefined;
+            const out = {};
+            if (OPENING_STYLES[o.style]) out.style = o.style;
+            const ta = parseStart(o.transformAt), ra = parseStart(o.rankAt);
+            if (ta) out.transformAt = ta;
+            if (ra) out.rankAt = ra;
+            const lines = (o.lines || []).map(l => String(l || '').trim()).filter(Boolean);
+            if (lines.length) out.lines = lines;
+            return Object.keys(out).length ? out : undefined;
+        }
+        function renderOpening() {
+            if (!state.opening || typeof state.opening !== 'object') state.opening = blankOpening(); // rascunhos antigos
+            const o = state.opening;
+            $('#op-style').value = o.style || '';
+            $('#op-transform').value = o.transformAt || '';
+            $('#op-rank').value = o.rankAt || '';
+            [0, 1, 2, 3].forEach(i => { $(`#op-line-${i}`).value = (o.lines && o.lines[i]) || ''; });
+            ['transform', 'rank'].forEach(k => { $(`#err-op-${k}`).textContent = ''; $(`#op-${k}`).removeAttribute('aria-invalid'); });
         }
 
         function themeFromState(t) {
@@ -2777,6 +2851,7 @@
             renderAudioPanel();
             renderThemeFeedback();
             renderBeatBox();
+            renderOpening();
         }
 
         function renderThemeFeedback() {
@@ -4577,6 +4652,7 @@
                 ['Habilidades', ch.abilities.length > 0, `${ch.abilities.length}`, 6],
                 ['Relações', ch.relationships.length > 0, `${ch.relationships.length}`, 7],
                 ['Mundo', Boolean(ch.place || ch.faction || (ch.items || []).length), [ch.place && 'local', ch.faction && 'facção', (ch.items || []).length && `${ch.items.length} item(ns)`].filter(Boolean).join(', ') || 'Sem ligações', 7],
+                ['Abertura', true, ch.opening ? `${OPENING_STYLES[ch.opening.style] || 'Estilo automático'}${ch.opening.lines ? ` · ${ch.opening.lines.length} frase(s)` : ''}` : 'Automática', 8],
                 ['Tema musical', Boolean(ch.theme), ch.theme ? (ch.theme.title || (ch.theme.audio ? 'Arquivo de música' : 'Música do YouTube')) : (state.theme.youtube.trim() ? 'Link inválido' : 'Sem música'), 8]
             ];
             $('#reviewChecklist').innerHTML = items.map(([label, ok, value, step]) => `
@@ -4939,6 +5015,18 @@
                         if (hit && !u.emoji.trim()) { u.emoji = hit.it.emoji; const em = $(`#unique-emoji-${idx}`); if (em) em.value = u.emoji; }
                         if (hit && !u.category) { u.category = hit.c.name; const cs = $(`#unique-cat-${idx}`); if (cs) cs.value = u.category; }
                         renderUniqueIdeas();
+                    }
+                }
+            } else if (t.dataset.opening) {
+                if (!state.opening || typeof state.opening !== 'object') state.opening = blankOpening();
+                if (t.dataset.opening === 'line') {
+                    state.opening.lines[Number(t.dataset.index)] = t.value;
+                } else {
+                    state.opening[t.dataset.opening] = t.value;
+                    if (t.dataset.opening === 'transformAt' || t.dataset.opening === 'rankAt') {
+                        const ok = parseStart(t.value) !== null;
+                        $(`#err-${t.id}`).textContent = ok ? '' : 'Use minutos:segundos, ex.: 1:30';
+                        setInvalid(t, !ok);
                     }
                 }
             } else if (t.dataset.bindRank) {
