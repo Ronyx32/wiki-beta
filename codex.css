@@ -1287,6 +1287,42 @@ body.modal-open { overflow: hidden; }
 
 .unique-stats-grid { margin-bottom: 0; }
 
+/* 📋 Perfil (texto) */
+.profile-box { margin-bottom: 22px; }
+
+.profile-box .unique-stats-title { margin-bottom: 12px; }
+
+.profile-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 10px;
+    margin: 0;
+}
+
+.profile-item {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 14px;
+    min-width: 0;
+}
+
+.profile-item.is-wide { grid-column: 1 / -1; }
+
+.profile-item dt {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-2);
+    margin-bottom: 4px;
+}
+
+.profile-item dd {
+    margin: 0;
+    font-weight: 700;
+    color: white;
+    overflow-wrap: anywhere;
+}
+
 .unique-stats-grid .stat-detailed { border-left-style: dashed; }
 
 .unique-stats-grid .stat-detailed-label {

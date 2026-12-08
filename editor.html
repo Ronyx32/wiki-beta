@@ -620,6 +620,37 @@
             border-bottom: 1px solid var(--border);
         }
         .unique-row:last-child { padding-bottom: 0; border-bottom: none; }
+        .unique-ideas {
+            margin-top: 14px;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.03);
+        }
+        .unique-ideas summary {
+            cursor: pointer;
+            padding: 12px 14px;
+            font-weight: 700;
+            color: var(--teal);
+            min-height: 44px;
+        }
+        .unique-ideas summary .opt { font-weight: 500; font-size: 0.85rem; color: var(--text-3); }
+        .unique-ideas[open] summary { border-bottom: 1px solid var(--border); }
+        #uniqueIdeas { padding: 12px 14px 14px; display: grid; gap: 12px; }
+        .idea-group-title { font-size: 0.85rem; font-weight: 700; color: var(--text-2); margin-bottom: 6px; }
+        .idea-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+        .idea-chip {
+            min-height: 36px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            border: 1px solid var(--border-strong);
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text);
+            font-size: 0.88rem;
+            cursor: pointer;
+        }
+        .idea-chip:hover:not([disabled]) { border-color: var(--teal); background: rgba(78, 205, 196, 0.1); }
+        .idea-chip[disabled] { opacity: 0.4; cursor: default; }
+        .idea-chip[aria-pressed="true"] { opacity: 0.55; border-style: dashed; }
         .unique-row input[type="range"] { grid-column: 1 / -1; grid-row: 2; }
         .unique-row input[type="text"] { min-height: 42px; padding-top: 6px; padding-bottom: 6px; }
         .unique-row .unique-emoji { text-align: center; padding-left: 4px; padding-right: 4px; font-size: 1.15rem; }
@@ -1101,10 +1132,11 @@
             .detail-row input { grid-column: 1 / 2; }
             .detail-row select { grid-column: 1 / 2; }
             .detail-row .icon-btn { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
-            .unique-row { grid-template-columns: 44px minmax(0, 1fr) 60px; gap: 6px 8px; }
+            .unique-row { grid-template-columns: 44px minmax(0, 1fr) 60px 38px; gap: 6px 8px; }
+            .unique-row input[data-field="name"] { grid-column: 2 / -1; }
             .unique-row input[type="range"] { grid-column: 1 / 3; grid-row: 2; }
             .unique-row input[type="number"] { grid-column: 3; grid-row: 2; }
-            .unique-row .icon-btn { grid-column: 3; grid-row: 1; justify-self: end; }
+            .unique-row .icon-btn { grid-column: 4; grid-row: 2; }
             .rel-row { grid-template-columns: minmax(0, 1fr) 38px; }
             .rel-row .field-block:nth-child(2) { grid-column: 1; }
             .rel-row .icon-btn { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
@@ -1267,37 +1299,59 @@
                         <div class="mini-radar"><canvas id="miniRadar" role="img" aria-label="Prévia do gráfico de atributos"></canvas></div>
                     </div>
                     <div class="panel unique-panel">
+                        <h3 class="unique-title">📋 Perfil <span class="opt">(opcional)</span></h3>
+                        <p class="field-hint" style="margin: 0 0 14px;">Informações de texto que aparecem no topo da aba Stats da ficha. Não mudam o Poder nem o Rank. O elemento é escolhido no retrato vivo (etapa 2).</p>
+                        <div class="two-cols">
+                            <div class="field-block">
+                                <label class="field-label" for="p-classe">🎭 Classe / Função</label>
+                                <input type="text" id="p-classe" data-profile="classe" maxlength="40" list="profileClasses" autocomplete="off" placeholder="Ex.: Berserker">
+                            </div>
+                            <div class="field-block">
+                                <label class="field-label" for="p-especie">🧬 Espécie</label>
+                                <input type="text" id="p-especie" data-profile="especie" maxlength="40" list="profileSpecies" autocomplete="off" placeholder="Ex.: Humano alterado">
+                            </div>
+                            <div class="field-block">
+                                <label class="field-label" for="p-idade">🎂 Idade</label>
+                                <input type="text" id="p-idade" data-profile="idade" maxlength="30" autocomplete="off" placeholder="Ex.: 17 ou Milenar">
+                            </div>
+                            <div class="field-block">
+                                <label class="field-label" for="p-altura">📏 Altura</label>
+                                <input type="text" id="p-altura" data-profile="altura" maxlength="30" autocomplete="off" placeholder="Ex.: 1,85 m">
+                            </div>
+                            <div class="field-block">
+                                <label class="field-label" for="p-origem">🌍 Origem</label>
+                                <input type="text" id="p-origem" data-profile="origem" maxlength="60" autocomplete="off" placeholder="Ex.: Planeta Nebulia">
+                            </div>
+                            <div class="field-block">
+                                <label class="field-label" for="p-situacao">📍 Situação</label>
+                                <select id="p-situacao" data-profile="situacao"></select>
+                            </div>
+                            <div class="field-block">
+                                <label class="field-label" for="p-alinhamento">⚖️ Alinhamento</label>
+                                <select id="p-alinhamento" data-profile="alinhamento"></select>
+                            </div>
+                            <div class="field-block">
+                                <label class="field-label" for="p-escala">💥 Escala de destruição</label>
+                                <select id="p-escala" data-profile="escala"></select>
+                            </div>
+                        </div>
+                        <div class="field-block">
+                            <label class="field-label" for="p-fraqueza">⚠️ Fraqueza</label>
+                            <input type="text" id="p-fraqueza" data-profile="fraqueza" maxlength="140" autocomplete="off" placeholder="Ex.: Perde o controle em lutas longas">
+                        </div>
+                        <datalist id="profileClasses"></datalist>
+                        <datalist id="profileSpecies"></datalist>
+                    </div>
+                    <div class="panel unique-panel">
                         <h3 class="unique-title">✨ Atributos únicos <span class="opt">(opcional)</span></h3>
                         <p class="field-hint" style="margin: 0 0 14px;">Só deste personagem, como "Fome de batalha" ou "Aura". Aparecem na ficha, mas <b>não mudam o Poder nem o Rank</b>. Até 8.</p>
                         <div class="item-list" id="uniqueStatList"></div>
                         <button type="button" class="add-btn" data-action="add-unique">＋ Atributo personalizado</button>
-                        <datalist id="uniqueStatIdeas">
-                            <option value="Técnica"></option>
-                            <option value="Controle de poder"></option>
-                            <option value="Vontade"></option>
-                            <option value="Percepção"></option>
-                            <option value="Agilidade"></option>
-                            <option value="Precisão"></option>
-                            <option value="Defesa mágica"></option>
-                            <option value="Poder de destruição"></option>
-                            <option value="Regeneração"></option>
-                            <option value="Energia"></option>
-                            <option value="Mana"></option>
-                            <option value="Furtividade"></option>
-                            <option value="Estratégia"></option>
-                            <option value="Carisma"></option>
-                            <option value="Intimidação"></option>
-                            <option value="Sorte"></option>
-                            <option value="Potencial"></option>
-                            <option value="Experiência"></option>
-                            <option value="Fome de batalha"></option>
-                            <option value="Aura"></option>
-                            <option value="Instabilidade"></option>
-                            <option value="Absorção"></option>
-                            <option value="Ressonância"></option>
-                            <option value="Domínio da forma"></option>
-                            <option value="Lealdade"></option>
-                        </datalist>
+                        <details class="unique-ideas">
+                            <summary>💡 Ideias por categoria <span class="opt">(toque para adicionar)</span></summary>
+                            <div id="uniqueIdeas"></div>
+                        </details>
+                        <datalist id="uniqueStatIdeas"></datalist>
                     </div>
                 </section>
 
@@ -1602,6 +1656,25 @@
         ];
 
         const MAX_UNIQUE_STATS = 8;
+        // Ideias de atributos únicos, por categoria: [emoji, nome]
+        const UNIQUE_IDEAS = [
+            ['⚔️ Combate', [['🎯', 'Precisão'], ['🌀', 'Agilidade'], ['🥋', 'Técnica'], ['💥', 'Poder de destruição'], ['🔮', 'Defesa mágica'], ['🗡️', 'Golpe crítico'], ['⛰️', 'Durabilidade'], ['🩸', 'Resistência à dor'], ['🔁', 'Contra-ataque']]],
+            ['🧠 Mente', [['♟️', 'Estratégia'], ['👁️', 'Percepção'], ['🔥', 'Vontade'], ['🧘', 'Concentração'], ['😈', 'Intimidação'], ['🗣️', 'Carisma'], ['🎭', 'Manipulação'], ['🛡️', 'Resistência mental']]],
+            ['✨ Magia e energia', [['💧', 'Mana'], ['🔋', 'Energia'], ['🌿', 'Regeneração'], ['💚', 'Cura'], ['🔒', 'Selamento'], ['🌈', 'Afinidade elemental']]],
+            ['🌌 Cósmico', [['🌪️', 'Instabilidade'], ['🕳️', 'Absorção'], ['↩️', 'Reflexão'], ['👑', 'Aura'], ['💫', 'Ressonância'], ['⏳', 'Manipulação do tempo'], ['🪐', 'Manipulação da gravidade'], ['🌀', 'Manipulação do espaço']]],
+            ['⚡ Transformação', [['🎛️', 'Controle de poder'], ['🧬', 'Domínio da forma'], ['⏱️', 'Duração da forma'], ['📈', 'Potencial']]],
+            ['🎲 Outros', [['🍀', 'Sorte'], ['👤', 'Furtividade'], ['📜', 'Experiência'], ['🤝', 'Lealdade'], ['⚔️', 'Fome de batalha'], ['⭐', 'Fama'], ['🗺️', 'Rastreamento']]]
+        ];
+        // Perfil (texto): só aparece na ficha
+        const PROFILE_FIELDS = ['classe', 'especie', 'idade', 'altura', 'origem', 'situacao', 'alinhamento', 'escala', 'fraqueza'];
+        const PROFILE_OPTIONS = {
+            situacao: ['Vivo', 'Morto', 'Selado', 'Adormecido', 'Desaparecido', 'Desconhecido'],
+            alinhamento: ['Herói', 'Anti-herói', 'Neutro', 'Indiferente', 'Anti-vilão', 'Vilão'],
+            escala: ['Pessoa', 'Prédio', 'Cidade', 'País', 'Continente', 'Planeta', 'Estrela', 'Galáxia', 'Universo', 'Multiverso']
+        };
+        const PROFILE_CLASSES = ['Berserker', 'Guerreiro', 'Espadachim', 'Mago', 'Feiticeiro', 'Tanque', 'Assassino', 'Arqueiro', 'Suporte', 'Curandeiro', 'Invocador', 'Estrategista', 'Calamidade'];
+        const PROFILE_SPECIES = ['Humano', 'Humano alterado', 'Elfo', 'Demônio', 'Anjo', 'Deus', 'Dragão', 'Espírito', 'Entidade cósmica', 'Androide', 'Fera'];
+        function blankProfile() { return Object.fromEntries(PROFILE_FIELDS.map(k => [k, ''])); }
 
         const ABILITY_TYPES = [['ativa', 'Ativa'], ['passiva', 'Passiva'], ['ultimate', 'Ultimate']];
         const DETAIL_KEYS = [
@@ -1692,6 +1765,7 @@
                 cutMask: '',
                 stats: Object.fromEntries(STATS.map(([k]) => [k, 50])),
                 uniqueStats: [],
+                profile: blankProfile(),
                 story: [{ title: 'Origem', text: '' }],
                 abilities: [],
                 relationships: [],
@@ -1782,7 +1856,7 @@
         }
 
         function characterToState(ch) {
-            const known = ['id', 'name', 'rarity', 'image', 'imageFocus', 'element', 'eyes', 'windMask', 'cutMask', 'emoji', 'stats', 'uniqueStats', 'story', 'relationships', 'abilities', 'theme', 'gallery', 'forms', 'place', 'faction', 'items', 'shortName', 'cardBack'];
+            const known = ['id', 'name', 'rarity', 'image', 'imageFocus', 'element', 'eyes', 'windMask', 'cutMask', 'emoji', 'stats', 'uniqueStats', 'profile', 'story', 'relationships', 'abilities', 'theme', 'gallery', 'forms', 'place', 'faction', 'items', 'shortName', 'cardBack'];
             const extra = Object.fromEntries(Object.entries(ch).filter(([k]) => !known.includes(k)));
             return {
                 id: ch.id,
@@ -1802,6 +1876,7 @@
                     .filter(u => u && u.name)
                     .slice(0, MAX_UNIQUE_STATS)
                     .map(u => ({ name: String(u.name), emoji: String(u.emoji || ''), value: clampStat(u.value) })),
+                profile: Object.fromEntries(PROFILE_FIELDS.map(k => [k, ch.profile && typeof ch.profile[k] === 'string' ? ch.profile[k] : ''])),
                 story: storyHtmlToParts(ch.story),
                 abilities: (ch.abilities || []).map(a => ({
                     name: a.name || '',
@@ -1876,6 +1951,13 @@
                         return out;
                     })
                     : undefined,
+                // perfil (texto): só os campos preenchidos
+                profile: (() => {
+                    const p = Object.fromEntries(PROFILE_FIELDS
+                        .map(k => [k, String((s.profile && s.profile[k]) || '').trim()])
+                        .filter(([, v]) => v));
+                    return Object.keys(p).length ? p : undefined;
+                })(),
                 story: partsToStoryHtml(s.story),
                 relationships: s.relationships
                     .filter(r => r.name.trim() || r.type.trim())
@@ -3999,13 +4081,54 @@
                 </div>
             `).join('');
             drawMiniRadar();
+            renderProfile();
             renderUniqueStats();
+        }
+
+        function renderProfile() {
+            if (!state.profile || typeof state.profile !== 'object') state.profile = blankProfile(); // rascunhos antigos
+            const fillList = (id, values) => {
+                const el = $(id);
+                if (el && !el.children.length) el.innerHTML = values.map(v => `<option value="${escapeHtml(v)}"></option>`).join('');
+            };
+            fillList('#profileClasses', PROFILE_CLASSES);
+            fillList('#profileSpecies', PROFILE_SPECIES);
+            Object.entries(PROFILE_OPTIONS).forEach(([key, values]) => {
+                const sel = $(`#p-${key}`);
+                const current = state.profile[key] || '';
+                // mantém um valor antigo que não está na lista
+                const all = current && !values.includes(current) ? [...values, current] : values;
+                sel.innerHTML = `<option value="">—</option>` + all.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+            });
+            PROFILE_FIELDS.forEach(k => {
+                const el = $(`#p-${k}`);
+                if (el) el.value = state.profile[k] || '';
+            });
+        }
+
+        function renderUniqueIdeas() {
+            const box = $('#uniqueIdeas');
+            const used = new Set((state.uniqueStats || []).map(u => u.name.trim().toLowerCase()));
+            const full = (state.uniqueStats || []).length >= MAX_UNIQUE_STATS;
+            box.innerHTML = UNIQUE_IDEAS.map(([group, list]) => `
+                <div class="idea-group">
+                    <p class="idea-group-title">${group}</p>
+                    <div class="idea-chips">
+                        ${list.map(([emoji, name]) => {
+                            const isUsed = used.has(name.toLowerCase());
+                            return `<button type="button" class="idea-chip" data-action="add-unique-idea" data-emoji="${escapeHtml(emoji)}" data-name="${escapeHtml(name)}" ${isUsed || full ? 'disabled' : ''} aria-pressed="${isUsed}"><span aria-hidden="true">${emoji}</span> ${escapeHtml(name)}</button>`;
+                        }).join('')}
+                    </div>
+                </div>`).join('') + (full ? '<p class="field-hint">Limite de 8 atributos únicos atingido.</p>' : '');
+            const dl = $('#uniqueStatIdeas');
+            if (dl && !dl.children.length) dl.innerHTML = UNIQUE_IDEAS.flatMap(([, list]) => list).map(([, n]) => `<option value="${escapeHtml(n)}"></option>`).join('');
         }
 
         function renderUniqueStats() {
             if (!Array.isArray(state.uniqueStats)) state.uniqueStats = []; // rascunhos antigos
             const list = $('#uniqueStatList');
             $('[data-action="add-unique"]').hidden = state.uniqueStats.length >= MAX_UNIQUE_STATS;
+            renderUniqueIdeas();
             if (!state.uniqueStats.length) {
                 list.innerHTML = '<p class="empty-hint" style="margin-bottom: 0;">Nenhum atributo único ainda.</p>';
                 return;
@@ -4217,6 +4340,7 @@
                 ['Nome e raridade', ch.name && ch.rarity, ch.name && ch.rarity ? 'OK' : 'Faltando', 1],
                 ['Imagem principal', state.image.kind !== 'none', state.image.kind === 'upload' ? 'Nova foto' : state.image.kind === 'none' ? 'Usará o emoji' : 'OK', 2],
                 ['Galeria', state.gallery.length > 0, state.gallery.length ? `${state.gallery.length} foto(s)` : 'Sem fotos extras', 2],
+                ['Perfil', Boolean(ch.profile), ch.profile ? `${Object.keys(ch.profile).length} de ${PROFILE_FIELDS.length} campos` : 'Vazio (opcional)', 3],
                 ['Atributos únicos', (ch.uniqueStats || []).length > 0, (ch.uniqueStats || []).length ? `${ch.uniqueStats.length}` : 'Nenhum (opcional)', 3],
                 ['Formas', (ch.forms || []).length > 0, (ch.forms || []).length ? (ch.forms || []).map(f => f.name).join(', ') : 'Só a base', 4],
                 ['História', storyParts > 0, storyParts ? `${storyParts} parte(s)` : 'Vazia', 5],
@@ -4549,7 +4673,11 @@
                     range.style.setProperty('--fill', v + '%');
                 } else {
                     u[t.dataset.field] = t.value;
+                    if (t.dataset.field === 'name') renderUniqueIdeas();
                 }
+            } else if (t.dataset.profile) {
+                if (!state.profile || typeof state.profile !== 'object') state.profile = blankProfile();
+                state.profile[t.dataset.profile] = t.value;
             }
             saveDraft();
         });
@@ -4748,6 +4876,16 @@
                     renderUniqueStats();
                     focusLast('[data-unique][data-field="name"]');
                     break;
+                case 'add-unique-idea': {
+                    if (!Array.isArray(state.uniqueStats)) state.uniqueStats = [];
+                    if (state.uniqueStats.length >= MAX_UNIQUE_STATS) break;
+                    const name = btn.dataset.name;
+                    if (state.uniqueStats.some(u => u.name.trim().toLowerCase() === name.toLowerCase())) break;
+                    state.uniqueStats.push({ name, emoji: btn.dataset.emoji, value: 50 });
+                    renderUniqueStats();
+                    focusLast('[data-unique][data-field="value"][type="number"]');
+                    break;
+                }
                 case 'remove-unique':
                     state.uniqueStats.splice(i, 1);
                     renderUniqueStats();

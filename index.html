@@ -162,6 +162,10 @@
                 </div>
 
                 <div id="statsTab" class="tab-content active" role="tabpanel" aria-labelledby="tab-stats" tabindex="0">
+                    <section class="profile-box" id="profileBox" aria-labelledby="profileTitle" hidden>
+                        <h3 class="unique-stats-title" id="profileTitle"><span aria-hidden="true">📋</span> Perfil</h3>
+                        <dl class="profile-grid" id="profileGrid"></dl>
+                    </section>
                     <div class="stats-detailed" id="statsDetailed"></div>
                     <div class="radar-chart">
                         <canvas id="radarChart" width="400" height="400" role="img" aria-label="Gráfico radar dos atributos"></canvas>
@@ -824,7 +828,43 @@
                     </div>
                 </div>`;
             }).join('');
+            renderProfile();
             renderUniqueStats();
+        }
+
+        // 📋 Perfil (texto): classe, espécie, alinhamento etc.
+        const PROFILE_LABELS = [
+            ['classe', '🎭', 'Classe'],
+            ['element', '', 'Elemento'],
+            ['especie', '🧬', 'Espécie'],
+            ['idade', '🎂', 'Idade'],
+            ['altura', '📏', 'Altura'],
+            ['origem', '🌍', 'Origem'],
+            ['alinhamento', '⚖️', 'Alinhamento'],
+            ['escala', '💥', 'Escala de destruição'],
+            ['situacao', '📍', 'Situação'],
+            ['fraqueza', '⚠️', 'Fraqueza']
+        ];
+        function renderProfile() {
+            const box = document.getElementById('profileBox');
+            const grid = document.getElementById('profileGrid');
+            const p = currentCharacter.profile && typeof currentCharacter.profile === 'object' ? currentCharacter.profile : {};
+            const elements = (window.Codex && Codex.ELEMENTS) || [];
+            const items = PROFILE_LABELS.map(([key, icon, label]) => {
+                if (key === 'element') {
+                    const el = elements.find(e => e.key === currentCharacter.element);
+                    return el ? { key, icon: el.icon, label, value: el.label } : null;
+                }
+                const value = typeof p[key] === 'string' ? p[key].trim() : '';
+                return value ? { key, icon, label, value } : null;
+            }).filter(Boolean);
+            if (!items.length) { box.hidden = true; grid.innerHTML = ''; return; }
+            box.hidden = false;
+            grid.innerHTML = items.map(it => `
+                <div class="profile-item${it.key === 'fraqueza' ? ' is-wide' : ''}">
+                    <dt><span aria-hidden="true">${escapeHtml(it.icon)}</span> ${escapeHtml(it.label)}</dt>
+                    <dd>${escapeHtml(it.value)}</dd>
+                </div>`).join('');
         }
 
         // ✨ Atributos únicos: só na ficha, fora da soma do Poder e do Rank
