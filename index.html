@@ -173,7 +173,7 @@
                     <section class="unique-stats" id="uniqueStats" aria-labelledby="uniqueStatsTitle" hidden>
                         <h3 class="unique-stats-title" id="uniqueStatsTitle"><span aria-hidden="true">✨</span> Atributos únicos</h3>
                         <p class="unique-stats-note">Só deste personagem. Não entram no Poder nem no Rank.</p>
-                        <div class="stats-detailed unique-stats-grid" id="uniqueStatsGrid"></div>
+                        <div class="unique-groups" id="uniqueStatsGrid"></div>
                     </section>
                 </div>
 
@@ -876,7 +876,14 @@
                 .slice(0, 8);
             if (!list.length) { section.hidden = true; grid.innerHTML = ''; return; }
             section.hidden = false;
-            grid.innerHTML = list.map(u => {
+            const catOf = u => typeof u.category === 'string' ? u.category.trim() : '';
+            const grouped = list.some(catOf);
+            // a lista de categorias (attributes.json) só define a ordem e o ícone dos grupos
+            if (grouped && attrCategories === undefined) {
+                const who = currentCharacter;
+                loadAttrCategories().then(() => { if (currentCharacter === who) renderUniqueStats(); });
+            }
+            const card = u => {
                 const value = Math.max(0, Math.min(100, Math.round(Number(u.value) || 0)));
                 const name = String(u.name).trim();
                 const emoji = String(u.emoji || '✨').trim();
@@ -888,10 +895,41 @@
                         <div class="stat-bar-fill" data-value="${value}"></div>
                     </div>
                 </div>`;
-            }).join('');
+            };
+            if (!grouped) {
+                grid.innerHTML = `<div class="stats-detailed unique-stats-grid">${list.map(card).join('')}</div>`;
+            } else {
+                const cats = attrCategories || [];
+                const keys = [];
+                cats.forEach(c => { if (list.some(u => catOf(u) === c.name)) keys.push(c.name); });
+                list.forEach(u => { const k = catOf(u); if (k && !keys.includes(k)) keys.push(k); });
+                if (list.some(u => !catOf(u))) keys.push('');
+                grid.innerHTML = keys.map(key => {
+                    const c = cats.find(x => x.name === key);
+                    const icon = key ? (c && c.icon) || '' : '✦';
+                    const label = key || 'Gerais';
+                    return `
+                    <div class="unique-group">
+                        <h4 class="unique-group-title">${icon ? `<span aria-hidden="true">${escapeHtml(icon)}</span> ` : ''}${escapeHtml(label)}</h4>
+                        <div class="stats-detailed unique-stats-grid">${list.filter(u => catOf(u) === key).map(card).join('')}</div>
+                    </div>`;
+                }).join('');
+            }
             requestAnimationFrame(() => requestAnimationFrame(() => {
                 grid.querySelectorAll('.stat-bar-fill').forEach(bar => { bar.style.width = bar.dataset.value + '%'; });
             }));
+        }
+
+        // Categorias de atributos (attributes.json): undefined = ainda não carregou
+        var attrCategories;
+        var attrCategoriesLoading = null;
+        function loadAttrCategories() {
+            if (!attrCategoriesLoading) {
+                attrCategoriesLoading = Codex.loadJSON('./attributes.json', null)
+                    .then(data => { attrCategories = data && Array.isArray(data.categories) ? data.categories.filter(c => c && typeof c.name === 'string').map(c => ({ name: c.name.trim(), icon: String(c.icon || '').trim() })) : []; })
+                    .catch(() => { attrCategories = []; });
+            }
+            return attrCategoriesLoading;
         }
 
         function animateStatBars(fromStats) {

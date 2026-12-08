@@ -613,7 +613,7 @@
         .unique-title .opt { font-family: inherit; font-weight: 500; font-size: 0.85rem; color: var(--text-3); }
         .unique-row {
             display: grid;
-            grid-template-columns: 58px minmax(0, 1fr) 72px 38px;
+            grid-template-columns: 58px minmax(0, 1fr) minmax(120px, 160px) 72px 38px;
             gap: 4px 10px;
             align-items: center;
             padding-bottom: 10px;
@@ -651,6 +651,21 @@
         .idea-chip:hover:not([disabled]) { border-color: var(--teal); background: rgba(78, 205, 196, 0.1); }
         .idea-chip[disabled] { opacity: 0.4; cursor: default; }
         .idea-chip[aria-pressed="true"] { opacity: 0.55; border-style: dashed; }
+        .unique-row select { min-height: 42px; padding-top: 6px; padding-bottom: 6px; }
+        .unique-group { display: grid; gap: 10px; }
+        .unique-group + .unique-group { margin-top: 6px; padding-top: 12px; border-top: 1px dashed var(--border-strong); }
+        .unique-group-title { font-size: 0.85rem; font-weight: 700; color: var(--teal); margin: 0; }
+
+        /* Aba Atributos: categorias editáveis */
+        .emoji-input { text-align: center; padding-left: 4px !important; padding-right: 4px !important; font-size: 1.15rem; }
+        .attr-cat-list { display: grid; gap: 12px; margin-bottom: 12px; }
+        .attr-cat { border: 1px solid var(--border); border-radius: 14px; padding: 12px; background: rgba(255, 255, 255, 0.03); }
+        .attr-cat-head { display: grid; grid-template-columns: 58px minmax(0, 1fr) 38px 38px 38px; gap: 8px; align-items: center; }
+        .attr-cat-head input[data-field="name"] { font-weight: 700; }
+        .attr-items { display: grid; gap: 6px; margin: 10px 0 8px; padding-left: 12px; border-left: 2px solid var(--border); }
+        .attr-item { display: grid; grid-template-columns: 58px minmax(0, 1fr) 38px; gap: 8px; align-items: center; }
+        .attr-cat input[type="text"] { min-height: 42px; padding-top: 6px; padding-bottom: 6px; }
+        .attr-save-row { justify-content: flex-end; margin-top: 14px; }
         .unique-row input[type="range"] { grid-column: 1 / -1; grid-row: 2; }
         .unique-row input[type="text"] { min-height: 42px; padding-top: 6px; padding-bottom: 6px; }
         .unique-row .unique-emoji { text-align: center; padding-left: 4px; padding-right: 4px; font-size: 1.15rem; }
@@ -912,7 +927,7 @@
         /* Abas da tela inicial */
         .home-tabs {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
+            grid-template-columns: repeat(4, 1fr);
             gap: 6px;
             padding: 5px;
             margin-bottom: 18px;
@@ -1134,9 +1149,14 @@
             .detail-row .icon-btn { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
             .unique-row { grid-template-columns: 44px minmax(0, 1fr) 60px 38px; gap: 6px 8px; }
             .unique-row input[data-field="name"] { grid-column: 2 / -1; }
-            .unique-row input[type="range"] { grid-column: 1 / 3; grid-row: 2; }
-            .unique-row input[type="number"] { grid-column: 3; grid-row: 2; }
-            .unique-row .icon-btn { grid-column: 4; grid-row: 2; }
+            .unique-row select { grid-column: 1 / -1; grid-row: 2; }
+            .unique-row input[type="range"] { grid-column: 1 / 3; grid-row: 3; }
+            .unique-row input[type="number"] { grid-column: 3; grid-row: 3; }
+            .unique-row .icon-btn { grid-column: 4; grid-row: 3; }
+            .home-tabs { grid-template-columns: repeat(2, 1fr); }
+            .attr-cat-head { grid-template-columns: 44px minmax(0, 1fr) 38px 38px 38px; gap: 6px; }
+            .attr-item { grid-template-columns: 44px minmax(0, 1fr) 38px; gap: 6px; }
+            .attr-items { padding-left: 8px; }
             .rel-row { grid-template-columns: minmax(0, 1fr) 38px; }
             .rel-row .field-block:nth-child(2) { grid-column: 1; }
             .rel-row .icon-btn { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
@@ -1169,6 +1189,7 @@
                 <button type="button" role="tab" class="home-tab" id="htab-chars" data-home="chars" aria-controls="homeChars" aria-selected="true">⚔️ Personagens</button>
                 <button type="button" role="tab" class="home-tab" id="htab-world" data-home="world" aria-controls="homeWorld" aria-selected="false" tabindex="-1">🌍 Mundo</button>
                 <button type="button" role="tab" class="home-tab" id="htab-map" data-home="map" aria-controls="homeMap" aria-selected="false" tabindex="-1">🗺️ Mapa</button>
+                <button type="button" role="tab" class="home-tab" id="htab-attrs" data-home="attrs" aria-controls="homeAttrs" aria-selected="false" tabindex="-1">📊 Atributos</button>
             </div>
 
             <div id="homeChars" role="tabpanel" aria-labelledby="htab-chars">
@@ -1220,6 +1241,20 @@
                     <h2 class="panel-title">Locais no mapa</h2>
                     <p class="panel-sub">Toque em "Posicionar" para escolher onde cada local fica.</p>
                     <ul class="char-list" id="mapPlaceList"></ul>
+                </div>
+            </div>
+
+            <div id="homeAttrs" role="tabpanel" aria-labelledby="htab-attrs" hidden>
+                <div class="panel">
+                    <h2 class="panel-title">Categorias de atributos únicos</h2>
+                    <p class="panel-sub">É a lista de ideias que aparece no passo 3 de <b>todos</b> os personagens. Crie, renomeie, mude a ordem ou apague categorias e atributos. Renomear uma categoria também atualiza os personagens que já usam ela.</p>
+                    <div class="attr-cat-list" id="attrCatList" aria-live="polite"></div>
+                    <button type="button" class="add-btn" data-attr-act="cat-add">＋ Nova categoria</button>
+                    <div class="notice" id="attrNotice" role="status" hidden></div>
+                    <div class="actions-row attr-save-row">
+                        <button type="button" class="btn btn-ghost" id="attrUndo" disabled>Desfazer mudanças</button>
+                        <button type="button" class="btn btn-primary" id="attrSave" disabled>Salvar categorias</button>
+                    </div>
                 </div>
             </div>
         </section>
@@ -1665,6 +1700,52 @@
             ['⚡ Transformação', [['🎛️', 'Controle de poder'], ['🧬', 'Domínio da forma'], ['⏱️', 'Duração da forma'], ['📈', 'Potencial']]],
             ['🎲 Outros', [['🍀', 'Sorte'], ['👤', 'Furtividade'], ['📜', 'Experiência'], ['🤝', 'Lealdade'], ['⚔️', 'Fome de batalha'], ['⭐', 'Fama'], ['🗺️', 'Rastreamento']]]
         ];
+        // Categorias editáveis (aba "Atributos"): ficam em attributes.json e valem para todos os personagens
+        const ATTR_PATH = 'attributes.json';
+        const MAX_ATTR_CATEGORIES = 20;
+        const MAX_ATTR_ITEMS = 40;
+        function defaultAttrCatalog() {
+            return {
+                categories: UNIQUE_IDEAS.map(([group, list]) => {
+                    const sp = group.indexOf(' ');
+                    return { icon: group.slice(0, sp), name: group.slice(sp + 1), items: list.map(([emoji, name]) => ({ emoji, name })) };
+                })
+            };
+        }
+        function normalizeAttrCatalog(raw) {
+            if (!raw || !Array.isArray(raw.categories)) return defaultAttrCatalog();
+            const seen = new Set();
+            return {
+                categories: raw.categories
+                    .filter(c => c && typeof c.name === 'string' && c.name.trim())
+                    .map(c => ({
+                        icon: String(c.icon || '').trim().slice(0, 8),
+                        name: c.name.trim().slice(0, 30),
+                        items: (Array.isArray(c.items) ? c.items : [])
+                            .filter(it => it && typeof it.name === 'string' && it.name.trim())
+                            .map(it => ({ emoji: String(it.emoji || '').trim().slice(0, 8), name: it.name.trim().slice(0, 30) }))
+                    }))
+                    .filter(c => !seen.has(c.name.toLowerCase()) && seen.add(c.name.toLowerCase()))
+            };
+        }
+        let attrCatalog = null;
+        let attrCatalogLoading = null;
+        function loadAttrCatalog(force) {
+            if (attrCatalog && !force) return Promise.resolve(attrCatalog);
+            if (attrCatalogLoading && !force) return attrCatalogLoading;
+            attrCatalogLoading = (async () => {
+                try {
+                    attrCatalog = normalizeAttrCatalog(gh.connected
+                        ? await readRepoJSON(ATTR_PATH, gh.branch, null)
+                        : await Codex.loadJSON('./' + ATTR_PATH, null));
+                } catch {
+                    attrCatalog = attrCatalog || defaultAttrCatalog();
+                }
+                attrCatalogLoading = null;
+                return attrCatalog;
+            })();
+            return attrCatalogLoading;
+        }
         // Perfil (texto): só aparece na ficha
         const PROFILE_FIELDS = ['classe', 'especie', 'idade', 'altura', 'origem', 'situacao', 'alinhamento', 'escala', 'fraqueza'];
         const PROFILE_OPTIONS = {
@@ -1875,7 +1956,7 @@
                 uniqueStats: (Array.isArray(ch.uniqueStats) ? ch.uniqueStats : [])
                     .filter(u => u && u.name)
                     .slice(0, MAX_UNIQUE_STATS)
-                    .map(u => ({ name: String(u.name), emoji: String(u.emoji || ''), value: clampStat(u.value) })),
+                    .map(u => ({ name: String(u.name), emoji: String(u.emoji || ''), value: clampStat(u.value), category: typeof u.category === 'string' ? u.category : '' })),
                 profile: Object.fromEntries(PROFILE_FIELDS.map(k => [k, ch.profile && typeof ch.profile[k] === 'string' ? ch.profile[k] : ''])),
                 story: storyHtmlToParts(ch.story),
                 abilities: (ch.abilities || []).map(a => ({
@@ -1948,6 +2029,7 @@
                     ? s.uniqueStats.filter(u => u.name.trim()).slice(0, MAX_UNIQUE_STATS).map(u => {
                         const out = { name: u.name.trim(), value: clampStat(u.value) };
                         if (u.emoji && u.emoji.trim()) out.emoji = u.emoji.trim();
+                        if (u.category && u.category.trim()) out.category = u.category.trim();
                         return out;
                     })
                     : undefined,
@@ -2884,6 +2966,7 @@
                         worldData = null;
                         if (homeTab === 'world') renderWorldHome(true);
                         if (homeTab === 'map') renderMapHome(true);
+                        if (homeTab === 'attrs') renderAttrsHome(true);
                     } catch (error) {
                         showNotice(msg, 'error', friendlyError(error));
                     } finally {
@@ -4110,38 +4193,84 @@
             const box = $('#uniqueIdeas');
             const used = new Set((state.uniqueStats || []).map(u => u.name.trim().toLowerCase()));
             const full = (state.uniqueStats || []).length >= MAX_UNIQUE_STATS;
-            box.innerHTML = UNIQUE_IDEAS.map(([group, list]) => `
+            const cats = (attrCatalog || defaultAttrCatalog()).categories;
+            box.innerHTML = (cats.length ? cats.map(c => `
                 <div class="idea-group">
-                    <p class="idea-group-title">${group}</p>
+                    <p class="idea-group-title">${escapeHtml(c.icon ? c.icon + ' ' : '')}${escapeHtml(c.name)}</p>
                     <div class="idea-chips">
-                        ${list.map(([emoji, name]) => {
+                        ${c.items.length ? c.items.map(({ emoji, name }) => {
                             const isUsed = used.has(name.toLowerCase());
-                            return `<button type="button" class="idea-chip" data-action="add-unique-idea" data-emoji="${escapeHtml(emoji)}" data-name="${escapeHtml(name)}" ${isUsed || full ? 'disabled' : ''} aria-pressed="${isUsed}"><span aria-hidden="true">${emoji}</span> ${escapeHtml(name)}</button>`;
-                        }).join('')}
+                            return `<button type="button" class="idea-chip" data-action="add-unique-idea" data-emoji="${escapeHtml(emoji)}" data-name="${escapeHtml(name)}" data-cat="${escapeHtml(c.name)}" ${isUsed || full ? 'disabled' : ''} aria-pressed="${isUsed}"><span aria-hidden="true">${escapeHtml(emoji)}</span> ${escapeHtml(name)}</button>`;
+                        }).join('') : '<span class="field-hint">Sem atributos ainda.</span>'}
                     </div>
-                </div>`).join('') + (full ? '<p class="field-hint">Limite de 8 atributos únicos atingido.</p>' : '');
+                </div>`).join('') : '<p class="field-hint">Nenhuma categoria. Crie na tela inicial → aba <b>Atributos</b>.</p>')
+                + (full ? '<p class="field-hint">Limite de 8 atributos únicos atingido.</p>' : '')
+                + '<p class="field-hint" style="margin: 0;">Para mudar esta lista, vá na tela inicial → aba <b>📊 Atributos</b>.</p>';
             const dl = $('#uniqueStatIdeas');
-            if (dl && !dl.children.length) dl.innerHTML = UNIQUE_IDEAS.flatMap(([, list]) => list).map(([, n]) => `<option value="${escapeHtml(n)}"></option>`).join('');
+            if (dl) dl.innerHTML = cats.flatMap(c => c.items).map(it => `<option value="${escapeHtml(it.name)}"></option>`).join('');
+        }
+
+        // Ordem dos grupos: a da lista de categorias, depois categorias que não estão mais nela, e "Sem categoria" por último
+        function uniqueGroupOrder(list, catalogCats) {
+            const keys = [];
+            catalogCats.forEach(c => { if (list.some(u => (u.category || '').trim() === c.name)) keys.push(c.name); });
+            list.forEach(u => { const k = (u.category || '').trim(); if (k && !keys.includes(k)) keys.push(k); });
+            if (list.some(u => !(u.category || '').trim())) keys.push('');
+            return keys;
         }
 
         function renderUniqueStats() {
             if (!Array.isArray(state.uniqueStats)) state.uniqueStats = []; // rascunhos antigos
             const list = $('#uniqueStatList');
             $('[data-action="add-unique"]').hidden = state.uniqueStats.length >= MAX_UNIQUE_STATS;
+            if (!attrCatalog) {
+                loadAttrCatalog().then(() => {
+                    // só redesenha se a pessoa não estiver digitando ali
+                    if (list.contains(document.activeElement)) renderUniqueIdeas();
+                    else renderUniqueStats();
+                });
+            }
             renderUniqueIdeas();
             if (!state.uniqueStats.length) {
                 list.innerHTML = '<p class="empty-hint" style="margin-bottom: 0;">Nenhum atributo único ainda.</p>';
                 return;
             }
-            list.innerHTML = state.uniqueStats.map((u, i) => `
+            const cats = (attrCatalog || defaultAttrCatalog()).categories;
+            const row = (u, i) => {
+                const cat = (u.category || '').trim();
+                const options = cats.map(c => c.name);
+                if (cat && !options.includes(cat)) options.push(cat);
+                return `
                 <div class="unique-row">
                     <input type="text" class="unique-emoji" id="unique-emoji-${i}" data-unique="${i}" data-field="emoji" value="${escapeHtml(u.emoji)}" maxlength="4" placeholder="✨" aria-label="Emoji do atributo ${i + 1}">
                     <input type="text" id="unique-name-${i}" data-unique="${i}" data-field="name" value="${escapeHtml(u.name)}" maxlength="30" list="uniqueStatIdeas" placeholder="Ex.: Fome de batalha" aria-label="Nome do atributo ${i + 1}">
+                    <select id="unique-cat-${i}" data-unique="${i}" data-field="category" aria-label="Categoria do atributo ${escapeHtml(u.name.trim() || String(i + 1))}">
+                        <option value="">Sem categoria</option>
+                        ${options.map(n => {
+                            const c = cats.find(x => x.name === n);
+                            return `<option value="${escapeHtml(n)}" ${n === cat ? 'selected' : ''}>${escapeHtml(c && c.icon ? c.icon + ' ' : '')}${escapeHtml(n)}</option>`;
+                        }).join('')}
+                    </select>
                     <input type="range" id="unique-range-${i}" min="0" max="100" step="1" value="${u.value}" data-unique="${i}" data-field="value" style="--fill: ${u.value}%" aria-label="Valor do atributo ${i + 1}">
                     <input type="number" id="unique-num-${i}" min="0" max="100" step="1" inputmode="numeric" value="${u.value}" data-unique="${i}" data-field="value" aria-label="Valor do atributo ${i + 1} (número)">
                     <button type="button" class="icon-btn danger" data-action="remove-unique" data-index="${i}" aria-label="Remover atributo ${i + 1}">🗑️</button>
-                </div>
-            `).join('');
+                </div>`;
+            };
+            const indexed = state.uniqueStats.map((u, i) => ({ u, i }));
+            const grouped = state.uniqueStats.some(u => (u.category || '').trim());
+            if (!grouped) {
+                list.innerHTML = indexed.map(({ u, i }) => row(u, i)).join('');
+                return;
+            }
+            list.innerHTML = uniqueGroupOrder(state.uniqueStats, cats).map(key => {
+                const c = cats.find(x => x.name === key);
+                const title = key ? `${c && c.icon ? c.icon + ' ' : ''}${key}` : 'Sem categoria';
+                return `
+                <div class="unique-group" role="group" aria-label="${escapeHtml(title)}">
+                    <p class="unique-group-title">${escapeHtml(title)}</p>
+                    ${indexed.filter(({ u }) => (u.category || '').trim() === key).map(({ u, i }) => row(u, i)).join('')}
+                </div>`;
+            }).join('');
         }
 
         function drawMiniRadar() {
@@ -4698,6 +4827,11 @@
             if (t.dataset.form !== undefined && t.dataset.fstat && t.type === 'number') t.value = state.forms[Number(t.dataset.form)].stats[t.dataset.fstat];
             if (t.dataset.stat && t.type === 'number') t.value = state.stats[t.dataset.stat];
             if (t.dataset.unique !== undefined && t.type === 'number') t.value = state.uniqueStats[Number(t.dataset.unique)].value;
+            if (t.dataset.unique !== undefined && t.dataset.field === 'category') {
+                renderUniqueStats(); // muda de grupo
+                const sel = $(`#unique-cat-${t.dataset.unique}`);
+                if (sel) sel.focus();
+            }
             if (t.dataset.detail !== undefined && t.dataset.field === 'key') renderAbilities();
         });
 
@@ -4872,18 +5006,18 @@
                 case 'add-unique':
                     if (!Array.isArray(state.uniqueStats)) state.uniqueStats = [];
                     if (state.uniqueStats.length >= MAX_UNIQUE_STATS) break;
-                    state.uniqueStats.push({ name: '', emoji: '', value: 50 });
+                    state.uniqueStats.push({ name: '', emoji: '', value: 50, category: '' });
                     renderUniqueStats();
-                    focusLast('[data-unique][data-field="name"]');
+                    focusLast(`#unique-name-${state.uniqueStats.length - 1}`);
                     break;
                 case 'add-unique-idea': {
                     if (!Array.isArray(state.uniqueStats)) state.uniqueStats = [];
                     if (state.uniqueStats.length >= MAX_UNIQUE_STATS) break;
                     const name = btn.dataset.name;
                     if (state.uniqueStats.some(u => u.name.trim().toLowerCase() === name.toLowerCase())) break;
-                    state.uniqueStats.push({ name, emoji: btn.dataset.emoji, value: 50 });
+                    state.uniqueStats.push({ name, emoji: btn.dataset.emoji, value: 50, category: btn.dataset.cat || '' });
                     renderUniqueStats();
-                    focusLast('[data-unique][data-field="value"][type="number"]');
+                    focusLast(`#unique-num-${state.uniqueStats.length - 1}`);
                     break;
                 }
                 case 'remove-unique':
@@ -5101,9 +5235,12 @@
             $('#homeChars').hidden = tab !== 'chars';
             $('#homeWorld').hidden = tab !== 'world';
             $('#homeMap').hidden = tab !== 'map';
-            try { history.replaceState(null, '', tab === 'chars' ? location.pathname : `#${tab === 'world' ? 'mundo' : 'mapa'}`); } catch {}
+            $('#homeAttrs').hidden = tab !== 'attrs';
+            const hash = { world: 'mundo', map: 'mapa', attrs: 'atributos' }[tab];
+            try { history.replaceState(null, '', hash ? `#${hash}` : location.pathname); } catch {}
             if (tab === 'world') renderWorldHome(true);
             if (tab === 'map') renderMapHome(true);
+            if (tab === 'attrs') renderAttrsHome(true);
         }
 
         $('#homeTabs').addEventListener('click', e => {
@@ -5111,11 +5248,202 @@
             if (b) setHomeTab(b.dataset.home);
         });
         $('#homeTabs').addEventListener('keydown', e => {
-            const order = ['chars', 'world', 'map'];
+            const order = ['chars', 'world', 'map', 'attrs'];
             const i = order.indexOf(homeTab);
-            if (e.key === 'ArrowRight') { e.preventDefault(); setHomeTab(order[(i + 1) % 3], true); }
-            if (e.key === 'ArrowLeft') { e.preventDefault(); setHomeTab(order[(i + 2) % 3], true); }
+            const n = order.length;
+            if (e.key === 'ArrowRight') { e.preventDefault(); setHomeTab(order[(i + 1) % n], true); }
+            if (e.key === 'ArrowLeft') { e.preventDefault(); setHomeTab(order[(i + n - 1) % n], true); }
         });
+
+        // ========================================
+        // 📊 CATEGORIAS DE ATRIBUTOS (tela inicial)
+        // ========================================
+        let attrDraft = null;    // cópia em edição; "orig" guarda o nome salvo para saber o que foi renomeado
+        let attrDirty = false;
+
+        function makeAttrDraft(catalog) {
+            return {
+                categories: catalog.categories.map(c => ({
+                    icon: c.icon, name: c.name, orig: c.name,
+                    items: c.items.map(it => ({ emoji: it.emoji, name: it.name }))
+                }))
+            };
+        }
+
+        function setAttrDirty(on) {
+            attrDirty = on;
+            $('#attrSave').disabled = !on;
+            $('#attrUndo').disabled = !on;
+            if (on) $('#attrNotice').hidden = true;
+        }
+
+        async function renderAttrsHome(reload) {
+            if (reload && !attrDirty) {
+                $('#attrCatList').innerHTML = '<div class="busy"><span class="spinner" aria-hidden="true"></span>Carregando categorias…</div>';
+                await loadAttrCatalog(true);
+                attrDraft = makeAttrDraft(attrCatalog);
+            }
+            if (!attrDraft) attrDraft = makeAttrDraft(attrCatalog || defaultAttrCatalog());
+            if (!gh.connected && !attrDirty) showNotice($('#attrNotice'), 'info', 'Para salvar, conecte ao GitHub na aba Personagens.');
+            drawAttrCats();
+        }
+
+        function drawAttrCats() {
+            const cats = attrDraft.categories;
+            const last = cats.length - 1;
+            $('#attrCatList').innerHTML = cats.length ? cats.map((c, ci) => {
+                const label = escapeHtml(c.name.trim() || `Categoria ${ci + 1}`);
+                return `
+                <div class="attr-cat" role="group" aria-label="${label}">
+                    <div class="attr-cat-head">
+                        <input type="text" class="emoji-input" id="acat-icon-${ci}" data-acat="${ci}" data-field="icon" value="${escapeHtml(c.icon)}" maxlength="8" placeholder="📁" aria-label="Ícone da categoria ${label}">
+                        <input type="text" id="acat-name-${ci}" data-acat="${ci}" data-field="name" value="${escapeHtml(c.name)}" maxlength="30" placeholder="Nome da categoria" aria-label="Nome da categoria ${ci + 1}">
+                        <button type="button" class="icon-btn" id="acat-up-${ci}" data-attr-act="cat-up" data-ci="${ci}" ${ci === 0 ? 'disabled' : ''} aria-label="Subir ${label}">↑</button>
+                        <button type="button" class="icon-btn" id="acat-down-${ci}" data-attr-act="cat-down" data-ci="${ci}" ${ci === last ? 'disabled' : ''} aria-label="Descer ${label}">↓</button>
+                        <button type="button" class="icon-btn danger" data-attr-act="cat-del" data-ci="${ci}" aria-label="Apagar ${label}">🗑️</button>
+                    </div>
+                    <div class="attr-items">
+                        ${c.items.length ? c.items.map((it, ii) => `
+                        <div class="attr-item">
+                            <input type="text" class="emoji-input" id="aitem-emoji-${ci}-${ii}" data-acat="${ci}" data-aitem="${ii}" data-field="emoji" value="${escapeHtml(it.emoji)}" maxlength="8" placeholder="✨" aria-label="Emoji do atributo ${ii + 1} de ${label}">
+                            <input type="text" id="aitem-name-${ci}-${ii}" data-acat="${ci}" data-aitem="${ii}" data-field="name" value="${escapeHtml(it.name)}" maxlength="30" placeholder="Nome do atributo" aria-label="Nome do atributo ${ii + 1} de ${label}">
+                            <button type="button" class="icon-btn danger" data-attr-act="item-del" data-ci="${ci}" data-ii="${ii}" aria-label="Remover ${escapeHtml(it.name.trim() || 'atributo ' + (ii + 1))}">✕</button>
+                        </div>`).join('') : '<p class="empty-hint" style="margin: 0;">Nenhum atributo nesta categoria.</p>'}
+                    </div>
+                    <button type="button" class="add-btn add-btn-sm" data-attr-act="item-add" data-ci="${ci}" ${c.items.length >= MAX_ATTR_ITEMS ? 'hidden' : ''}>＋ Atributo em ${label}</button>
+                </div>`;
+            }).join('') : '<p class="empty-hint">Nenhuma categoria. Crie a primeira abaixo.</p>';
+            $('[data-attr-act="cat-add"]').hidden = cats.length >= MAX_ATTR_CATEGORIES;
+        }
+
+        $('#homeAttrs').addEventListener('input', e => {
+            const t = e.target;
+            if (t.dataset.acat === undefined || !attrDraft) return;
+            const c = attrDraft.categories[Number(t.dataset.acat)];
+            if (!c) return;
+            if (t.dataset.aitem !== undefined) c.items[Number(t.dataset.aitem)][t.dataset.field] = t.value;
+            else c[t.dataset.field] = t.value;
+            setAttrDirty(true);
+        });
+
+        $('#homeAttrs').addEventListener('click', async e => {
+            const btn = e.target.closest('[data-attr-act]');
+            if (!btn || !attrDraft) return;
+            const cats = attrDraft.categories;
+            const ci = Number(btn.dataset.ci);
+            const focus = sel => { const el = $(sel); if (el) el.focus(); };
+            switch (btn.dataset.attrAct) {
+                case 'cat-add':
+                    if (cats.length >= MAX_ATTR_CATEGORIES) return;
+                    cats.push({ icon: '', name: '', orig: '', items: [] });
+                    drawAttrCats();
+                    focus(`#acat-name-${cats.length - 1}`);
+                    break;
+                case 'cat-up':
+                case 'cat-down': {
+                    const dir = btn.dataset.attrAct === 'cat-up' ? 'up' : 'down';
+                    const to = dir === 'up' ? ci - 1 : ci + 1;
+                    if (to < 0 || to >= cats.length) return;
+                    [cats[ci], cats[to]] = [cats[to], cats[ci]];
+                    drawAttrCats();
+                    const same = $(`#acat-${dir}-${to}`);
+                    if (same && !same.disabled) same.focus(); else focus(`#acat-name-${to}`);
+                    break;
+                }
+                case 'cat-del': {
+                    const c = cats[ci];
+                    if (c.items.length) {
+                        const ok = await confirmDialog(`Apagar a categoria "${c.name.trim() || 'sem nome'}"?`,
+                            `Os ${c.items.length} atributos dela saem da lista de ideias. Personagens que já usam essa categoria continuam com os atributos deles.`, 'Apagar');
+                        if (!ok) return;
+                    }
+                    cats.splice(ci, 1);
+                    drawAttrCats();
+                    focus(cats.length ? `#acat-name-${Math.min(ci, cats.length - 1)}` : '[data-attr-act="cat-add"]');
+                    break;
+                }
+                case 'item-add':
+                    if (cats[ci].items.length >= MAX_ATTR_ITEMS) return;
+                    cats[ci].items.push({ emoji: '', name: '' });
+                    drawAttrCats();
+                    focus(`#aitem-name-${ci}-${cats[ci].items.length - 1}`);
+                    break;
+                case 'item-del': {
+                    const ii = Number(btn.dataset.ii);
+                    cats[ci].items.splice(ii, 1);
+                    drawAttrCats();
+                    const n = cats[ci].items.length;
+                    focus(n ? `#aitem-name-${ci}-${Math.min(ii, n - 1)}` : `[data-attr-act="item-add"][data-ci="${ci}"]`);
+                    break;
+                }
+                default: return;
+            }
+            setAttrDirty(true);
+        });
+
+        $('#attrUndo').addEventListener('click', () => {
+            attrDraft = makeAttrDraft(attrCatalog || defaultAttrCatalog());
+            setAttrDirty(false);
+            drawAttrCats();
+            showNotice($('#attrNotice'), 'info', 'Mudanças desfeitas.');
+        });
+
+        $('#attrSave').addEventListener('click', saveAttrCatalog);
+
+        async function saveAttrCatalog() {
+            const notice = $('#attrNotice');
+            if (!gh.connected) { showNotice(notice, 'error', 'Conecte ao GitHub na aba Personagens para salvar.'); return; }
+            const cats = attrDraft.categories;
+            const emptyAt = cats.findIndex(c => !c.name.trim());
+            if (emptyAt >= 0) {
+                showNotice(notice, 'error', 'Dê um nome para todas as categorias.');
+                $(`#acat-name-${emptyAt}`).focus();
+                return;
+            }
+            const names = cats.map(c => c.name.trim().toLowerCase());
+            const dupAt = names.findIndex((n, i) => names.indexOf(n) !== i);
+            if (dupAt >= 0) {
+                showNotice(notice, 'error', `Já existe uma categoria chamada "${cats[dupAt].name.trim()}". Use outro nome.`);
+                $(`#acat-name-${dupAt}`).focus();
+                return;
+            }
+            const clean = normalizeAttrCatalog({
+                categories: cats.map(c => ({
+                    icon: c.icon, name: c.name,
+                    items: c.items.filter((it, i, all) => it.name.trim() &&
+                        all.findIndex(o => o.name.trim().toLowerCase() === it.name.trim().toLowerCase()) === i)
+                }))
+            });
+            // categorias renomeadas: atualiza os personagens no mesmo commit
+            const renames = new Map(cats.filter(c => c.orig && c.orig !== c.name.trim()).map(c => [c.orig, c.name.trim()]));
+            const edits = [{ path: ATTR_PATH, empty: null, apply: () => ({ data: clean }) }];
+            if (renames.size) {
+                edits.push({
+                    path: DATA_PATH, empty: [],
+                    apply(list) {
+                        let changed = 0;
+                        (Array.isArray(list) ? list : []).forEach(ch => (Array.isArray(ch && ch.uniqueStats) ? ch.uniqueStats : []).forEach(u => {
+                            if (u && renames.has(u.category)) { u.category = renames.get(u.category); changed++; }
+                        }));
+                        return { data: list, result: changed };
+                    }
+                });
+            }
+            $('#attrSave').disabled = true;
+            showNotice(notice, 'info', 'Salvando no GitHub…');
+            try {
+                const { result } = await commitToGitHub({ edits, message: 'Atualiza as categorias de atributos (via editor)' });
+                attrCatalog = clean;
+                attrDraft = makeAttrDraft(clean);
+                setAttrDirty(false);
+                drawAttrCats();
+                showNotice(notice, 'success', '✅ Categorias salvas! O site atualiza em cerca de 1 minuto.' +
+                    (result ? ` ${result} atributo(s) de personagens passaram para o nome novo da categoria.` : ''));
+            } catch (error) {
+                $('#attrSave').disabled = false;
+                showNotice(notice, 'error', error instanceof GitHubError ? friendlyError(error) : 'Erro inesperado: ' + error.message);
+            }
+        }
 
         function entityIcon(typeKey, e) {
             return (e && e.emoji) || Codex.typeOf(typeKey).icon;
@@ -5725,6 +6053,7 @@
         showScreen('home');
         if (location.hash === '#mundo') setHomeTab('world');
         else if (location.hash === '#mapa') setHomeTab('map');
+        else if (location.hash === '#atributos') setHomeTab('attrs');
     </script>
 </body>
 </html>

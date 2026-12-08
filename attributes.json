@@ -1,0 +1,208 @@
+{
+  "categories": [
+    {
+      "icon": "⚔️",
+      "name": "Combate",
+      "items": [
+        {
+          "emoji": "🎯",
+          "name": "Precisão"
+        },
+        {
+          "emoji": "🌀",
+          "name": "Agilidade"
+        },
+        {
+          "emoji": "🥋",
+          "name": "Técnica"
+        },
+        {
+          "emoji": "💥",
+          "name": "Poder de destruição"
+        },
+        {
+          "emoji": "🔮",
+          "name": "Defesa mágica"
+        },
+        {
+          "emoji": "🗡️",
+          "name": "Golpe crítico"
+        },
+        {
+          "emoji": "⛰️",
+          "name": "Durabilidade"
+        },
+        {
+          "emoji": "🩸",
+          "name": "Resistência à dor"
+        },
+        {
+          "emoji": "🔁",
+          "name": "Contra-ataque"
+        }
+      ]
+    },
+    {
+      "icon": "🧠",
+      "name": "Mente",
+      "items": [
+        {
+          "emoji": "♟️",
+          "name": "Estratégia"
+        },
+        {
+          "emoji": "👁️",
+          "name": "Percepção"
+        },
+        {
+          "emoji": "🔥",
+          "name": "Vontade"
+        },
+        {
+          "emoji": "🧘",
+          "name": "Concentração"
+        },
+        {
+          "emoji": "😈",
+          "name": "Intimidação"
+        },
+        {
+          "emoji": "🗣️",
+          "name": "Carisma"
+        },
+        {
+          "emoji": "🎭",
+          "name": "Manipulação"
+        },
+        {
+          "emoji": "🛡️",
+          "name": "Resistência mental"
+        }
+      ]
+    },
+    {
+      "icon": "✨",
+      "name": "Magia e energia",
+      "items": [
+        {
+          "emoji": "💧",
+          "name": "Mana"
+        },
+        {
+          "emoji": "🔋",
+          "name": "Energia"
+        },
+        {
+          "emoji": "🌿",
+          "name": "Regeneração"
+        },
+        {
+          "emoji": "💚",
+          "name": "Cura"
+        },
+        {
+          "emoji": "🔒",
+          "name": "Selamento"
+        },
+        {
+          "emoji": "🌈",
+          "name": "Afinidade elemental"
+        }
+      ]
+    },
+    {
+      "icon": "🌌",
+      "name": "Cósmico",
+      "items": [
+        {
+          "emoji": "🌪️",
+          "name": "Instabilidade"
+        },
+        {
+          "emoji": "🕳️",
+          "name": "Absorção"
+        },
+        {
+          "emoji": "↩️",
+          "name": "Reflexão"
+        },
+        {
+          "emoji": "👑",
+          "name": "Aura"
+        },
+        {
+          "emoji": "💫",
+          "name": "Ressonância"
+        },
+        {
+          "emoji": "⏳",
+          "name": "Manipulação do tempo"
+        },
+        {
+          "emoji": "🪐",
+          "name": "Manipulação da gravidade"
+        },
+        {
+          "emoji": "🌀",
+          "name": "Manipulação do espaço"
+        }
+      ]
+    },
+    {
+      "icon": "⚡",
+      "name": "Transformação",
+      "items": [
+        {
+          "emoji": "🎛️",
+          "name": "Controle de poder"
+        },
+        {
+          "emoji": "🧬",
+          "name": "Domínio da forma"
+        },
+        {
+          "emoji": "⏱️",
+          "name": "Duração da forma"
+        },
+        {
+          "emoji": "📈",
+          "name": "Potencial"
+        }
+      ]
+    },
+    {
+      "icon": "🎲",
+      "name": "Outros",
+      "items": [
+        {
+          "emoji": "🍀",
+          "name": "Sorte"
+        },
+        {
+          "emoji": "👤",
+          "name": "Furtividade"
+        },
+        {
+          "emoji": "📜",
+          "name": "Experiência"
+        },
+        {
+          "emoji": "🤝",
+          "name": "Lealdade"
+        },
+        {
+          "emoji": "⚔️",
+          "name": "Fome de batalha"
+        },
+        {
+          "emoji": "⭐",
+          "name": "Fama"
+        },
+        {
+          "emoji": "🗺️",
+          "name": "Rastreamento"
+        }
+      ]
+    }
+  ]
+}
