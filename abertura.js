@@ -36,6 +36,9 @@
     const LAYOUTS = ['low', 'left', 'right', 'center'];
     // zoom dos planos que miram no rosto
     const AIM = { face: 2.1, eyes: 2.7, slam: 1.25 };
+    // foto em pé numa tela deitada, sem foco marcado: o corte perderia o rosto.
+    // Então a foto aparece inteira, enquadrada, com ela mesma desfocada no fundo (como em edição de trailer).
+    const FRAME_FOR = { face: 'frameC', eyes: 'frameL', slam: 'frameC', dutch: 'frameR', push: 'frameL', panL: 'frameL', panR: 'frameR', pull: 'frameC' };
 
     // Estilo automático pela ficha
     function autoStyle(ch) {
@@ -57,11 +60,14 @@
         return s && s.src ? { src: s.src, ...parseFocus(s.focus) } : null;
     }
 
+    // tamanho de cada foto (para saber se ela é bem mais "em pé" que a tela)
+    const sizes = new Map();
     function preload(srcs, timeout) {
         return Promise.race([
             Promise.all(srcs.map(src => new Promise(res => {
                 const img = new Image();
-                img.onload = img.onerror = res;
+                img.onload = () => { sizes.set(src, { w: img.naturalWidth, h: img.naturalHeight }); res(); };
+                img.onerror = res;
                 img.src = src;
             }))),
             new Promise(res => setTimeout(res, timeout))
@@ -372,15 +378,24 @@
             if (!list.length) return;
             if (!kind) kind = calm ? CALM_SHOTS[kindIdx++ % CALM_SHOTS.length] : style.shots[kindIdx++ % style.shots.length];
             const main = only || list[imgIdx = (imgIdx + 1) % list.length];
-            // sem ponto de foco marcado, não dá para saber onde estão os olhos: troca por um plano aberto
-            if (kind === 'eyes' && !main.known) kind = 'push';
+            const size = sizes.get(main.src);
+            const tall = Boolean(size && W && H && (size.h / size.w) / (H / W) > 1.3);
+            if (!main.known) {
+                // sem ponto de foco marcado não dá para saber onde está o rosto: nada de zoom forte às cegas
+                if (tall && FRAME_FOR[kind]) kind = FRAME_FOR[kind];
+                else if (kind === 'eyes' || kind === 'face') kind = 'push';
+            }
             const layer = shots[shotIdx = 1 - shotIdx];
             const old = shots[1 - shotIdx];
             layer.className = `op-shot k-${kind}`;
             layer.style.setProperty('--d', `${Math.min(10, Math.max(1.1, len * 1.7)).toFixed(2)}s`);
             layer.style.setProperty('--fx', `${main.x}%`);
-            layer.style.setProperty('--fy', `${main.y}%`);
-            if (kind === 'split') {
+            layer.style.setProperty('--fy', `${tall && !main.known ? 30 : main.y}%`);
+            if (kind.startsWith('frame')) {
+                layer.style.setProperty('--ar', size ? String(size.w / size.h) : '0.7');
+                layer.innerHTML = '<div class="op-fill"><img alt=""></div><div class="op-cam"><img alt=""></div>';
+                layer.querySelectorAll('img').forEach(img => { img.src = main.src; });
+            } else if (kind === 'split') {
                 const picks = [0, 1, 2].map(i => list[(imgIdx + i) % list.length] || main);
                 layer.innerHTML = picks.map((p, i) => `<div class="op-panel" style="--i:${i}; --fx:${p.x}%; --fy:${p.y}%"><img alt=""></div>`).join('');
                 layer.querySelectorAll('img').forEach((img, i) => { img.src = picks[i].src; });
@@ -389,19 +404,19 @@
                 const cam = layer.firstChild, img = cam.firstChild;
                 img.src = main.src;
                 if (AIM[kind]) {
-                    const zoom = main.known ? AIM[kind] : Math.min(AIM[kind], 1.6);
-                    if (!main.known) layer.style.setProperty('--zf', zoom);
+                    const zoom = AIM[kind];
+                    layer.style.setProperty('--zf', String(zoom));
                     const go = () => aim(cam, img, main, zoom);
                     if (img.complete) go(); else img.addEventListener('load', go, { once: true });
                 }
             }
             void layer.offsetWidth;
             layer.classList.add('is-on');
-            if (!calm && kind !== 'split' && kind !== 'slam' && Math.random() < 0.25) layer.classList.add('in-whip');
+            if (!calm && kind !== 'split' && kind !== 'slam' && !kind.startsWith('frame') && Math.random() < 0.25) layer.classList.add('in-whip');
             old.classList.remove('is-on');
             cutT = t;
             if (!calm) {
-                if (styleKey === 'heroi' && kind === 'slam') flash(0.3);
+                if (styleKey === 'heroi' && (kind === 'slam' || kind === 'frameC')) flash(0.3);
                 if (styleKey === 'vilao' || styleKey === 'calamidade') pulse('is-glitch', 260);
                 if (styleKey === 'calamidade' && Math.random() < 0.3) pulse('is-shake', 300);
             }

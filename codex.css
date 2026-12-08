@@ -2988,6 +2988,33 @@ html.op-open { overflow: hidden; }
 .op-panel:nth-child(1) { --z: 1.75; }
 .op-panel:nth-child(3) img { object-position: 50% 85%; }
 @keyframes opPanelImg { from { transform: scale(calc(var(--z, 1.1) + 0.15)); } to { transform: scale(var(--z, 1.1)); } }
+/* foto inteira enquadrada, com ela mesma desfocada no fundo (fotos em pé em tela deitada) */
+.op-fill { position: absolute; inset: -8%; overflow: hidden; }
+.op .op-shot .op-fill img { filter: blur(28px) brightness(0.5) saturate(1.35); transform: scale(1.1); animation: none; }
+.k-frameL .op-cam, .k-frameR .op-cam, .k-frameC .op-cam {
+    inset: auto;
+    top: 12.5%;
+    bottom: 12.5%;
+    left: 50%;
+    width: auto;
+    aspect-ratio: var(--ar, 0.7);
+    max-width: 86%;
+    translate: -50% 0;
+    border-radius: 4px;
+    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.14), 0 0 80px color-mix(in srgb, var(--op-color) 35%, transparent);
+}
+.k-frameL .op-cam { left: 32%; }
+.k-frameR .op-cam { left: 68%; }
+.k-frameL, .k-frameR { --cam: opFrame; }
+.k-frameC { --cam: opFrameSlam; }
+.k-frameL .op-cam img, .k-frameR .op-cam img, .k-frameC .op-cam img { object-fit: cover; object-position: 50% 50%; }
+@keyframes opFrame { from { transform: scale(1); } to { transform: scale(1.07); } }
+@keyframes opFrameSlam { 0% { transform: scale(1.35); } 14% { transform: scale(1.02); } 100% { transform: scale(1.06); } }
+.k-frameL .op-cam { animation: opSlideL 0.6s cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+.k-frameR .op-cam { animation: opSlideR 0.6s cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+@keyframes opSlideL { from { transform: translateX(-6%); opacity: 0.4; } }
+@keyframes opSlideR { from { transform: translateX(6%); opacity: 0.4; } }
+.op.is-calm .k-frameL .op-cam, .op.is-calm .k-frameR .op-cam { animation: none; }
 /* chicote: o plano entra deslizando borrado */
 .op-shot.in-whip .op-cam { animation: opWhip 0.22s cubic-bezier(0.2, 0.9, 0.2, 1) both; }
 @keyframes opWhip { from { transform: translateX(24%); filter: blur(14px); } }
