@@ -95,6 +95,7 @@
             });
         }
         const credits = (o.credits || []).filter(Boolean);
+        const introImg = o.baseImages[0] || o.finale.image || '';
 
         // ---------- tela ----------
         const el = document.createElement('div');
@@ -110,7 +111,7 @@
             <div class="op-tint" aria-hidden="true"></div>
             <div class="op-intro" aria-hidden="true">
                 <p class="op-kicker">Character Codex apresenta</p>
-                <div class="op-emblem">${escapeHtml(o.emoji || '✦')}</div>
+                ${introImg ? `<div class="op-emblem has-img"><img src="${escapeHtml(introImg)}" alt=""></div>` : `<div class="op-emblem">${escapeHtml(o.emoji || '✦')}</div>`}
             </div>
             <p class="op-line" aria-live="polite"></p>
             <div class="op-ult" aria-hidden="true"><span class="op-ult-kicker">${escapeHtml((o.ultimate && o.ultimate.kicker) || 'Golpe especial')}</span><b class="op-ult-name">${escapeHtml((o.ultimate && o.ultimate.name) || '')}</b></div>
