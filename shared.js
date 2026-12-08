@@ -225,7 +225,8 @@
         setTimeout(() => canvas.remove(), 4500);
     }
 
-    // ===== Poder total e Rank (somando os 6 atributos) =====
+    // ===== Poder total e Rank =====
+    // Poder = soma dos 6 atributos + atributos únicos; Rank = média de todos eles
     const RANKS = [
         { min: 95, rank: 'SSS', color: '#ff4fd8' },
         { min: 90, rank: 'SS', color: '#ff9800' },
@@ -235,11 +236,18 @@
         { min: 35, rank: 'C', color: '#9ca3af' },
         { min: 0, rank: 'D', color: '#6b7280' }
     ];
-    function powerOf(stats) {
-        return STATS.reduce((sum, s) => sum + (Number(stats && stats[s.key]) || 0), 0);
+    function uniqueValues(uniqueStats) {
+        return (Array.isArray(uniqueStats) ? uniqueStats : [])
+            .filter(u => u && String(u.name || '').trim())
+            .slice(0, 8)
+            .map(u => Math.max(0, Math.min(100, Math.round(Number(u.value) || 0))));
     }
-    function rankOf(stats) {
-        const avg = powerOf(stats) / STATS.length;
+    function powerOf(stats, uniqueStats) {
+        const base = STATS.reduce((sum, s) => sum + (Number(stats && stats[s.key]) || 0), 0);
+        return base + uniqueValues(uniqueStats).reduce((sum, v) => sum + v, 0);
+    }
+    function rankOf(stats, uniqueStats) {
+        const avg = powerOf(stats, uniqueStats) / (STATS.length + uniqueValues(uniqueStats).length);
         return RANKS.find(r => avg >= r.min);
     }
 

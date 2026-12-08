@@ -172,7 +172,7 @@
                     </div>
                     <section class="unique-stats" id="uniqueStats" aria-labelledby="uniqueStatsTitle" hidden>
                         <h3 class="unique-stats-title" id="uniqueStatsTitle"><span aria-hidden="true">✨</span> Atributos únicos</h3>
-                        <p class="unique-stats-note">Só deste personagem. Não entram no Poder nem no Rank.</p>
+                        <p class="unique-stats-note">Só deste personagem. Somam no Poder e entram na média do Rank.</p>
                         <div class="unique-groups" id="uniqueStatsGrid"></div>
                     </section>
                 </div>
@@ -564,10 +564,11 @@
             const modalRarity = document.getElementById('modalRarity');
             modalRarity.textContent = rarityLabel(view.rarity);
             modalRarity.className = `rarity-badge rarity-${view.rarity}`;
-            const rank = Codex.rankOf(view.stats);
+            const uniq = currentCharacter.uniqueStats;
+            const rank = Codex.rankOf(view.stats, uniq);
             const rankEl = document.getElementById('modalRank');
             rankEl.style.setProperty('--rank-color', rank.color);
-            rankEl.innerHTML = `<b>${rank.rank}</b> Rank · Poder <b>${Codex.powerOf(view.stats)}</b>`;
+            rankEl.innerHTML = `<b>${rank.rank}</b> Rank · Poder <b>${Codex.powerOf(view.stats, uniq)}</b>`;
         }
 
         function openCharacter(id) {
@@ -668,8 +669,8 @@
                     rarity: target.rarity,
                     image: target.image ? lightSrc(target.image) : '',
                     emoji: currentCharacter.emoji,
-                    rankFrom: Codex.rankOf(prevView.stats).rank,
-                    rankTo: Codex.rankOf(target.stats).rank,
+                    rankFrom: Codex.rankOf(prevView.stats, currentCharacter.uniqueStats).rank,
+                    rankTo: Codex.rankOf(target.stats, currentCharacter.uniqueStats).rank,
                     unlocked: goingUp ? target.newAbilities.map(a => a.name) : [],
                     quick: index === 0,
                     onPeak: apply
@@ -867,7 +868,7 @@
                 </div>`).join('');
         }
 
-        // ✨ Atributos únicos: só na ficha, fora da soma do Poder e do Rank
+        // ✨ Atributos únicos: somam no Poder e entram na média do Rank
         function renderUniqueStats() {
             const section = document.getElementById('uniqueStats');
             const grid = document.getElementById('uniqueStatsGrid');
@@ -1908,7 +1909,7 @@
             const order = k => Codex.RARITY_ORDER[k] || 0;
             const picked = characters
                 .filter(c => c && c.id != null && c.name)
-                .sort((a, b) => (Boolean(b.image) - Boolean(a.image)) || (order(b.rarity) - order(a.rarity)) || (Codex.powerOf(b.stats || {}) - Codex.powerOf(a.stats || {})))
+                .sort((a, b) => (Boolean(b.image) - Boolean(a.image)) || (order(b.rarity) - order(a.rarity)) || (Codex.powerOf(b.stats || {}, b.uniqueStats) - Codex.powerOf(a.stats || {}, a.uniqueStats)))
                 .slice(0, 7);
             if (!picked.length) { box.hidden = true; return; }
             // o 1º no centro, depois alternando direita/esquerda

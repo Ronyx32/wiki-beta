@@ -123,7 +123,8 @@
                     faction: factionOf(c),
                     back: c.cardBack || 'cosmico',
                     ability: ability ? { name: ability.name, type: ability.type } : null,
-                    abilities: (c.abilities || []).map(a => a.name).filter(Boolean)
+                    abilities: (c.abilities || []).map(a => a.name).filter(Boolean),
+                    uniqueStats: Array.isArray(c.uniqueStats) ? c.uniqueStats : []
                 };
                 const forms = (Array.isArray(c.forms) ? c.forms : []).filter(f => f && f.name);
                 // nextKey / nextForm: a próxima forma da linha (para "Evoluir" e o verso da carta)
@@ -141,8 +142,8 @@
             });
             list.forEach((card, i) => {
                 card.number = i + 1;
-                card.power = Codex.powerOf(card.stats);
-                card.rank = Codex.rankOf(card.stats);
+                card.power = Codex.powerOf(card.stats, card.uniqueStats);
+                card.rank = Codex.rankOf(card.stats, card.uniqueStats);
                 card.thumb = Codex.thumbFor(card.image);
             });
             return list;

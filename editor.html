@@ -1393,7 +1393,7 @@
                     </div>
                     <div class="panel unique-panel">
                         <h3 class="unique-title">✨ Atributos únicos <span class="opt">(opcional)</span></h3>
-                        <p class="field-hint" style="margin: 0 0 14px;">Só deste personagem, como "Fome de batalha" ou "Aura". Aparecem na ficha, mas <b>não mudam o Poder nem o Rank</b>. Até 8.</p>
+                        <p class="field-hint" style="margin: 0 0 14px;">Só deste personagem, como "Fome de batalha" ou "Aura". <b>Somam no Poder e entram na média do Rank</b>, como os 6 atributos acima. Até 8.</p>
                         <div class="item-list" id="uniqueStatList"></div>
                         <button type="button" class="add-btn" data-action="add-unique">＋ Atributo personalizado</button>
                         <details class="unique-ideas">
@@ -2038,7 +2038,7 @@
                 cutMask: s.image.kind !== 'none' && s.cutMask ? s.cutMask : undefined,
                 emoji: s.emoji.trim() || '👤',
                 stats: Object.fromEntries(STATS.map(([k]) => [k, clampStat(s.stats[k])])),
-                // atributos únicos: só na ficha, fora da soma do Poder
+                // atributos únicos: somam no Poder e entram na média do Rank
                 uniqueStats: (s.uniqueStats || []).filter(u => u.name.trim()).length
                     ? s.uniqueStats.filter(u => u.name.trim()).slice(0, MAX_UNIQUE_STATS).map(u => {
                         const out = { name: u.name.trim(), value: clampStat(u.value) };
@@ -5122,8 +5122,8 @@
                         rarity: f.rarity || state.rarity,
                         image: img || '',
                         emoji: state.emoji,
-                        rankFrom: Codex.rankOf(prev).rank,
-                        rankTo: Codex.rankOf(f.stats).rank,
+                        rankFrom: Codex.rankOf(prev, state.uniqueStats).rank,
+                        rankTo: Codex.rankOf(f.stats, state.uniqueStats).rank,
                         unlocked: (f.abilities || []).map(a => a.name.trim()).filter(Boolean)
                     }).then(() => btn.focus({ preventScroll: true }));
                     if (Codex.reducedMotion.matches) alert('A prévia está desligada porque o aparelho pede menos movimento.');
