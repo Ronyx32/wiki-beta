@@ -1494,7 +1494,7 @@
                     </div>
                     <div class="panel unique-panel">
                         <h3 class="unique-title">🎬 Abertura <span class="opt">(opcional)</span></h3>
-                        <p class="field-hint" style="margin: 0 0 14px;">Na ficha, o botão <b>🎬 Abertura</b> monta uma abertura de anime com esta música, as fotos da galeria, as formas e o rank. Aqui você ajusta o jeito dela.</p>
+                        <p class="field-hint" style="margin: 0 0 14px;">Na ficha, o botão <b>🎬 Abertura</b> monta uma abertura de anime com esta música, as fotos da galeria, as formas e o rank. Aqui você ajusta o jeito dela. Cada forma também pode ter a sua (na etapa das formas).</p>
                         <div class="field-block">
                             <label class="field-label" for="op-style">Estilo</label>
                             <select id="op-style" data-opening="style">
@@ -2088,7 +2088,8 @@
                     abilities: (Array.isArray(f.abilities) ? f.abilities : []).filter(a => a && a.name)
                         .map(a => ({ name: a.name || '', type: a.type || 'ativa', description: a.description || '' })),
                     gallery: (Array.isArray(f.gallery) ? f.gallery : []).map(g => typeof g === 'string' ? { src: g } : g).filter(g => g && g.src)
-                        .map(g => ({ kind: 'existing', src: g.src, dataUrl: '', ext: 'jpg', caption: g.caption || '' }))
+                        .map(g => ({ kind: 'existing', src: g.src, dataUrl: '', ext: 'jpg', caption: g.caption || '' })),
+                    opening: openingToState(f.opening)
                 })),
                 place: ch.place || '',
                 faction: ch.faction || '',
@@ -2188,6 +2189,8 @@
                             if (g.caption && g.caption.trim()) item.caption = g.caption.trim();
                             return item;
                         });
+                        const fo = openingFromState(f.opening);
+                        if (fo) out.opening = fo;
                         return out;
                     })
                     : undefined,
@@ -4069,6 +4072,48 @@
         // ⚡ Formas (transformações)
         const MAX_FORMS = 6;
 
+        // 🎬 Abertura própria de cada forma (o botão da ficha toca esta quando a forma está aberta)
+        function formOpeningPanel(f, i) {
+            const o = f.opening && typeof f.opening === 'object' ? f.opening : blankOpening();
+            const lines = Array.isArray(o.lines) ? o.lines : [];
+            const has = Boolean(o.style || o.transformAt || o.rankAt || lines.some(l => l && l.trim()));
+            const styleOpt = (v, label) => `<option value="${v}" ${(o.style || '') === v ? 'selected' : ''}>${label}</option>`;
+            return `
+                    <details class="form-extra" ${has ? 'open' : ''}>
+                        <summary>🎬 Abertura desta forma <span class="opt">(estilo, momentos e frases)</span></summary>
+                        <p class="field-hint" style="margin: 0 0 12px;">Na ficha, com esta forma aberta, o 🎬 toca a abertura dela: com a música e as fotos desta forma, começando na forma anterior e com a transformação como clímax.</p>
+                        <div class="field-block">
+                            <label class="field-label" for="fop-${i}-style">Estilo</label>
+                            <select id="fop-${i}-style" data-fop="${i}" data-fop-field="style">
+                                ${styleOpt('', 'Igual ao da base (ou automático)')}
+                                ${styleOpt('heroi', '⭐ Herói — cortes rápidos, luz e cor')}
+                                ${styleOpt('vilao', '🩸 Vilão — escuro, vermelho e falhas na imagem')}
+                                ${styleOpt('cosmico', '🌌 Cósmico — lento, estrelas e grandeza')}
+                                ${styleOpt('calamidade', '☠️ Calamidade — tremor, vermelho e caos')}
+                            </select>
+                        </div>
+                        <div class="two-cols">
+                            <div class="field-block">
+                                <label class="field-label" for="fop-${i}-transform">Transforma em <span class="opt">(m:ss)</span></label>
+                                <input type="text" id="fop-${i}-transform" data-fop="${i}" data-fop-field="transformAt" value="${escapeHtml(o.transformAt || '')}" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="Ex.: 0:42" aria-describedby="err-fop-${i}-transform">
+                                <p class="field-error" id="err-fop-${i}-transform" aria-live="polite"></p>
+                            </div>
+                            <div class="field-block">
+                                <label class="field-label" for="fop-${i}-rank">Rank aparece em <span class="opt">(m:ss)</span></label>
+                                <input type="text" id="fop-${i}-rank" data-fop="${i}" data-fop-field="rankAt" value="${escapeHtml(o.rankAt || '')}" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="Ex.: 1:05" aria-describedby="err-fop-${i}-rank">
+                                <p class="field-error" id="err-fop-${i}-rank" aria-live="polite"></p>
+                            </div>
+                        </div>
+                        <p class="field-hint" style="margin-bottom: 16px;">Tempo da música desta forma (ou da base, se ela não tiver uma). Vazio = o site escolhe.</p>
+                        <div class="field-block">
+                            <span class="field-label">Frases <span class="opt">(até 4; vazio = descrição e habilidades da forma)</span></span>
+                            <div class="opening-lines">
+                                ${[0, 1, 2, 3].map(j => `<input type="text" id="fop-${i}-line-${j}" data-fop="${i}" data-fop-field="line" data-index="${j}" value="${escapeHtml(lines[j] || '')}" maxlength="60" autocomplete="off" aria-label="Frase ${j + 1} da abertura da forma ${i + 1}">`).join('')}
+                            </div>
+                        </div>
+                    </details>`;
+        }
+
         function renderForms() {
             const list = $('#formList');
             const rarityOptions = sel => `<option value="" ${!sel ? 'selected' : ''}>Mesma da base</option>` +
@@ -4190,6 +4235,7 @@
                             </div>
                         </div>
                     </details>
+                    ${formOpeningPanel(f, i)}
                     <button type="button" class="btn btn-sm preview-form-btn" data-action="preview-form" data-index="${i}">▶ Ver prévia da transformação</button>
                 </div>`;
             }).join('') : '<p class="empty-hint">Nenhuma forma ainda. O personagem aparece só na forma base.</p>';
@@ -4957,6 +5003,21 @@
                     if (num && num !== t) num.value = v;
                     if (range) range.style.setProperty('--fill', v + '%');
                 }
+            } else if (t.dataset.fop !== undefined) {
+                const f = state.forms[Number(t.dataset.fop)];
+                if (!f.opening || typeof f.opening !== 'object') f.opening = blankOpening();
+                const key = t.dataset.fopField;
+                if (key === 'line') {
+                    f.opening.lines[Number(t.dataset.index)] = t.value;
+                } else {
+                    f.opening[key] = t.value;
+                    if (key === 'transformAt' || key === 'rankAt') {
+                        const ok = parseStart(t.value) !== null;
+                        const err = $(`#err-${t.id}`);
+                        if (err) err.textContent = ok ? '' : 'Use minutos:segundos, ex.: 1:30';
+                        setInvalid(t, !ok);
+                    }
+                }
             } else if (t.dataset.fab !== undefined) {
                 state.forms[Number(t.dataset.fab)].abilities[Number(t.dataset.fabJ)][t.dataset.fabField] = t.value;
             } else if (t.dataset.form !== undefined && t.dataset.field) {
@@ -5269,7 +5330,7 @@
                         name: '', rarity: '', description: '',
                         stats: { ...(state.forms.length ? state.forms[state.forms.length - 1].stats : state.stats) },
                         image: { kind: 'none', src: '', dataUrl: '', ext: 'jpg' },
-                        aura: '', themeYt: '', themeTitle: '', themeArtist: '', themeBpm: '', themeOffset: '', themeAudio: { kind: 'none', src: '', audioData: '', ext: 'mp3', name: '', size: 0 }, abilities: [], gallery: [],
+                        aura: '', themeYt: '', themeTitle: '', themeArtist: '', themeBpm: '', themeOffset: '', themeAudio: { kind: 'none', src: '', audioData: '', ext: 'mp3', name: '', size: 0 }, abilities: [], gallery: [], opening: blankOpening(),
                         uniqueValues: {}, rank: ''
                     });
                     renderForms();

@@ -550,6 +550,12 @@
 
         function applyHeader(view) {
             const content = document.getElementById('modalContent');
+            // 🎬 numa forma, o botão toca a abertura da própria forma
+            const opBtn = document.getElementById('openingBtn');
+            if (opBtn) {
+                opBtn.lastChild.textContent = view.formName ? ' Abertura da forma' : ' Abertura';
+                opBtn.title = view.formName ? `Abertura de ${view.formName}` : '';
+            }
             content.style.setProperty('--rarity-color', viewColor(view));
             const modalImage = document.getElementById('modalImage');
             if (view.image) {
@@ -1824,16 +1830,23 @@
             }
         }
 
+        // Na forma base: abertura da base até a última forma.
+        // Numa forma: a abertura DELA (música, fotos, estilo, frases e rank próprios),
+        // que começa na forma anterior e tem como clímax a transformação nesta forma.
         async function playOpening() {
             if (!currentCharacter || !Codex.Opening || transforming) return;
             const btn = document.getElementById('openingBtn');
-            if (currentFormIndex !== 0) await setForm(0, false);
             const ch = currentCharacter;
-            const base = currentView(0);
             const forms = activeForms(ch);
-            const last = forms.length ? forms[forms.length - 1] : null;
-            const fin = last ? currentView(forms.length) : base;
-            const t = ch.theme || {};
+            const k = Math.min(currentFormIndex, forms.length);
+            const self = k > 0 ? forms[k - 1] : null;         // forma dona da abertura (null = base)
+            const fromIdx = k > 0 ? k - 1 : 0;                  // de onde parte
+            const toIdx = k > 0 ? k : forms.length;             // onde chega (transformação)
+            const fromForm = fromIdx > 0 ? forms[fromIdx - 1] : null;
+            const toForm = toIdx > 0 ? forms[toIdx - 1] : null;
+            const view = currentView(k);
+            const fromView = currentView(fromIdx), toView = currentView(toIdx);
+            const t = view.theme || {};
             const yt = parseYouTube(t.youtube || '');
             const start = Number(t.start) || (yt && yt.start) || 0;
             const blocked = document.getElementById('themePlayer').classList.contains('is-blocked');
@@ -1842,7 +1855,8 @@
             const period = bpm ? 60 / bpm : 0;
             // primeira batida, contada a partir do começo da abertura
             const first = period ? ((((Number(t.beatOffset) || 0) - start) % period) + period) % period : 0;
-            const op = ch.opening && typeof ch.opening === 'object' ? ch.opening : {};
+            const baseOp = ch.opening && typeof ch.opening === 'object' ? ch.opening : {};
+            const op = self ? (self.opening && typeof self.opening === 'object' ? self.opening : {}) : baseOp;
             const toOpening = s => (Number(s) > 0 ? Math.max(0, Number(s) - start) : null);
             // fotos com o ponto de foco (rosto), para a câmera da abertura mirar certo
             const imgs = (image, focus, gallery) => {
@@ -1852,55 +1866,73 @@
                 (Array.isArray(gallery) ? gallery : []).forEach(g => (typeof g === 'string' ? add(g) : g && add(g.src, g.imageFocus || g.focus)));
                 return out;
             };
+            const focusOf = f => (f ? (f.image ? (f.imageFocus || '') : (ch.imageFocus || '')) : (ch.imageFocus || ''));
+            const imagesOf = f => (f ? imgs(f.image || ch.image, focusOf(f), f.gallery) : imgs(ch.image, ch.imageFocus, ch.gallery));
+            const clean = s => String(s || '').replace(/^[\s·•\-–—]+/, '').trim();
             const p = ch.profile || {};
             const el = (Codex.ELEMENTS || []).find(e => e.key === ch.element);
-            const ult = (last && Array.isArray(last.abilities) && last.abilities.find(a => a && a.name && a.type === 'ultimate')) || Codex.mainAbility(ch);
-            const auto = [p.classe, p.especie, p.origem && `De ${p.origem}`, p.fraqueza && `Fraqueza: ${p.fraqueza}`]
-                .concat((ch.abilities || []).filter(a => a && a.name && a !== ult).slice(0, 2).map(a => String(a.name).replace(/^[\s·•\-–—]+/, '')))
-                .filter(Boolean);
+            const formUlt = toForm && Array.isArray(toForm.abilities) ? toForm.abilities.find(a => a && a.name && a.type === 'ultimate') : null;
+            const ult = formUlt || Codex.mainAbility(ch);
+            // frases automáticas: a forma fala primeiro (descrição curta e habilidades novas), depois a ficha
+            const shortDesc = self ? (String(self.description || '').match(/^[^.!?]*[.!?]?/) || [''])[0].trim() : '';
+            const auto = [
+                shortDesc.length <= 70 && shortDesc,
+                ...(self && Array.isArray(self.abilities) ? self.abilities.filter(a => a && a.name && a !== ult).slice(0, 2).map(a => clean(a.name)) : []),
+                p.classe, p.especie, p.origem && `De ${p.origem}`, p.fraqueza && `Fraqueza: ${p.fraqueza}`,
+                ...(ch.abilities || []).filter(a => a && a.name && a !== ult).slice(0, 2).map(a => clean(a.name))
+            ].filter(Boolean).slice(0, 6);
             const own = (Array.isArray(op.lines) ? op.lines : []).map(s => String(s || '').trim()).filter(Boolean);
-            const baseRank = Codex.rankOf(base.stats, base.uniqueStats, base.rank);
-            const finRank = Codex.rankOf(fin.stats, fin.uniqueStats, fin.rank);
+            const fromRank = Codex.rankOf(fromView.stats, fromView.uniqueStats, fromView.rank);
+            const toRank = Codex.rankOf(toView.stats, toView.uniqueStats, toView.rank);
             const title = String(t.title || '').trim(), artist = String(t.artist || '').trim();
             const credits = [
                 (title || artist) && `Tema: ${title || 'sem nome'}${artist ? ' — ' + artist : ''}`,
+                self && `Forma: ${self.name}`,
                 el && `Elemento: ${el.icon} ${el.label}`,
-                `Raridade: ${rarityLabel(ch.rarity)}`,
+                `Raridade: ${rarityLabel(view.rarity)}`,
                 p.alinhamento && `Alinhamento: ${p.alinhamento}`,
                 p.escala && `Escala: ${p.escala}`,
                 'Produção: Character Codex'
             ].filter(Boolean);
-            const formFocus = last ? (last.imageFocus || (last.image ? '' : ch.imageFocus)) : '';
-            if (hasMusic) restartThemeForOpening(ch, start);
+            const charName = String(ch.shortName || ch.name).trim();
+            const player = self ? { id: ch.id, name: ch.name, emoji: ch.emoji, image: view.image, theme: view.theme } : ch;
+            if (hasMusic) restartThemeForOpening(player, start);
             Codex.Opening.play({
-                name: ch.name.trim(),
-                title: String(ch.shortName || ch.name).trim(),
-                subtitle: [el && `${el.icon} ${el.label}`, rarityLabel(ch.rarity)].filter(Boolean).join('  ·  '),
+                name: self ? self.name.trim() : ch.name.trim(),
+                title: self ? self.name.trim() : charName,
+                subtitle: self
+                    ? [charName, rarityLabel(view.rarity)].filter(Boolean).join('  ·  ')
+                    : [el && `${el.icon} ${el.label}`, rarityLabel(ch.rarity)].filter(Boolean).join('  ·  '),
                 song: title ? `${title}${artist ? ' — ' + artist : ''}` : '',
                 emoji: ch.emoji || (el && el.icon) || '✦',
                 element: ch.element || '',
-                color: viewColor(base),
-                style: op.style || '',
-                character: ch,
+                color: viewColor(fromView),
+                // forma sem estilo próprio usa o da base
+                style: op.style || (self ? baseOp.style || '' : ''),
+                character: Object.assign({}, ch, { rarity: view.rarity }),
                 lines: own.length ? own : auto,
                 credits,
                 ultimate: ult ? {
-                    name: String(ult.name).replace(/^[\s·•\-–—]+/, ''),
+                    name: clean(ult.name),
                     kicker: ult.type === 'ultimate' ? 'Ultimate' : 'Golpe especial',
-                    fromForm: Boolean(last && Array.isArray(last.abilities) && last.abilities.includes(ult))
+                    fromForm: Boolean(formUlt)
                 } : null,
-                baseImages: imgs(ch.image, ch.imageFocus, ch.gallery),
-                form: last ? {
-                    name: last.name, images: imgs(last.image || ch.image, formFocus, last.gallery), color: viewColor(fin),
-                    rarity: fin.rarity, rankFrom: baseRank.rank, rankTo: finRank.rank
+                baseImages: imagesOf(fromForm),
+                form: toForm ? {
+                    name: toForm.name, images: imagesOf(toForm), color: viewColor(toView),
+                    rarity: toView.rarity, rankFrom: fromRank.rank, rankTo: toRank.rank
                 } : null,
-                finale: { image: fin.image || ch.image || '', focus: last ? formFocus : (ch.imageFocus || ''), rank: finRank, power: Codex.powerOf(fin.stats, fin.uniqueStats), label: last ? last.name : rarityLabel(ch.rarity) },
+                finale: {
+                    image: toView.image || ch.image || '', focus: focusOf(toForm), rank: toRank,
+                    power: Codex.powerOf(toView.stats, toView.uniqueStats),
+                    label: self ? charName : (toForm ? toForm.name : rarityLabel(ch.rarity))
+                },
                 transformAt: toOpening(op.transformAt),
                 rankAt: toOpening(op.rankAt),
                 beat: period ? { period, first } : null,
                 getTime: hasMusic ? () => { const s = themeSongTime(); return s === null ? null : s - start; } : null,
                 hasMusic,
-                onReplay: () => { if (hasMusic) restartThemeForOpening(ch, start); },
+                onReplay: () => { if (hasMusic) restartThemeForOpening(player, start); },
                 returnFocus: btn
             });
         }
