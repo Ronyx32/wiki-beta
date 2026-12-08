@@ -4200,7 +4200,7 @@
                     <div class="idea-chips">
                         ${c.items.length ? c.items.map(({ emoji, name }) => {
                             const isUsed = used.has(name.toLowerCase());
-                            return `<button type="button" class="idea-chip" data-action="add-unique-idea" data-emoji="${escapeHtml(emoji)}" data-name="${escapeHtml(name)}" data-cat="${escapeHtml(c.name)}" ${isUsed || full ? 'disabled' : ''} aria-pressed="${isUsed}"><span aria-hidden="true">${escapeHtml(emoji)}</span> ${escapeHtml(name)}</button>`;
+                            return `<button type="button" class="idea-chip" data-action="add-unique-idea" data-idea-emoji="${escapeHtml(emoji)}" data-name="${escapeHtml(name)}" data-cat="${escapeHtml(c.name)}" ${isUsed || full ? 'disabled' : ''} aria-pressed="${isUsed}"><span aria-hidden="true">${escapeHtml(emoji)}</span> ${escapeHtml(name)}</button>`;
                         }).join('') : '<span class="field-hint">Sem atributos ainda.</span>'}
                     </div>
                 </div>`).join('') : '<p class="field-hint">Nenhuma categoria. Crie na tela inicial → aba <b>Atributos</b>.</p>')
@@ -4863,7 +4863,7 @@
                 return;
             }
 
-            const emoji = e.target.closest('[data-emoji]');
+            const emoji = e.target.closest('.emoji-pick[data-emoji]');
             if (emoji) {
                 state.emoji = emoji.dataset.emoji;
                 $('#f-emoji').value = state.emoji;
@@ -5015,7 +5015,7 @@
                     if (state.uniqueStats.length >= MAX_UNIQUE_STATS) break;
                     const name = btn.dataset.name;
                     if (state.uniqueStats.some(u => u.name.trim().toLowerCase() === name.toLowerCase())) break;
-                    state.uniqueStats.push({ name, emoji: btn.dataset.emoji, value: 50, category: btn.dataset.cat || '' });
+                    state.uniqueStats.push({ name, emoji: btn.dataset.ideaEmoji, value: 50, category: btn.dataset.cat || '' });
                     renderUniqueStats();
                     focusLast(`#unique-num-${state.uniqueStats.length - 1}`);
                     break;
