@@ -271,6 +271,8 @@
                 rarity: (form && form.rarity) || base.rarity,
                 stats: form && form.stats ? Object.assign({}, base.stats, form.stats) : base.stats,
                 uniqueStats: Codex.uniqueStatsFor(base.uniqueStats, form),
+                // rank escolhido no editor (vazio = pela média)
+                rank: form ? (form.rank || '') : (base.rank || ''),
                 description: form ? (form.description || '') : '',
                 aura: (form && form.aura) || '',
                 theme: ownTheme || base.theme,
@@ -566,10 +568,10 @@
             modalRarity.textContent = rarityLabel(view.rarity);
             modalRarity.className = `rarity-badge rarity-${view.rarity}`;
             const uniq = view.uniqueStats;
-            const rank = Codex.rankOf(view.stats, uniq);
+            const rank = Codex.rankOf(view.stats, uniq, view.rank);
             const rankEl = document.getElementById('modalRank');
             rankEl.style.setProperty('--rank-color', rank.color);
-            rankEl.innerHTML = `<b>${rank.rank}</b> Rank · Poder <b>${Codex.powerOf(view.stats, uniq)}</b>`;
+            rankEl.innerHTML = `<b>${rank.rank}</b> Rank · Poder <b>${Codex.powerText(view.stats, uniq, view.rank)}</b>`;
         }
 
         function openCharacter(id) {
@@ -670,8 +672,8 @@
                     rarity: target.rarity,
                     image: target.image ? lightSrc(target.image) : '',
                     emoji: currentCharacter.emoji,
-                    rankFrom: Codex.rankOf(prevView.stats, prevView.uniqueStats).rank,
-                    rankTo: Codex.rankOf(target.stats, target.uniqueStats).rank,
+                    rankFrom: Codex.rankOf(prevView.stats, prevView.uniqueStats, prevView.rank).rank,
+                    rankTo: Codex.rankOf(target.stats, target.uniqueStats, target.rank).rank,
                     unlocked: goingUp ? target.newAbilities.map(a => a.name) : [],
                     quick: index === 0,
                     onPeak: apply

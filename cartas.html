@@ -129,14 +129,14 @@
                 const forms = (Array.isArray(c.forms) ? c.forms : []).filter(f => f && f.name);
                 // nextKey / nextForm: a próxima forma da linha (para "Evoluir" e o verso da carta)
                 list.push(Object.assign({}, base, {
-                    key: String(c.id), form: '', image: c.image, focus: Codex.focusXY(c), rarity: c.rarity, stats: c.stats || {},
+                    key: String(c.id), form: '', image: c.image, focus: Codex.focusXY(c), rarity: c.rarity, stats: c.stats || {}, chosenRank: c.rank || '',
                     nextKey: forms.length ? `${c.id}-1` : '', nextForm: forms.length ? forms[0].name : ''
                 }));
                 forms.forEach((f, i) => {
                     list.push(Object.assign({}, base, {
                         key: `${c.id}-${i + 1}`, form: f.name, image: f.image || c.image, focus: Codex.focusXY(f.image ? f : c),
                         rarity: f.rarity || c.rarity, stats: Object.assign({}, c.stats || {}, f.stats || {}),
-                        uniqueStats: Codex.uniqueStatsFor(c.uniqueStats, f),
+                        uniqueStats: Codex.uniqueStatsFor(c.uniqueStats, f), chosenRank: f.rank || '',
                         nextKey: forms[i + 1] ? `${c.id}-${i + 2}` : '', nextForm: forms[i + 1] ? forms[i + 1].name : ''
                     }));
                 });
@@ -144,7 +144,8 @@
             list.forEach((card, i) => {
                 card.number = i + 1;
                 card.power = Codex.powerOf(card.stats, card.uniqueStats);
-                card.rank = Codex.rankOf(card.stats, card.uniqueStats);
+                card.rank = Codex.rankOf(card.stats, card.uniqueStats, card.chosenRank);
+                card.powerText = card.rank.hidden ? '???' : String(card.power);
                 card.thumb = Codex.thumbFor(card.image);
             });
             return list;
@@ -173,7 +174,7 @@
                 ? `<img src="${escapeHtml(src)}" data-full="${escapeHtml(card.image)}" style="object-position: ${card.focus.x}% ${card.focus.y}%" alt="" ${big ? '' : 'loading="lazy" decoding="async"'} draggable="false"
                      onerror="if (this.dataset.full && !this.src.endsWith(this.dataset.full.replace('./',''))) { this.src = this.dataset.full; } else { this.replaceWith(document.createTextNode('${escapeHtml(card.emoji)}')); }">`
                 : `<span aria-hidden="true">${escapeHtml(card.emoji)}</span>`;
-            const label = `${card.fullName}${card.form ? ', forma ' + card.form : ''}, ${r.label}, rank ${card.rank.rank}, poder ${card.power}`;
+            const label = `${card.fullName}${card.form ? ', forma ' + card.form : ''}, ${r.label}, rank ${card.rank.rank}, poder ${card.powerText}`;
             return `
             <div class="tcg${special ? ' is-special' : ''}${card.image ? ' has-art' : ''}" role="button" tabindex="0" data-key="${escapeHtml(card.key)}" data-rarity="${escapeHtml(card.rarity)}"
                 style="--rc: ${r.color}; --rank-color: ${card.rank.color}; --i: ${i}" aria-label="${escapeHtml(label)}">
@@ -194,7 +195,7 @@
                             ${card.ability ? `<span class="tcg-ability"><span aria-hidden="true">${TYPE_ICON[card.ability.type] || '✨'}</span><span>${escapeHtml(card.ability.name)}</span></span>` : ''}
                             <span class="tcg-stats">
                                 ${top4.map(s => `<span class="tcg-stat"><span aria-hidden="true">${s.icon}</span><b>${Number(card.stats[s.key]) || 0}</b></span>`).join('')}
-                                <span class="tcg-power"><small>PODER</small><b>${card.power}</b></span>
+                                <span class="tcg-power"><small>PODER</small><b>${card.powerText}</b></span>
                             </span>
                             <span class="tcg-foot"><span>#${String(card.number).padStart(3, '0')}/${String(cards.length).padStart(3, '0')}</span><span>CHARACTER CODEX</span></span>
                         </span>
@@ -206,7 +207,7 @@
                         <span class="tcg-back-panel">
                             <span class="tcg-emblem">⚔️</span>
                             <h3>${escapeHtml(card.fullName)}${card.form ? ` · ${escapeHtml(card.form)}` : ''}</h3>
-                            <span class="tcg-back-rank">Rank <b>${card.rank.rank}</b> · Poder <b>${card.power}</b></span>
+                            <span class="tcg-back-rank">Rank <b>${card.rank.rank}</b> · Poder <b>${card.powerText}</b></span>
                             ${card.nextForm ? `<span class="tcg-evolves">⚡ Evolui para: ${escapeHtml(card.nextForm)}</span>` : ''}
                             <span class="tcg-bars">${Codex.STATS.map(s => {
                                 const v = Math.max(0, Math.min(100, Number(card.stats[s.key]) || 0));
@@ -757,7 +758,7 @@
             ctx.fillText('PODER', W - 140, sy - 2);
             ctx.fillStyle = '#fff';
             ctx.font = "800 38px Sora, 'Segoe UI', sans-serif";
-            ctx.fillText(String(card.power), W - 140, sy + 40);
+            ctx.fillText(card.powerText, W - 140, sy + 40);
             ctx.textAlign = 'left';
 
             // rodapé
@@ -833,7 +834,7 @@
             ctx.fillText(card.fullName + (card.form ? ` · ${card.form}` : ''), W / 2, 300);
             ctx.font = "600 26px 'Segoe UI', sans-serif";
             ctx.fillStyle = '#b9bdd0';
-            ctx.fillText(`Rank ${card.rank.rank} · Poder ${card.power}`, W / 2, 345);
+            ctx.fillText(`Rank ${card.rank.rank} · Poder ${card.powerText}`, W / 2, 345);
             ctx.textAlign = 'left';
             // barras
             Codex.STATS.forEach((s, i) => {

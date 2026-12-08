@@ -1402,6 +1402,11 @@
                         </details>
                         <div id="uniqueDatalists"></div>
                     </div>
+                    <div class="panel unique-panel">
+                        <h3 class="unique-title"><label for="rankPick">🏅 Rank</label></h3>
+                        <p class="field-hint" style="margin: 0 0 10px;">Deixe no <b>Automático</b> para o rank sair da média dos atributos, ou escolha o rank que quiser. O Poder continua sendo a soma (com <b>???</b> ele também fica escondido).</p>
+                        <select id="rankPick" data-bind-rank="base"></select>
+                    </div>
                 </section>
 
                 <!-- 4. Formas -->
@@ -1726,6 +1731,34 @@
             return clampStat(u.value);
         }
         function formUniqueList(s, fi) { return namedUniques(s).map(u => ({ name: u.name, value: formUniqueValue(s, fi, u) })); }
+        // Rank: vazio = pela média; ou um rank escolhido (inclusive "???", que esconde rank e poder)
+        function autoRankText(stats, uniques) {
+            const n = STATS.length + (uniques || []).filter(u => u && String(u.name || '').trim()).length;
+            const avg = Math.round(Codex.powerOf(stats, uniques) / n * 10) / 10;
+            return `${Codex.rankOf(stats, uniques).rank} (média ${String(avg).replace('.', ',')})`;
+        }
+        function rankOptions(selected, autoId, autoText) {
+            const all = Codex.RANKS.map(r => [r.rank, `${r.rank}${r.label ? ' — ' + r.label : ''} (média ${r.min}+)`])
+                .concat(Codex.SPECIAL_RANKS.map(r => [r.rank, `${r.rank} — ${r.label} (esconde o rank e o poder)`]));
+            if (selected && !all.some(([k]) => k === selected)) all.push([selected, selected]);
+            return `<option value="" id="${autoId}" ${!selected ? 'selected' : ''}>Automático — pela média: ${escapeHtml(autoText)}</option>` +
+                `<optgroup label="Escolher o rank">` +
+                all.map(([k, l]) => `<option value="${escapeHtml(k)}" ${selected === k ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('') +
+                `</optgroup>`;
+        }
+        function renderRankPick() {
+            const sel = $('#rankPick');
+            if (!sel) return;
+            sel.innerHTML = rankOptions(state.rank || '', 'rankAutoOpt', autoRankText(state.stats, state.uniqueStats));
+        }
+        function updateRankHints() {
+            const base = $('#rankAutoOpt');
+            if (base) base.textContent = `Automático — pela média: ${autoRankText(state.stats, state.uniqueStats)}`;
+            (state.forms || []).forEach((f, i) => {
+                const o = $(`#form-rank-auto-${i}`);
+                if (o) o.textContent = `Automático — pela média: ${autoRankText(f.stats, formUniqueList(state, i))}`;
+            });
+        }
         // Categorias editáveis (aba "Atributos"): ficam em attributes.json e valem para todos os personagens
         const ATTR_PATH = 'attributes.json';
         const MAX_ATTR_CATEGORIES = 20;
@@ -1872,6 +1905,7 @@
                 cutMask: '',
                 stats: Object.fromEntries(STATS.map(([k]) => [k, 50])),
                 uniqueStats: [],
+                rank: '',
                 profile: blankProfile(),
                 story: [{ title: 'Origem', text: '' }],
                 abilities: [],
@@ -1963,7 +1997,7 @@
         }
 
         function characterToState(ch) {
-            const known = ['id', 'name', 'rarity', 'image', 'imageFocus', 'element', 'eyes', 'windMask', 'cutMask', 'emoji', 'stats', 'uniqueStats', 'profile', 'story', 'relationships', 'abilities', 'theme', 'gallery', 'forms', 'place', 'faction', 'items', 'shortName', 'cardBack'];
+            const known = ['id', 'name', 'rarity', 'image', 'imageFocus', 'element', 'eyes', 'windMask', 'cutMask', 'emoji', 'stats', 'uniqueStats', 'rank', 'profile', 'story', 'relationships', 'abilities', 'theme', 'gallery', 'forms', 'place', 'faction', 'items', 'shortName', 'cardBack'];
             const extra = Object.fromEntries(Object.entries(ch).filter(([k]) => !known.includes(k)));
             return {
                 id: ch.id,
@@ -1979,6 +2013,7 @@
                 windMask: typeof ch.windMask === 'string' ? ch.windMask : '',
                 cutMask: typeof ch.cutMask === 'string' ? ch.cutMask : '',
                 stats: Object.fromEntries(STATS.map(([k]) => [k, clampStat(ch.stats && ch.stats[k])])),
+                rank: typeof ch.rank === 'string' ? ch.rank : '',
                 uniqueStats: (Array.isArray(ch.uniqueStats) ? ch.uniqueStats : [])
                     .filter(u => u && u.name)
                     .slice(0, MAX_UNIQUE_STATS)
@@ -1999,6 +2034,7 @@
                     rarity: f.rarity || '',
                     description: f.description || '',
                     stats: Object.fromEntries(STATS.map(([k]) => [k, clampStat(f.stats && f.stats[k] !== undefined ? f.stats[k] : (ch.stats && ch.stats[k]))])),
+                    rank: typeof f.rank === 'string' ? f.rank : '',
                     uniqueValues: f.uniqueValues && typeof f.uniqueValues === 'object'
                         ? Object.fromEntries(Object.entries(f.uniqueValues).filter(([k, v]) => k && Number.isFinite(Number(v))).map(([k, v]) => [k, clampStat(v)]))
                         : {},
@@ -2054,6 +2090,7 @@
                 emoji: s.emoji.trim() || '👤',
                 stats: Object.fromEntries(STATS.map(([k]) => [k, clampStat(s.stats[k])])),
                 // atributos únicos: somam no Poder e entram na média do Rank
+                rank: s.rank || undefined,
                 uniqueStats: (s.uniqueStats || []).filter(u => u.name.trim()).length
                     ? s.uniqueStats.filter(u => u.name.trim()).slice(0, MAX_UNIQUE_STATS).map(u => {
                         const out = { name: u.name.trim(), value: clampStat(u.value) };
@@ -2096,6 +2133,7 @@
                         if (f.image.kind === 'upload') out.image = f.image.dataUrl; // trocado pelo arquivo ao salvar
                         else if (f.image.kind !== 'none' && f.image.src) out.image = f.image.src;
                         if (f.aura) out.aura = f.aura;
+                        if (f.rank) out.rank = f.rank;
                         const ft = themeFromState({ youtube: f.themeYt || '', title: f.themeTitle || '', artist: f.themeArtist || '', start: '', bpm: f.themeBpm || '', beatOffset: f.themeOffset || '', audio: f.themeAudio });
                         if (ft) out.theme = ft;
                         const abs = (f.abilities || []).filter(a => a.name.trim()).map(a => {
@@ -4030,6 +4068,10 @@
                             }).join('')}
                         </div>
                     </div>` : ''}
+                    <div class="field-block">
+                        <label class="field-label" for="form-rank-${i}">🏅 Rank nesta forma</label>
+                        <select id="form-rank-${i}" data-form="${i}" data-field="rank">${rankOptions(f.rank || '', `form-rank-auto-${i}`, autoRankText(f.stats, formUniqueList(state, i)))}</select>
+                    </div>
                     <details class="form-extra" ${f.aura || f.themeYt || audioSrcOf(f.themeAudio) || (f.abilities || []).length || (f.gallery || []).length ? 'open' : ''}>
                         <summary>✨ Identidade da forma <span class="opt">(aura, música, habilidades e fotos)</span></summary>
                         <div class="field-block">
@@ -4217,6 +4259,7 @@
             drawMiniRadar();
             renderProfile();
             renderUniqueStats();
+            renderRankPick();
         }
 
         function renderProfile() {
@@ -4527,6 +4570,7 @@
                 ['Imagem principal', state.image.kind !== 'none', state.image.kind === 'upload' ? 'Nova foto' : state.image.kind === 'none' ? 'Usará o emoji' : 'OK', 2],
                 ['Galeria', state.gallery.length > 0, state.gallery.length ? `${state.gallery.length} foto(s)` : 'Sem fotos extras', 2],
                 ['Perfil', Boolean(ch.profile), ch.profile ? `${Object.keys(ch.profile).length} de ${PROFILE_FIELDS.length} campos` : 'Vazio (opcional)', 3],
+                ['Rank', true, ch.rank ? `${ch.rank} (escolhido)` : `${Codex.rankOf(ch.stats, ch.uniqueStats).rank} (pela média)`, 3],
                 ['Atributos únicos', (ch.uniqueStats || []).length > 0, (ch.uniqueStats || []).length ? `${ch.uniqueStats.length}` : 'Nenhum (opcional)', 3],
                 ['Formas', (ch.forms || []).length > 0, (ch.forms || []).length ? (ch.forms || []).map(f => f.name).join(', ') : 'Só a base', 4],
                 ['História', storyParts > 0, storyParts ? `${storyParts} parte(s)` : 'Vazia', 5],
@@ -4897,10 +4941,13 @@
                         renderUniqueIdeas();
                     }
                 }
+            } else if (t.dataset.bindRank) {
+                state.rank = t.value;
             } else if (t.dataset.profile) {
                 if (!state.profile || typeof state.profile !== 'object') state.profile = blankProfile();
                 state.profile[t.dataset.profile] = t.value;
             }
+            updateRankHints();
             saveDraft();
         });
 
@@ -5135,7 +5182,7 @@
                         stats: { ...(state.forms.length ? state.forms[state.forms.length - 1].stats : state.stats) },
                         image: { kind: 'none', src: '', dataUrl: '', ext: 'jpg' },
                         aura: '', themeYt: '', themeTitle: '', themeArtist: '', themeBpm: '', themeOffset: '', themeAudio: { kind: 'none', src: '', audioData: '', ext: 'mp3', name: '', size: 0 }, abilities: [], gallery: [],
-                        uniqueValues: {}
+                        uniqueValues: {}, rank: ''
                     });
                     renderForms();
                     focusLast('[data-form][data-field="name"]');
@@ -5193,8 +5240,8 @@
                         rarity: f.rarity || state.rarity,
                         image: img || '',
                         emoji: state.emoji,
-                        rankFrom: Codex.rankOf(prev, i > 0 ? formUniqueList(state, i - 1) : state.uniqueStats).rank,
-                        rankTo: Codex.rankOf(f.stats, formUniqueList(state, i)).rank,
+                        rankFrom: Codex.rankOf(prev, i > 0 ? formUniqueList(state, i - 1) : state.uniqueStats, i > 0 ? state.forms[i - 1].rank : state.rank).rank,
+                        rankTo: Codex.rankOf(f.stats, formUniqueList(state, i), f.rank).rank,
                         unlocked: (f.abilities || []).map(a => a.name.trim()).filter(Boolean)
                     }).then(() => btn.focus({ preventScroll: true }));
                     if (Codex.reducedMotion.matches) alert('A prévia está desligada porque o aparelho pede menos movimento.');

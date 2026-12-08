@@ -227,15 +227,27 @@
 
     // ===== Poder total e Rank =====
     // Poder = soma dos 6 atributos + atributos únicos; Rank = média de todos eles
+    // (ou o rank escolhido no editor, guardado em "rank")
     const RANKS = [
+        { min: 100, rank: 'Ω', label: 'Ômega', color: '#7df9ff' },
+        { min: 98, rank: 'EX', label: 'Fora da escala', color: '#ff3355' },
         { min: 95, rank: 'SSS', color: '#ff4fd8' },
         { min: 90, rank: 'SS', color: '#ff9800' },
         { min: 80, rank: 'S', color: '#ffd36b' },
         { min: 65, rank: 'A', color: '#4ecdc4' },
         { min: 50, rank: 'B', color: '#45b7d1' },
         { min: 35, rank: 'C', color: '#9ca3af' },
-        { min: 0, rank: 'D', color: '#6b7280' }
+        { min: 20, rank: 'D', color: '#6b7280' },
+        { min: 10, rank: 'E', color: '#8a7f76' },
+        { min: 0, rank: 'F', color: '#6f6259' }
     ];
+    // Só escolhendo no editor: esconde o rank e o poder
+    const SPECIAL_RANKS = [
+        { rank: '???', label: 'Desconhecido', color: '#a78bfa', hidden: true }
+    ];
+    function rankByKey(key) {
+        return RANKS.concat(SPECIAL_RANKS).find(r => r.rank === key) || null;
+    }
     function uniqueValues(uniqueStats) {
         return (Array.isArray(uniqueStats) ? uniqueStats : [])
             .filter(u => u && String(u.name || '').trim())
@@ -256,9 +268,15 @@
             return key && own[key] !== undefined ? Object.assign({}, u, { value: own[key] }) : u;
         });
     }
-    function rankOf(stats, uniqueStats) {
+    function rankOf(stats, uniqueStats, chosen) {
+        const pick = chosen ? rankByKey(chosen) : null;
+        if (pick) return pick;
         const avg = powerOf(stats, uniqueStats) / (STATS.length + uniqueValues(uniqueStats).length);
-        return RANKS.find(r => avg >= r.min);
+        return RANKS.find(r => avg >= r.min) || RANKS[RANKS.length - 1];
+    }
+    // Texto do poder: "???" quando o rank esconde
+    function powerText(stats, uniqueStats, chosen) {
+        return rankOf(stats, uniqueStats, chosen).hidden ? '???' : String(powerOf(stats, uniqueStats));
     }
 
     // Habilidade de destaque: a ultimate, ou a primeira
@@ -689,14 +707,14 @@
     }
 
     window.Codex = {
-        RARITIES, RARITY_ORDER, WORLD_TYPES, STATS, RANKS, CARD_BACKS,
+        RARITIES, RARITY_ORDER, WORLD_TYPES, STATS, RANKS, SPECIAL_RANKS, CARD_BACKS,
         reducedMotion,
         escapeHtml, rarity, hexToRgba, slugify, paragraphs,
         emptyWorld, normalizeWorld, loadJSON, loadWorld,
         typeOf, findEntity, characterLinks, charactersLinkedTo,
         entityUrl, characterUrl,
         renderNav, rarityFx, transformFx,
-        powerOf, rankOf, uniqueStatsFor, mainAbility, thumbFor, hdFor, tinyFor, focusXY, focusOf, photoZoom
+        powerOf, rankOf, rankByKey, powerText, uniqueStatsFor, mainAbility, thumbFor, hdFor, tinyFor, focusXY, focusOf, photoZoom
     };
 
     startSky();
