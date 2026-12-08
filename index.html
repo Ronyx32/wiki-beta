@@ -270,6 +270,7 @@
                 cutMask: form && form.image ? '' : (base.cutMask || ''),
                 rarity: (form && form.rarity) || base.rarity,
                 stats: form && form.stats ? Object.assign({}, base.stats, form.stats) : base.stats,
+                uniqueStats: Codex.uniqueStatsFor(base.uniqueStats, form),
                 description: form ? (form.description || '') : '',
                 aura: (form && form.aura) || '',
                 theme: ownTheme || base.theme,
@@ -564,7 +565,7 @@
             const modalRarity = document.getElementById('modalRarity');
             modalRarity.textContent = rarityLabel(view.rarity);
             modalRarity.className = `rarity-badge rarity-${view.rarity}`;
-            const uniq = currentCharacter.uniqueStats;
+            const uniq = view.uniqueStats;
             const rank = Codex.rankOf(view.stats, uniq);
             const rankEl = document.getElementById('modalRank');
             rankEl.style.setProperty('--rank-color', rank.color);
@@ -669,8 +670,8 @@
                     rarity: target.rarity,
                     image: target.image ? lightSrc(target.image) : '',
                     emoji: currentCharacter.emoji,
-                    rankFrom: Codex.rankOf(prevView.stats, currentCharacter.uniqueStats).rank,
-                    rankTo: Codex.rankOf(target.stats, currentCharacter.uniqueStats).rank,
+                    rankFrom: Codex.rankOf(prevView.stats, prevView.uniqueStats).rank,
+                    rankTo: Codex.rankOf(target.stats, target.uniqueStats).rank,
                     unlocked: goingUp ? target.newAbilities.map(a => a.name) : [],
                     quick: index === 0,
                     onPeak: apply
@@ -872,7 +873,7 @@
         function renderUniqueStats() {
             const section = document.getElementById('uniqueStats');
             const grid = document.getElementById('uniqueStatsGrid');
-            const list = (Array.isArray(currentCharacter.uniqueStats) ? currentCharacter.uniqueStats : [])
+            const list = (Array.isArray(currentView().uniqueStats) ? currentView().uniqueStats : [])
                 .filter(u => u && String(u.name || '').trim())
                 .slice(0, 8);
             if (!list.length) { section.hidden = true; grid.innerHTML = ''; return; }

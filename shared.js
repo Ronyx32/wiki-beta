@@ -246,6 +246,16 @@
         const base = STATS.reduce((sum, s) => sum + (Number(stats && stats[s.key]) || 0), 0);
         return base + uniqueValues(uniqueStats).reduce((sum, v) => sum + v, 0);
     }
+    // Atributos únicos numa forma: a forma pode ter valores próprios em "uniqueValues" ({ nome: valor })
+    function uniqueStatsFor(uniqueStats, form) {
+        const list = Array.isArray(uniqueStats) ? uniqueStats : [];
+        const own = form && form.uniqueValues && typeof form.uniqueValues === 'object' ? form.uniqueValues : null;
+        if (!own) return list;
+        return list.map(u => {
+            const key = u && String(u.name || '').trim();
+            return key && own[key] !== undefined ? Object.assign({}, u, { value: own[key] }) : u;
+        });
+    }
     function rankOf(stats, uniqueStats) {
         const avg = powerOf(stats, uniqueStats) / (STATS.length + uniqueValues(uniqueStats).length);
         return RANKS.find(r => avg >= r.min);
@@ -686,7 +696,7 @@
         typeOf, findEntity, characterLinks, charactersLinkedTo,
         entityUrl, characterUrl,
         renderNav, rarityFx, transformFx,
-        powerOf, rankOf, mainAbility, thumbFor, hdFor, tinyFor, focusXY, focusOf, photoZoom
+        powerOf, rankOf, uniqueStatsFor, mainAbility, thumbFor, hdFor, tinyFor, focusXY, focusOf, photoZoom
     };
 
     startSky();

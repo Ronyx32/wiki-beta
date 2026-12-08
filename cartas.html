@@ -136,6 +136,7 @@
                     list.push(Object.assign({}, base, {
                         key: `${c.id}-${i + 1}`, form: f.name, image: f.image || c.image, focus: Codex.focusXY(f.image ? f : c),
                         rarity: f.rarity || c.rarity, stats: Object.assign({}, c.stats || {}, f.stats || {}),
+                        uniqueStats: Codex.uniqueStatsFor(c.uniqueStats, f),
                         nextKey: forms[i + 1] ? `${c.id}-${i + 2}` : '', nextForm: forms[i + 1] ? forms[i + 1].name : ''
                     }));
                 });
