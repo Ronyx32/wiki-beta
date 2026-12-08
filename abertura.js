@@ -87,11 +87,14 @@
         if (lines.length) {
             const from = INTRO_END + 1.2, to = finalAt - 2.5;
             const step = (to - from) / lines.length;
-            lines.forEach((_, i) => {
-                let at = from + step * i + step * 0.25;
-                if (ultAt !== null && at + LINE_LEN > ultAt - 0.3 && at < ultAt + ULT_LEN + 0.3) at = ultAt + ULT_LEN + 0.4;
-                if (transformAt !== null && at < transformAt + 2 && at + LINE_LEN > transformAt - 0.3) at = transformAt + 2;
-                if (at + LINE_LEN < finalAt - 0.5) lineTimes.push({ at, text: lines[i] });
+            let cursor = from; // uma frase nunca encavala na outra
+            lines.forEach((text, i) => {
+                let at = Math.max(from + step * i + step * 0.25, cursor);
+                for (let k = 0; k < 2; k++) {
+                    if (ultAt !== null && at + LINE_LEN > ultAt - 0.3 && at < ultAt + ULT_LEN + 0.3) at = ultAt + ULT_LEN + 0.4;
+                    if (transformAt !== null && at < transformAt + 2 && at + LINE_LEN > transformAt - 0.3) at = transformAt + 2;
+                }
+                if (at + LINE_LEN < finalAt - 0.5) { lineTimes.push({ at, text }); cursor = at + LINE_LEN + 0.3; }
             });
         }
         const credits = (o.credits || []).filter(Boolean);
