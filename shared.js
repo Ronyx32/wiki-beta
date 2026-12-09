@@ -536,7 +536,8 @@ void main() {
     if (uIris > 0.001) {
         float e = r - uIris + (noise(vec2(ang * 34.0, uT * 0.9)) - 0.5) * 0.09 * min(uIris, 1.0);
         float fill = 1.0 - smoothstep(-0.01, 0.01, e);
-        vec3 ic = mix(uCol * 1.1 + 0.28, uCol * 0.55, clamp(r / 1.1, 0.0, 1.0));
+        vec3 ic = mix(uCol * 1.1 + 0.28, uCol * 0.5, clamp(r / 1.1, 0.0, 1.0));
+        ic *= 0.82 + 0.36 * noise(vec2(ang * 70.0, r * 4.0 - uT * 0.35));
         o = mix(o, vec4(ic, 1.0), fill);
         float rim = (1.0 - smoothstep(0.0, 0.035, abs(e))) * step(uIris, 1.6);
         o = mix(o, vec4(1.0), rim * 0.85);

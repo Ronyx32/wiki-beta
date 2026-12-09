@@ -1,5 +1,7 @@
 /* 🎬 Modo Abertura: uma abertura de anime montada na hora com a ficha do personagem.
    Toda a animação é feita pelo Motion (vendor/motion.js): molas, máscaras, cortinas e letras em sequência.
+   Os efeitos de impacto (linhas de mangá, impact frame, onda de choque, íris de energia) são desenhados em WebGL
+   pelo palco de impacto do shared.js, e quem anima os números dele também é o Motion.
    Linguagem de cinema: faixas pretas, câmera que mira no rosto, cortes na batida, carga antes dos clímax,
    golpe especial, transformação e um final em pôster.
    Quem chama (index.html) entrega os dados prontos e o relógio da música; aqui só tem a animação. */
@@ -262,6 +264,16 @@
         };
         grab();
 
+        // ---------- palco de impacto (WebGL) ----------
+        let fx = null, U = null, glBusy = false;
+        const mountGL = () => {
+            if (fx) fx.destroy();
+            fx = !calm && Codex.impactGL ? Codex.impactGL(el, { color: o.color, before: R.line }) : null;
+            U = fx ? fx.u : null;
+            glBusy = false;
+        };
+        mountGL();
+
         // ---------- Motion ----------
         let M = null;
         const live = new Set();
@@ -296,6 +308,27 @@
             });
         }
         const after = (c, fn) => Promise.resolve(c).catch(() => {}).then(fn);
+        // anima os números do palco de impacto
+        const AU = (kf, opts) => (U && M && M !== NO_MOTION ? track(M.animate(U, kf, opts)) : null);
+        // espera um pouco, mas só se o palco ainda for o mesmo (repetir/fechar cancela)
+        const lateGL = (s, fn) => { const f = fx; setTimeout(() => { if (f && f === fx && active && active.el === el) fn(); }, s * 1000); };
+        const opColor = () => el.style.getPropertyValue('--op-color') || o.color;
+        // impact frame: a imagem toma a tela em preto e branco chapado, com linhas de mangá, e inverte uma vez
+        function impactFrame(shot, len) {
+            fx.color(opColor());
+            fx.image(shot && shot.src, shot);
+            fx.reset({ cx: 0.5, cy: 0.47, img: 1, impact: 1, lines: 1, inner: 0.16, zoom: 0.5, imgScale: 1.28 });
+            AU({ imgScale: [1.28, 1.06] }, { duration: len, ease: OUT });
+            AU({ invert: [0, 0, 1, 1] }, { duration: len, ease: 'linear' });
+            shake(fx.canvas, 16);
+        }
+        // linhas brancas que estouram e somem (cortes de impacto)
+        function lineBurst(power) {
+            if (!U || glBusy || dimOn) return;
+            fx.color(opColor());
+            fx.reset({ cx: 0.5, cy: 0.47 });
+            AU({ lines: [power, 0], inner: [0.2, 0.6] }, { duration: 0.5, ease: OUT });
+        }
         const chars = root => (root ? [...root.querySelectorAll('.op-ch')] : []);
         const stopAll = () => { live.forEach(c => { try { c.stop(); } catch {} }); live.clear(); };
         // letras sobem da máscara, com mola
@@ -314,6 +347,7 @@
         };
 
         // ---------- câmera e cortes ----------
+        let curShot = null;
         let shotIdx = 0, kindIdx = 0, imgIdx = -1, pool = firstPool, lastKey = '', cutT = -9, forceKind = null, cutGen = 0, nextHow = null;
         let W = window.innerWidth, H = window.innerHeight;
         const fit = () => { W = window.innerWidth; H = window.innerHeight; };
@@ -422,6 +456,7 @@
                 layer.innerHTML = `<div class="op-cam"><img alt="" style="object-position:${main.x}% ${fy}%; transform-origin:${main.x}% ${fy}%"></div>`;
                 layer.querySelector('img').src = main.src;
             }
+            curShot = main;
             const dur = Math.min(10, Math.max(1.1, len * 1.7));
             camera(layer, kind, dur, main);
             // como entra: na carga é corte seco; fora dela, o jeito do estilo (às vezes um chicote)
@@ -431,6 +466,7 @@
             enter(layer, old, kind === 'split' ? 'cut' : way);
             cutT = t;
             if (!realBeat) kick(0.03);
+            if (kind === 'slam' && t >= 0) lineBurst(0.75);
         }
         let inBuild = false;
         // a imagem "respira" na batida
@@ -521,29 +557,65 @@
             A(R.credit, { opacity: [0, 1], y: [12, 0] }, { duration: 0.55, ease: OUT });
         }
         function ultIn() {
-            // uma placa da cor do personagem atravessa a tela, e o nome do golpe bate com mola
             now0(R.ult, { opacity: 1 });
             R.ult.style.visibility = 'visible';
-            const slab = A(R.slab, { x: ['-101%', '0%'] }, { duration: 0.3, ease: IN_OUT });
-            after(slab, () => A(R.slab, { x: ['0%', '101%'] }, { duration: 0.35, ease: IN_OUT, delay: 0.08 }));
+            if (U) {
+                // impact frame do plano atual, e então a cartela do golpe: a cor toma a tela,
+                // linhas de mangá em nanquim fecham no nome e uma onda de choque corre para fora
+                glBusy = true;
+                impactFrame(curShot, 0.28);
+                lateGL(0.28, () => {
+                    fx.reset({ cx: 0.5, cy: 0.47, iris: 2.3, lines: 1, ink: 1, inner: 0.12 });
+                    AU({ inner: [0.12, 0.36], lines: [1, 0.85] }, { duration: 0.7, ease: OUT });
+                    AU({ spin: [0, 0.04] }, { duration: ULT_LEN, ease: 'linear' });
+                    AU({ shock: [0, 1], shockA: [1, 0] }, { duration: 1, ease: OUT });
+                    AU({ flash: [0.35, 0] }, { duration: 0.25, ease: 'easeOut' });
+                });
+            } else {
+                // sem WebGL: uma placa da cor do personagem atravessa a tela
+                const slab = A(R.slab, { x: ['-101%', '0%'] }, { duration: 0.3, ease: IN_OUT });
+                after(slab, () => A(R.slab, { x: ['0%', '101%'] }, { duration: 0.35, ease: IN_OUT, delay: 0.08 }));
+            }
             rise(R.ult.querySelector('.op-ult-kicker'), 0.4, 0.02, { stiffness: 320, damping: 28 });
             A(chars(R.ult.querySelector('.op-ult-name')), { scale: [2.4, 1], opacity: [0, 1] }, { type: 'spring', stiffness: 480, damping: 22, delay: M.stagger(0.03, { startDelay: 0.45 }) });
             A(R.ult.querySelector('.op-ult-slash'), { scaleX: [0, 1] }, { duration: 0.5, delay: 0.85, ease: IN_OUT });
-            setTimeout(() => shake(R.stage, 14), 450);
-            flash(0.5);
+            setTimeout(() => shake(U ? R.ult : R.stage, 14), 450);
+            if (!U) flash(0.5);
         }
         function ultOut() {
             const c = A(R.ult, { opacity: [1, 0], scale: [1, 1.06] }, { duration: 0.35, ease: IN });
             after(c, () => { R.ult.style.visibility = 'hidden'; });
+            if (U) {
+                const g = AU({ alpha: 0 }, { duration: 0.35, ease: IN });
+                after(g, () => { if (fx && U.alpha < 0.05) { fx.reset(); glBusy = false; } });
+            }
         }
         function tfIn() {
-            // a cor da forma se abre do centro em círculo, cobre a tela e revela a forma nova por baixo
             R.tf.style.visibility = 'visible';
             now0(R.tf, { opacity: 1 });
-            const iris = A(R.iris, { clipPath: ['circle(0% at 50% 47%)', 'circle(80% at 50% 47%)'], opacity: [1, 1] }, { duration: 0.6, ease: IN_OUT });
-            after(iris, () => A(R.iris, { opacity: [1, 0] }, { duration: 0.7, delay: 0.25, ease: 'easeOut' }));
-            rise(R.tf.querySelector('.op-tf-kicker'), 0.35, 0.02, { stiffness: 300, damping: 28 });
-            rise(R.tf.querySelector('.op-tf-name'), 0.5, 0.045, { stiffness: 340, damping: 20 });
+            if (U) {
+                // impact frame da forma nova; então a cor dela explode em íris de borda viva com onda de choque,
+                // e o palco apaga devagar revelando a forma por baixo
+                glBusy = true;
+                impactFrame(formShots[0], 0.3);
+                fx.color(o.form.color || o.color);
+                lateGL(0.3, () => {
+                    fx.reset({ cx: 0.5, cy: 0.47, iris: 0.02, lines: 1, inner: 0.1, chroma: 1 });
+                    AU({ iris: [0.02, 2.1] }, { duration: 0.6, ease: OUT });
+                    AU({ shock: [0, 1], shockA: [1, 0] }, { duration: 1.1, ease: OUT });
+                    AU({ lines: [1, 0], inner: [0.1, 0.5] }, { duration: TF_LEN - 0.3, ease: OUT });
+                    AU({ flash: [0.45, 0], chroma: [1, 0] }, { duration: 0.35, ease: 'easeOut' });
+                    const g = AU({ alpha: [1, 0] }, { duration: 0.9, delay: 0.75, ease: 'easeInOut' });
+                    after(g, () => { if (fx && U.alpha < 0.05) { fx.reset(); glBusy = false; } });
+                });
+            } else {
+                // sem WebGL: a cor da forma se abre do centro em círculo e revela a forma nova por baixo
+                const iris = A(R.iris, { clipPath: ['circle(0% at 50% 47%)', 'circle(80% at 50% 47%)'], opacity: [1, 1] }, { duration: 0.6, ease: IN_OUT });
+                after(iris, () => A(R.iris, { opacity: [1, 0] }, { duration: 0.7, delay: 0.25, ease: 'easeOut' }));
+            }
+            rise(R.tf.querySelector('.op-tf-kicker'), 0.42, 0.02, { stiffness: 300, damping: 28 });
+            const nm = rise(R.tf.querySelector('.op-tf-name'), 0.5, 0.045, { stiffness: 340, damping: 20 });
+            after(nm, () => A(R.tf.querySelector('.op-tf-name'), { scale: [1.07, 1] }, { type: 'spring', stiffness: 500, damping: 15 }));
             A(R.tf.querySelector('.op-tf-rank'), { opacity: [0, 1], y: [16, 0] }, { duration: 0.5, delay: 1, ease: OUT });
             setTimeout(() => shake(R.stage, 10), 600);
         }
@@ -569,7 +641,16 @@
             const rank = R.final.querySelector('.op-rank');
             A(rank, { scale: [3, 1], opacity: [0, 1] }, { type: 'spring', stiffness: 380, damping: 18 });
             setTimeout(() => shake(R.final.querySelector('.op-final-info'), 8), 120);
-            flash(0.3, o.finale.rank.color);
+            if (U) {
+                // a onda sai de onde o rank bateu
+                lateGL(0.1, () => {
+                    const b = rank.getBoundingClientRect();
+                    fx.color(o.finale.rank.color || opColor());
+                    fx.reset({ cx: (b.left + b.width / 2) / (el.clientWidth || innerWidth), cy: (b.top + b.height / 2) / (el.clientHeight || innerHeight) });
+                    AU({ shock: [0, 0.8], shockA: [0.9, 0] }, { duration: 1, ease: OUT });
+                    AU({ lines: [0.6, 0], inner: [0.12, 0.45] }, { duration: 0.7, ease: OUT });
+                });
+            } else flash(0.3, o.finale.rank.color);
         }
         function powerIn() {
             const p = R.final.querySelector('.op-power'), b = p.querySelector('b');
@@ -603,7 +684,13 @@
             // ---- abertura em preto: linha de luz, "apresenta", título ----
             if (t >= 0.05) once('intro', intro);
             if (t >= INTRO_END - 0.4) once('introOut', introOut);
-            if (t >= INTRO_END) once('introGone', () => { R.intro.style.display = 'none'; if (!isFinal) { flash(0.6); forceKind = calm ? null : 'slam'; } });
+            if (t >= INTRO_END) once('introGone', () => {
+                R.intro.style.display = 'none';
+                if (isFinal) return;
+                forceKind = calm ? null : 'slam';
+                if (U) { fx.color(o.color); fx.reset({ cx: 0.5, cy: 0.47 }); AU({ shock: [0, 1], shockA: [1, 0] }, { duration: 1, ease: OUT }); AU({ flash: [0.5, 0] }, { duration: 0.3 }); }
+                else flash(0.6);
+            });
 
             // ---- faixas de cinema ----
             bars(t < INTRO_END ? 'closed' : isFinal ? 'open' : (inUlt || build) ? 'wide' : 'cine');
@@ -628,8 +715,18 @@
                 const bi = Math.floor((t - first) / period);
                 if (bi !== lastBeat) { lastBeat = bi; kick(((bi % 4) + 4) % 4 === 0 ? 0.04 : 0.018); }
             }
-            if (build && !dimOn) { dimOn = true; A(R.dim, { opacity: [0, 0.5] }, { duration: BUILD * 0.9, ease: 'easeIn' }); }
-            if (!build && dimOn) { dimOn = false; A(R.dim, { opacity: 0 }, { duration: 0.25 }); }
+            if (build && !dimOn) {
+                dimOn = true;
+                A(R.dim, { opacity: [0, 0.5] }, { duration: BUILD * 0.9, ease: 'easeIn' });
+                if (U && !glBusy) {
+                    // a imagem do clímax já vai para a placa de vídeo
+                    (build.to === transformAt ? formShots : pool).slice(0, 6).forEach(s => fx.preload(s.src));
+                    fx.color(opColor());
+                    fx.reset({ cx: 0.5, cy: 0.47 });
+                    AU({ lines: [0, 0.6], inner: [0.8, 0.3] }, { duration: BUILD, ease: 'easeIn' });
+                }
+            }
+            if (!build && dimOn) { dimOn = false; A(R.dim, { opacity: 0 }, { duration: 0.25 }); if (U && !glBusy) AU({ lines: 0 }, { duration: 0.2 }); }
 
             // ---- frases ----
             const li = lineTimes.findIndex(l => t >= l.at && t < l.at + LINE_LEN);
@@ -669,6 +766,7 @@
                     // pulou no meio: tira o que estava na tela
                     if (R.intro.style.display !== 'none') { R.intro.style.display = 'none'; }
                     [R.ult, R.tf, R.line, R.slab, R.iris, R.dim].forEach(hide);
+                    if (U) { const g = AU({ alpha: 0 }, { duration: 0.25 }); after(g, () => { if (fx) { fx.reset(); glBusy = false; } }); }
                     flash(0.7);
                     if (finaleShot) cut(t, 'push', 6, finaleShot, 'fade');
                     finalIn();
@@ -686,6 +784,8 @@
             done = {};
             el.innerHTML = html();
             grab();
+            mountGL();
+            curShot = null;
             el.style.setProperty('--op-color', o.color || '#4ecdc4');
             pool = firstPool;
             shotIdx = 0; imgIdx = -1; kindIdx = 0; lastKey = ''; cutT = -9; forceKind = null; nextHow = null; cutGen++;
@@ -701,6 +801,7 @@
             document.documentElement.classList.remove('op-open');
             el.style.pointerEvents = 'none';
             stopAll();
+            if (fx) { fx.destroy(); fx = null; U = null; }
             const c = M && !calm ? M.animate(el, { opacity: 0 }, { duration: 0.25 }) : null;
             after(c, () => el.remove());
             if (o.onClose) o.onClose();
