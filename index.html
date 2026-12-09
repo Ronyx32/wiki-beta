@@ -525,11 +525,12 @@
         }
 
         // ✨ Retrato vivo (portrait-fx.js): partículas, energia, olhos, vento, profundidade e névoa
-        let portraitFx = null, portraitTilt = null;
+        let portraitFx = null, portraitTilt = null, auraFx = null;
         function stopPortraitFx() {
             if (portraitFx) portraitFx.stop();
             if (portraitTilt) portraitTilt.stop();
-            portraitFx = portraitTilt = null;
+            if (auraFx) auraFx.stop();
+            portraitFx = portraitTilt = auraFx = null;
         }
         function startPortraitFx(view) {
             stopPortraitFx();
@@ -550,6 +551,8 @@
                 // 🥁 com o ritmo (BPM) do tema informado no editor, o retrato pulsa na batida
                 beat: view.theme && Number(view.theme.bpm) > 0 ? themeBeat : null
             });
+            // 🔥 aura em WebGL atrás do retrato, no jeito do elemento
+            if (Codex.auraGL) auraFx = Codex.auraGL(host, { color: viewColor(view), element: view.element, beat: view.theme && Number(view.theme.bpm) > 0 ? themeBeat : null });
         }
 
         function applyHeader(view) {
@@ -678,6 +681,7 @@
                     avatar.classList.add('is-transforming');
                     setTimeout(() => avatar.classList.remove('is-transforming'), 950);
                     if (portraitFx) portraitFx.burst();
+                    if (auraFx) auraFx.burst();
                     Codex.rarityFx(content, view.rarity);
                     if (statsVisible) { animateStatBars(prevView.stats); tweenRadar(prevView.stats, view.stats); }
                 } else if (statsVisible) {
@@ -851,6 +855,7 @@
                 if (!st) return;
                 const content = document.getElementById('modalContent');
                 content.style.setProperty('--charge', k.toFixed(3));
+                if (auraFx) auraFx.charge(k + (full ? 0.3 : 0), st.color);
                 content.classList.toggle('is-charge-2', k > 0.3);
                 content.classList.toggle('is-charge-3', k > 0.7);
                 // 🔉 silêncio antes da tempestade: a música abaixa
@@ -882,6 +887,7 @@
                 content.style.removeProperty('--charge');
                 const head = document.querySelector('#modalContent .modal-header');
                 if (head) head.style.translate = '';
+                if (auraFx) auraFx.charge(0);
                 if (s.vol0 !== null) { try { activeThemePlayer().setVolume(s.vol0); } catch {} }
                 if (s.spoiled && kind === 'fizzle') renderEyeSpots(currentView());
                 if (!s.wrap) return;
@@ -1074,6 +1080,7 @@
                 ocularAwake = ocularKey();
                 renderEyeSpots(currentView());
                 if (portraitFx) portraitFx.burst();
+                if (auraFx) auraFx.burst();
                 setTimeout(() => el.remove(), 420);
                 if (btn && !btn.hidden) btn.focus({ preventScroll: true });
             };

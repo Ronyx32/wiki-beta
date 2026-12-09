@@ -3522,3 +3522,6 @@ html.op-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
     .eye-spot.is-awake svg { animation: none; }
 }
+
+/* 🔥 Aura em WebGL atrás do retrato (portrait-fx.js) */
+.aura-gl { position: absolute; z-index: -1; pointer-events: none; }

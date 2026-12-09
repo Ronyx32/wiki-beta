@@ -1019,5 +1019,121 @@
         return lab;
     }
 
-    Object.assign(Codex, { ELEMENTS, Mask, livePortrait, energyMap, popOut, tilt3d, segment });
+    // ==========================================================
+    // 🔥 Aura em WebGL: chamas de energia em volta do retrato (atrás dele), no jeito do elemento.
+    // Calma parada; cresce ao carregar a transformação (charge) e explode ao transformar (burst).
+    // Sem WebGL ou com "reduzir movimento", não faz nada (o brilho em CSS continua).
+    // ==========================================================
+    const AURA_KIND = { fogo: 1, raio: 2, gelo: 3, sombra: 4, cosmos: 5, natureza: 6 };
+    const AURA_VS = 'attribute vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }';
+    const AURA_FS = "precision mediump float;\nuniform vec2 uRes;\nuniform vec4 uRect;\nuniform float uRadius, uTime, uPower, uKind, uScale;\nuniform vec3 uColor;\nfloat hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\nfloat noise(vec2 p) {\n    vec2 i = floor(p), f = fract(p);\n    vec2 w = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), w.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), w.x), w.y);\n}\nfloat fbm(vec2 p) {\n    float v = 0.0, a = 0.5;\n    for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.02 + vec2(3.1, 1.7); a *= 0.5; }\n    return v;\n}\nfloat sdBox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }\nvoid main() {\n    vec2 px = gl_FragCoord.xy / uScale;\n    vec2 p = px - uRect.xy;\n    float d = sdBox(p, uRect.zw, uRadius);\n    float t = uTime, pw = uPower, k = uKind;\n    float isFire = step(0.5, k) * step(k, 1.5);\n    float isBolt = step(1.5, k) * step(k, 2.5);\n    float isIce = step(2.5, k) * step(k, 3.5);\n    float isShadow = step(3.5, k) * step(k, 4.5);\n    float isCosmos = step(4.5, k) * step(k, 5.5);\n    float isNature = step(5.5, k);\n    float speed = 1.0 + isFire * 0.7 - isIce * 0.6 - isNature * 0.35 - isShadow * 0.3;\n    float upw = clamp(p.y / uRect.w, -1.0, 2.0);\n    float reach = (10.0 + 22.0 * pw) * (0.45 + 0.55 * smoothstep(-1.0, 1.2, upw));\n    vec2 q = vec2(p.x / 26.0, p.y / 34.0);\n    float n1 = fbm(vec2(q.x * 1.2, q.y - t * speed * 1.3));\n    float n2 = fbm(vec2(q.x * 2.4 + 5.2, q.y * 1.7 - t * speed * 2.2));\n    float dd = d - (n1 * 1.25 + n2 * 0.55 - 0.8) * reach;\n    float f = 1.0 - smoothstep(0.0, reach, dd);\n    f *= smoothstep(-4.0, 1.5, d);\n    f = pow(clamp(f, 0.0, 1.0), 1.5 + isIce * 0.8);\n    float core = smoothstep(0.55, 1.0, f);\n    vec3 col = uColor;\n    col = mix(col, mix(vec3(1.0, 0.42, 0.08), uColor, 0.35), isFire);\n    col = mix(col, mix(uColor, vec3(0.75, 0.95, 1.0), 0.4), isIce);\n    vec3 c = mix(col, vec3(1.0, 0.97, 0.9), core * (0.55 + 0.25 * isFire)) * f;\n    float a = f * (0.85 + 0.15 * core);\n    // fogo: brasas subindo\n    vec2 g = vec2(p.x / 7.0, p.y / 7.0 - t * 6.0);\n    float ember = step(0.982, hash(floor(g))) * smoothstep(reach * 2.2, 0.0, d) * step(0.0, d) * isFire;\n    c += vec3(1.0, 0.7, 0.3) * ember;\n    a = max(a, ember);\n    // raio: arcos elétricos piscando\n    float arc = 1.0 - abs(noise(vec2(p.x / 11.0 + t * 9.0, p.y / 11.0 - t * 6.0)) * 2.0 - 1.0);\n    arc = pow(arc, 22.0) * step(0.0, d) * smoothstep(reach * 1.6, reach * 0.2, d) * step(0.35, hash(vec2(floor(t * 16.0), 3.0))) * isBolt * (0.6 + pw * 0.5);\n    c += mix(uColor, vec3(1.0), 0.6) * arc;\n    a = max(a, min(1.0, arc));\n    // gelo: cristais cintilando\n    float spark = pow(noise(px / 2.5 + vec2(0.0, t * 0.6)), 16.0) * 30.0 * f * isIce;\n    c += vec3(0.85, 0.97, 1.0) * spark;\n    a = max(a, min(1.0, spark));\n    // sombra: fumaça escura com a borda colorida\n    float rim = clamp(f * (1.0 - f) * 4.0, 0.0, 1.0);\n    vec3 smoke = vec3(0.015, 0.01, 0.03) * f + uColor * rim * 0.9;\n    c = mix(c, smoke, isShadow);\n    a = mix(a, clamp(f * 0.9 + rim * 0.3, 0.0, 1.0), isShadow);\n    // cosmos: estrelas dentro da aura e cor que muda\n    vec2 cell = floor(px / 2.0);\n    float star = step(0.992, hash(cell)) * (0.5 + 0.5 * sin(t * 3.0 + hash(cell + 7.0) * 40.0)) * f * isCosmos;\n    c = mix(c, mix(c, c.zxy, 0.35 * n1), isCosmos);\n    c += vec3(1.0) * star * 1.5;\n    a = max(a, min(1.0, star));\n    // natureza: mais suave e esverdeada\n    c = mix(c, c * vec3(0.8, 1.1, 0.85), isNature * 0.5);\n    gl_FragColor = vec4(c, clamp(a, 0.0, 1.0));\n}";
+    function hexRgb(c) {
+        let m = /^#?([0-9a-f]{3})$/i.exec(String(c || '').trim());
+        if (m) m = [0, m[1].split('').map(x => x + x).join('')];
+        else m = /^#?([0-9a-f]{6})$/i.exec(String(c || '').trim());
+        if (!m) return [0.31, 0.8, 0.77];
+        const n = parseInt(m[1], 16);
+        return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255];
+    }
+    function auraGL(host, opts = {}) {
+        const stub = { charge() {}, burst() {}, stop() {} };
+        if (!host || !host.parentElement || reduced()) return stub;
+        const cv = document.createElement('canvas');
+        cv.className = 'aura-gl';
+        cv.setAttribute('aria-hidden', 'true');
+        let gl = null;
+        try { gl = cv.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false, powerPreference: 'low-power' }); } catch {}
+        if (!gl) return stub;
+        const sh = (type, src) => {
+            const s = gl.createShader(type);
+            gl.shaderSource(s, src);
+            gl.compileShader(s);
+            if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { console.warn('aura:', gl.getShaderInfoLog(s)); return null; }
+            return s;
+        };
+        const vs = sh(gl.VERTEX_SHADER, AURA_VS), fs = sh(gl.FRAGMENT_SHADER, AURA_FS);
+        if (!vs || !fs) return stub;
+        const prog = gl.createProgram();
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
+        gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return stub;
+        gl.useProgram(prog);
+        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+        const loc = gl.getAttribLocation(prog, 'a');
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+        const U = n => gl.getUniformLocation(prog, n);
+        const u = { res: U('uRes'), rect: U('uRect'), rad: U('uRadius'), time: U('uTime'), col: U('uColor'), pow: U('uPower'), kind: U('uKind'), scale: U('uScale') };
+        gl.uniform1f(u.kind, AURA_KIND[opts.element] || 0);
+        const base = hexRgb(opts.color);
+        const st = { raf: 0, stopped: false, t0: performance.now(), charge: 0, color2: base, burstT: -99, visible: true };
+        host.parentElement.insertBefore(cv, host);
+
+        function layout() {
+            const w = host.offsetWidth, h = host.offsetHeight;
+            if (!w || !h) return;
+            const side = Math.round(Math.max(48, w * 0.42)), top = Math.round(Math.max(70, h * 0.48)), bottom = Math.round(Math.max(24, h * 0.14));
+            const W = w + side * 2, H = h + top + bottom;
+            const s = Math.max(0.75, Math.min(1.25, (window.devicePixelRatio || 1) * 0.6));
+            cv.style.left = (host.offsetLeft - side) + 'px';
+            cv.style.top = (host.offsetTop - top) + 'px';
+            cv.style.width = W + 'px';
+            cv.style.height = H + 'px';
+            cv.width = Math.round(W * s);
+            cv.height = Math.round(H * s);
+            gl.viewport(0, 0, cv.width, cv.height);
+            gl.uniform1f(u.scale, s);
+            gl.uniform2f(u.res, W, H);
+            // centro e metade do retrato, com o y para cima (como o WebGL conta)
+            gl.uniform4f(u.rect, side + w / 2, bottom + h / 2, w / 2, h / 2);
+            gl.uniform1f(u.rad, parseFloat(getComputedStyle(host).borderTopLeftRadius) || 18);
+        }
+        const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => layout()) : null;
+        if (ro) ro.observe(host);
+        layout();
+        const io = typeof IntersectionObserver === 'function' ? new IntersectionObserver(es => { st.visible = es[es.length - 1].isIntersecting; }) : null;
+        if (io) io.observe(cv);
+
+        function frame(now) {
+            if (st.stopped) return;
+            st.raf = requestAnimationFrame(frame);
+            if (!st.visible || document.hidden) return;
+            const t = ((now - st.t0) / 1000) % 1000;
+            let pw = 0.42 + 0.06 * Math.sin(t * 1.7);
+            if (opts.beat) {
+                const b = opts.beat();
+                if (b !== null && b !== undefined) pw += 0.22 * Math.pow(1 - (b - Math.floor(b)), 3);
+            }
+            pw += st.charge * 1.5;
+            const bt = (now - st.t0) / 1000 - st.burstT;
+            if (bt >= 0 && bt < 1.6) pw += 2.2 * Math.pow(1 - bt / 1.6, 2);
+            const k = Math.min(1, st.charge);
+            gl.uniform3f(u.col, base[0] + (st.color2[0] - base[0]) * k, base[1] + (st.color2[1] - base[1]) * k, base[2] + (st.color2[2] - base[2]) * k);
+            gl.uniform1f(u.pow, pw);
+            gl.uniform1f(u.time, t);
+            gl.clearColor(0, 0, 0, 0);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+        st.raf = requestAnimationFrame(frame);
+
+        return {
+            // k: 0 a ~1,3 (carga do botão) · color: cor da próxima forma
+            charge(k, color) { st.charge = Math.max(0, k || 0); if (color) st.color2 = hexRgb(color); },
+            burst() { st.burstT = (performance.now() - st.t0) / 1000; },
+            stop() {
+                st.stopped = true;
+                cancelAnimationFrame(st.raf);
+                if (ro) ro.disconnect();
+                if (io) io.disconnect();
+                const ext = gl.getExtension('WEBGL_lose_context');
+                if (ext) ext.loseContext();
+                cv.remove();
+            }
+        };
+    }
+
+    Object.assign(Codex, { ELEMENTS, Mask, livePortrait, energyMap, popOut, tilt3d, segment, auraGL });
 })();
