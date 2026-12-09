@@ -2897,9 +2897,9 @@ html.op-open { overflow: hidden; }
 
 /* ---------- Letras e palavras em máscara ---------- */
 .op-word { display: inline-block; white-space: nowrap; }
-.op-mask { display: inline-block; overflow: hidden; vertical-align: top; padding: 0.1em 0.02em; margin: -0.1em -0.02em; }
+.op-mask { display: inline-block; clip-path: inset(-1em -0.6em 0 -0.6em); vertical-align: top; padding: 0.1em 0.02em; margin: -0.1em -0.02em; }
 .op-ch, .op-wd { display: inline-block; opacity: 0; transform: translateY(110%); }
-.op-ult-name .op-mask, .op-unmask .op-mask { overflow: visible; }
+.op-ult-name .op-mask, .op-unmask .op-mask { clip-path: none; }
 .op-ult-name .op-ch { transform: none; }
 
 /* ---------- Abertura em preto ---------- */
@@ -3146,8 +3146,8 @@ html.op-open { overflow: hidden; }
 }
 .tfx-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .tfx-word { display: inline-block; white-space: nowrap; }
-.tfx-mask { display: inline-block; overflow: hidden; vertical-align: top; padding: 0.1em 0.02em; margin: -0.1em -0.02em; }
-.tfx-title.is-open .tfx-mask { overflow: visible; }
+.tfx-mask { display: inline-block; clip-path: inset(-1em -0.6em 0 -0.6em); vertical-align: top; padding: 0.1em 0.02em; margin: -0.1em -0.02em; }
+.tfx-title.is-open .tfx-mask { clip-path: none; }
 .tfx-ch { display: inline-block; opacity: 0; transform: translateY(110%); }
 .tfx-rank, .tfx-unlock { opacity: 0; }
 
