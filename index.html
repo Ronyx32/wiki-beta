@@ -563,6 +563,7 @@
 
         function applyHeader(view) {
             const content = document.getElementById('modalContent');
+            if (Codex.skyTint) Codex.skyTint(viewColor(view)); // ðŸŒŒ o cÃ©u do site ganha a cor do personagem
             // 🎬 numa forma, o botão toca a abertura da própria forma
             const opBtn = document.getElementById('openingBtn');
             if (opBtn) {
@@ -1118,6 +1119,24 @@
         }
         document.getElementById('ocularBtn').addEventListener('click', playOcular);
 
+        // ðŸŒŒ passar o mouse (ou focar) num personagem da galeria tinge o cÃ©u com a cor dele
+        (() => {
+            const grid = document.getElementById('characterGrid');
+            if (!grid || !Codex.skyTint) return;
+            let over = null;
+            const tintFor = card => {
+                if (card === over) return;
+                over = card;
+                if (document.getElementById('characterModal').classList.contains('active')) return;
+                const ch = card && characters.find(c => String(c.id) === card.dataset.id);
+                Codex.skyTint(ch ? (ch.aura || getRarityColor(ch.rarity)) : null);
+            };
+            grid.addEventListener('pointerover', e => { if (e.pointerType !== 'touch') tintFor(e.target.closest('.character-card[data-id]')); });
+            grid.addEventListener('pointerleave', () => tintFor(null));
+            grid.addEventListener('focusin', e => tintFor(e.target.closest('.character-card[data-id]')));
+            grid.addEventListener('focusout', () => tintFor(null));
+        })();
+
         // 🌑 Expansão de domínio ------------------------------------------------
         // A ficha é sugada para um redemoinho (filtro SVG), o mundo do personagem se abre do centro (WebGL)
         // e a ficha volta flutuando dentro dele. Fica ativo até desfazer ou fechar a ficha.
@@ -1318,6 +1337,7 @@
             modal.classList.remove('active');
             modal.setAttribute('aria-hidden', 'true');
             document.body.classList.remove('modal-open');
+            if (Codex.skyTint) Codex.skyTint(null);
             document.getElementById('lightbox').hidden = true;
             stopTheme();
             stopPortraitFx();

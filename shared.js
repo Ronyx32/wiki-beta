@@ -782,8 +782,149 @@
     // névoa colorida que respira devagar e, de vez em quando, uma estrela cadente.
     // As estrelas são as mesmas em todas as páginas, então a troca de página não "pisca".
     // Com "reduzir movimento" o céu é desenhado uma vez só, parado.
+    // ðŸŒŒ VersÃ£o 3D (WebGL): vocÃª voa devagar por um campo de estrelas de verdade (as perto passam mais rÃ¡pido),
+    // a rolagem e o mouse/celular mexem a cÃ¢mera, e a nebulosa Ã© fumaÃ§a viva que pode ganhar a cor do personagem.
+    const skyTintState = { target: null, set: null };
+    function skyTint(color) {
+        skyTintState.target = color || null;
+        if (skyTintState.set) skyTintState.set(skyTintState.target);
+    }
+    function startSkyGL() {
+        const canvas = document.createElement('canvas');
+        canvas.className = 'sky-canvas sky-gl';
+        canvas.setAttribute('aria-hidden', 'true');
+        let gl = null;
+        try { gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'low-power' }); } catch {}
+        if (!gl) return false;
+        const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null; };
+        const prog = (v, f) => {
+            const a = sh(gl.VERTEX_SHADER, v), b = sh(gl.FRAGMENT_SHADER, f);
+            if (!a || !b) return null;
+            const p = gl.createProgram();
+            gl.attachShader(p, a); gl.attachShader(p, b); gl.linkProgram(p);
+            return gl.getProgramParameter(p, gl.LINK_STATUS) ? p : null;
+        };
+        const bg = prog('attribute vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }', "precision mediump float;\nuniform vec2 uRes;\nuniform float uTime, uScroll, uTintK;\nuniform vec3 uTint;\nuniform vec2 uLook;\nfloat hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\nfloat noise(vec2 p) {\n    vec2 i = floor(p), f = fract(p);\n    vec2 w = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), w.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), w.x), w.y);\n}\nfloat fbm(vec2 p) {\n    float v = 0.0, a = 0.5;\n    for (int i = 0; i < 3; i++) { v += a * noise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; }\n    return v;\n}\nvoid main() {\n    vec2 uv = gl_FragCoord.xy / uRes.y;\n    uv.y -= uScroll * 0.00018;\n    uv += uLook * 0.035;\n    float t = uTime * 0.012;\n    float n1 = fbm(uv * 1.5 + vec2(t, -t * 0.6));\n    float n2 = fbm(uv * 2.3 - vec2(t * 0.7, t * 0.3) + n1 * 1.4);\n    vec3 c1 = mix(vec3(0.54, 0.17, 0.89), uTint, uTintK);\n    vec3 c2 = mix(vec3(0.12, 0.45, 1.0), uTint * 0.7 + vec3(0.05, 0.05, 0.1), uTintK * 0.75);\n    vec3 c3 = mix(vec3(0.0, 0.75, 0.8), uTint, uTintK * 0.4);\n    vec3 col = c1 * smoothstep(0.38, 0.9, n1) * 0.26 + c2 * smoothstep(0.42, 0.92, n2) * 0.2 + c3 * smoothstep(0.5, 0.95, n1 * n2 * 1.7) * 0.1;\n    col *= 1.0 + uTintK * 0.35;\n    float a = max(col.r, max(col.g, col.b));\n    gl_FragColor = vec4(col, a);\n}");
+        const st = prog("attribute vec3 aP;\nattribute vec3 aS;\nuniform float uTime, uScroll, uAspect, uDpr, uTintK;\nuniform vec2 uLook;\nuniform vec3 uTint;\nvarying float vA;\nvarying vec3 vC;\nvoid main() {\n    float z = fract(aP.z + uTime * 0.0035);\n    float depth = mix(5.0, 0.35, z);\n    float y = mod(aP.y + uScroll * 0.0009 + 3.0, 6.0) - 3.0;\n    vec2 p = (vec2(aP.x, y) + uLook * vec2(0.25, 0.18) * (1.0 - z)) / depth;\n    gl_Position = vec4(p.x / uAspect, p.y, 0.0, 1.0);\n    gl_PointSize = clamp(aS.x * uDpr * 1.4 / depth, 1.0, 7.0 * uDpr);\n    float tw = 0.6 + 0.4 * sin(uTime * aS.y + aS.z * 6.283);\n    vA = tw * smoothstep(0.0, 0.18, z) * smoothstep(1.0, 0.86, z) * min(1.0, 0.45 + 0.9 / depth);\n    vC = aS.z < 0.08 ? vec3(0.63, 0.92, 1.0) : aS.z < 0.14 ? vec3(0.84, 0.75, 1.0) : aS.z < 0.26 ? mix(vec3(1.0), uTint, uTintK) : vec3(1.0);\n}", "precision mediump float;\nvarying float vA;\nvarying vec3 vC;\nvoid main() {\n    float d = length(gl_PointCoord - 0.5);\n    float a = (smoothstep(0.5, 0.1, d) * 0.55 + smoothstep(0.22, 0.0, d)) * vA;\n    gl_FragColor = vec4(vC * a, a);\n}");
+        if (!bg || !st) return false;
+        document.body.prepend(canvas);
+        document.documentElement.classList.add('has-sky');
+
+        const quad = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+        // as estrelas sÃ£o as mesmas em todas as pÃ¡ginas (mesma semente)
+        let seed = 20261206;
+        const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+        const COUNT = window.innerWidth < 700 ? 420 : 900;
+        const data = new Float32Array(COUNT * 6);
+        for (let i = 0; i < COUNT; i++) {
+            data.set([(rnd() * 2 - 1) * 3.2, (rnd() * 2 - 1) * 3, rnd(), 0.8 + rnd() * rnd() * 2.4, 0.6 + rnd() * 2.2, rnd()], i * 6);
+        }
+        const stars = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, stars);
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+        const U = (p, n) => gl.getUniformLocation(p, n);
+        const ub = { res: U(bg, 'uRes'), time: U(bg, 'uTime'), scroll: U(bg, 'uScroll'), k: U(bg, 'uTintK'), tint: U(bg, 'uTint'), look: U(bg, 'uLook') };
+        const us = { time: U(st, 'uTime'), scroll: U(st, 'uScroll'), asp: U(st, 'uAspect'), dpr: U(st, 'uDpr'), k: U(st, 'uTintK'), tint: U(st, 'uTint'), look: U(st, 'uLook') };
+        const aBg = gl.getAttribLocation(bg, 'a'), aP = gl.getAttribLocation(st, 'aP'), aS = gl.getAttribLocation(st, 'aS');
+
+        let w = 0, h = 0, dpr = 1, raf = 0, last = 0;
+        const look = { x: 0, y: 0, tx: 0, ty: 0 };
+        const tint = { r: 0.6, g: 0.3, b: 1, k: 0, tr: 0.6, tg: 0.3, tb: 1, tk: 0 };
+        skyTintState.set = color => {
+            const m = /^#?([0-9a-f]{6})$/i.exec(String(color || '').trim());
+            if (!m) { tint.tk = 0; return; }
+            const n = parseInt(m[1], 16);
+            tint.tr = (n >> 16 & 255) / 255; tint.tg = (n >> 8 & 255) / 255; tint.tb = (n & 255) / 255;
+            if (tint.k < 0.02) { tint.r = tint.tr; tint.g = tint.tg; tint.b = tint.tb; }
+            tint.tk = 1;
+            kick();
+        };
+        if (skyTintState.target) skyTintState.set(skyTintState.target);
+        function size() {
+            dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+            w = window.innerWidth;
+            h = window.innerHeight;
+            canvas.width = Math.round(w * dpr);
+            canvas.height = Math.round(h * dpr);
+            gl.viewport(0, 0, canvas.width, canvas.height);
+        }
+        function draw(t) {
+            const ease = 0.05;
+            for (const c of ['r', 'g', 'b', 'k']) tint[c] += (tint['t' + c] - tint[c]) * ease;
+            look.x += (look.tx - look.x) * 0.06;
+            look.y += (look.ty - look.y) * 0.06;
+            const time = t / 1000, scroll = window.scrollY || 0;
+            gl.disable(gl.BLEND);
+            gl.useProgram(bg);
+            gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+            gl.enableVertexAttribArray(aBg);
+            gl.vertexAttribPointer(aBg, 2, gl.FLOAT, false, 0, 0);
+            gl.uniform2f(ub.res, canvas.width, canvas.height);
+            gl.uniform1f(ub.time, time);
+            gl.uniform1f(ub.scroll, scroll);
+            gl.uniform1f(ub.k, tint.k);
+            gl.uniform3f(ub.tint, tint.r, tint.g, tint.b);
+            gl.uniform2f(ub.look, look.x, look.y);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            gl.disableVertexAttribArray(aBg);
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.ONE, gl.ONE);
+            gl.useProgram(st);
+            gl.bindBuffer(gl.ARRAY_BUFFER, stars);
+            gl.enableVertexAttribArray(aP);
+            gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 24, 0);
+            gl.enableVertexAttribArray(aS);
+            gl.vertexAttribPointer(aS, 3, gl.FLOAT, false, 24, 12);
+            gl.uniform1f(us.time, time);
+            gl.uniform1f(us.scroll, scroll);
+            gl.uniform1f(us.asp, w / Math.max(1, h));
+            gl.uniform1f(us.dpr, dpr);
+            gl.uniform1f(us.k, tint.k);
+            gl.uniform3f(us.tint, tint.r, tint.g, tint.b);
+            gl.uniform2f(us.look, look.x, look.y);
+            gl.drawArrays(gl.POINTS, 0, COUNT);
+            gl.disableVertexAttribArray(aP);
+            gl.disableVertexAttribArray(aS);
+        }
+        let busyUntil = 0;
+        const kick = () => { busyUntil = performance.now() + 1500; };
+        function frame(t) {
+            raf = requestAnimationFrame(frame);
+            // parado: ~30 quadros por segundo bastam; rolando, mexendo o mouse ou trocando de cor: todos
+            if (t > busyUntil && t - last < 32) return;
+            last = t;
+            draw(t);
+        }
+        function start() {
+            cancelAnimationFrame(raf);
+            raf = 0;
+            if (reducedMotion.matches) { tint.k = tint.tk; draw(40000); return; }
+            if (!document.hidden) raf = requestAnimationFrame(frame);
+        }
+        size();
+        start();
+        window.addEventListener('resize', () => { size(); if (reducedMotion.matches) draw(40000); });
+        window.addEventListener('scroll', kick, { passive: true });
+        window.addEventListener('pointermove', e => {
+            if (e.pointerType === 'touch') return;
+            look.tx = (e.clientX / Math.max(1, w)) * 2 - 1;
+            look.ty = 1 - (e.clientY / Math.max(1, h)) * 2;
+            kick();
+        }, { passive: true });
+        document.addEventListener('visibilitychange', start);
+        if (reducedMotion.addEventListener) reducedMotion.addEventListener('change', start);
+        canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); canvas.remove(); document.documentElement.classList.remove('has-sky'); skyTintState.set = null; startSky2D(); });
+        return true;
+    }
+
     function startSky() {
         if (!document.getElementById('siteNav') || document.querySelector('.sky-canvas')) return;
+        if (startSkyGL()) return;
+        startSky2D();
+    }
+    function startSky2D() {
         const canvas = document.createElement('canvas');
         canvas.className = 'sky-canvas';
         canvas.setAttribute('aria-hidden', 'true');
@@ -924,7 +1065,7 @@
         emptyWorld, normalizeWorld, loadJSON, loadWorld,
         typeOf, findEntity, characterLinks, charactersLinkedTo,
         entityUrl, characterUrl,
-        renderNav, rarityFx, transformFx, OCULAR_PATTERNS, ocularPattern, ocularIcon, heatWarp, prepareShock, shockwave, warpOk,
+        renderNav, rarityFx, transformFx, skyTint, OCULAR_PATTERNS, ocularPattern, ocularIcon, heatWarp, prepareShock, shockwave, warpOk,
         powerOf, rankOf, rankByKey, powerText, uniqueStatsFor, mainAbility, thumbFor, hdFor, tinyFor, focusXY, focusOf, photoZoom
     };
 
