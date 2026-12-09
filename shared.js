@@ -508,6 +508,9 @@
                 const a = Math.random() * Math.PI * 2, v = 3 + Math.random() * 9;
                 return { x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0, max: 40 + Math.random() * 40, size: 1 + Math.random() * 2.6, c: cols[Math.floor(Math.random() * 3)] };
             });
+            // 🌊 onda de choque: o mapa é preparado logo no começo (fora do auge, para não travar)
+            let shock = null;
+            if (!o.quick) setTimeout(() => { shock = prepareShock(W, H, cx, cy); }, 30);
             const t0 = performance.now();
             let peaked = false, ended = false, raf = 0;
             const draw = now => {
@@ -542,6 +545,7 @@
                 if (peaked) return;
                 peaked = true;
                 el.classList.add('is-peak');
+                if (shock) shockwave(el, shock, o.perfect ? 1.5 : 1);
                 if (navigator.vibrate) navigator.vibrate(o.quick ? 20 : o.perfect ? [60, 30, 120] : [30, 40, 60]);
                 try { if (o.onPeak) o.onPeak(); } catch (err) { console.error(err); }
             };
@@ -566,6 +570,120 @@
                 out(250);
             });
         });
+    }
+
+    // ===== 🌊 Deformações com filtros SVG: calor no retrato e onda de choque =====
+    // O WebGL só deforma o que ele mesmo desenha; textos e botões da página são deformados por filtros SVG.
+    // No Safari (iPhone) ficam desligados, porque lá esses filtros bugam em elementos da página.
+    const warpOk = typeof navigator !== 'undefined' && !/^((?!chrome|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent);
+    let warpRoot = null;
+    function warpDefs() {
+        if (warpRoot) return warpRoot;
+        warpRoot = document.createElement('div');
+        warpRoot.setAttribute('aria-hidden', 'true');
+        warpRoot.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';
+        warpRoot.innerHTML = `<svg width="0" height="0" focusable="false"><defs>
+            <filter id="cxHeat" x="-6%" y="-6%" width="112%" height="112%" color-interpolation-filters="sRGB">
+                <feTurbulence id="cxHeatN" type="fractalNoise" baseFrequency="0.02 0.08" numOctaves="2" seed="4" result="n"/>
+                <feDisplacementMap id="cxHeatD" in="SourceGraphic" in2="n" scale="0" xChannelSelector="R" yChannelSelector="G"/>
+            </filter>
+            <filter id="cxShock" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+                <feImage id="cxShockM" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="m"/>
+                <feDisplacementMap id="cxShockR" in="SourceGraphic" in2="m" scale="0" xChannelSelector="R" yChannelSelector="G" result="r0"/>
+                <feColorMatrix in="r0" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>
+                <feDisplacementMap id="cxShockG" in="SourceGraphic" in2="m" scale="0" xChannelSelector="R" yChannelSelector="G" result="g0"/>
+                <feColorMatrix in="g0" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" result="gb"/>
+                <feBlend in="r" in2="gb" mode="screen"/>
+            </filter>
+        </defs></svg>`;
+        document.body.appendChild(warpRoot);
+        return warpRoot;
+    }
+
+    // 🔥 calor no retrato: a imagem ondula como ar quente (gelo: tremor fino; sombra: ondas largas)
+    const HEAT_STYLE = { gelo: [0.05, 0.05, 0.45], sombra: [0.008, 0.02, 1.6], fogo: [0.018, 0.09, 1.25] };
+    function heatWarp(el, element) {
+        const stub = { set() {}, burst() {}, stop() {} };
+        if (!el || !warpOk || reducedMotion.matches) return stub;
+        warpDefs();
+        const n = document.getElementById('cxHeatN'), d = document.getElementById('cxHeatD');
+        const [fx, fy, mult] = HEAT_STYLE[element] || [0.02, 0.08, 1];
+        let power = 0, extra = '', raf = 0, burstAt = -9999, stopped = false;
+        const tick = now => {
+            raf = 0;
+            if (stopped) return;
+            const bt = (now - burstAt) / 1000;
+            const p = Math.max(power, bt >= 0 && bt < 1.1 ? 1.6 * Math.pow(1 - bt / 1.1, 2) : 0);
+            if (p <= 0.01) { el.style.filter = extra; d.setAttribute('scale', '0'); return; }
+            const t = now / 1000;
+            n.setAttribute('baseFrequency', `${(fx * (1 + 0.15 * Math.sin(t * 2.1))).toFixed(4)} ${(fy * (1 + 0.2 * Math.sin(t * 3.3 + 1))).toFixed(4)}`);
+            d.setAttribute('scale', (p * 16 * mult).toFixed(1));
+            el.style.filter = `url(#cxHeat)${extra ? ' ' + extra : ''}`;
+            raf = requestAnimationFrame(tick);
+        };
+        const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
+        return {
+            // p: 0 a ~1,3 · more: filtros extras (brilho) aplicados junto
+            set(p, more) { power = Math.max(0, p || 0); extra = more || ''; kick(); },
+            burst() { burstAt = performance.now(); kick(); },
+            stop() { stopped = true; if (raf) cancelAnimationFrame(raf); raf = 0; el.style.filter = ''; }
+        };
+    }
+
+    // 🌊 onda de choque: anel que deforma tudo e separa as cores (vermelho × azul) ao passar
+    const shockCache = new Map();
+    function prepareShock(W, H, cx, cy) {
+        if (!warpOk || reducedMotion.matches || !W || !H) return null;
+        const key = [W, H, Math.round(cx), Math.round(cy)].join('x');
+        if (shockCache.has(key)) return shockCache.get(key);
+        const MW = 150, MH = Math.max(60, Math.round(MW * H / W));
+        const c = document.createElement('canvas');
+        c.width = MW; c.height = MH;
+        const x = c.getContext('2d');
+        const maxR = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy));
+        const band = Math.max(50, maxR * 0.14);
+        const frames = [];
+        for (let f = 0; f < 12; f++) {
+            const R = maxR * ((f + 1) / 12) * 1.05;
+            const img = x.createImageData(MW, MH);
+            const dd = img.data;
+            for (let j = 0; j < MH; j++) {
+                for (let i = 0; i < MW; i++) {
+                    const px = (i + 0.5) / MW * W - cx, py = (j + 0.5) / MH * H - cy;
+                    const r = Math.hypot(px, py) || 1;
+                    const o = (r - R) / band;
+                    const s = Math.abs(o) < 1 ? Math.sin(o * Math.PI) * (1 - Math.abs(o)) * 1.6 : 0;
+                    const k = (j * MW + i) * 4;
+                    dd[k] = 128 + 127 * Math.max(-1, Math.min(1, s * px / r));
+                    dd[k + 1] = 128 + 127 * Math.max(-1, Math.min(1, s * py / r));
+                    dd[k + 2] = 128;
+                    dd[k + 3] = 255;
+                }
+            }
+            x.putImageData(img, 0, 0);
+            frames.push(c.toDataURL());
+        }
+        const out = { frames, W };
+        if (shockCache.size > 4) shockCache.clear();
+        shockCache.set(key, out);
+        return out;
+    }
+    function shockwave(el, shock, strength = 1) {
+        if (!el || !shock || !warpOk) return;
+        warpDefs();
+        const m = document.getElementById('cxShockM'), dr = document.getElementById('cxShockR'), dg = document.getElementById('cxShockG');
+        const t0 = performance.now(), dur = 720;
+        el.style.filter = 'url(#cxShock)';
+        const step = now => {
+            const p = Math.min(1, (now - t0) / dur);
+            m.setAttribute('href', shock.frames[Math.min(shock.frames.length - 1, Math.floor(p * shock.frames.length))]);
+            const amp = Math.min(90, shock.W * 0.07) * strength * (1 - p);
+            dr.setAttribute('scale', (amp * 1.3).toFixed(1));
+            dg.setAttribute('scale', (amp * 0.85).toFixed(1));
+            if (p < 1 && el.isConnected) requestAnimationFrame(step);
+            else el.style.filter = '';
+        };
+        requestAnimationFrame(step);
     }
 
     // 👁️ Despertar ocular: padrões da íris (desenhados em traços, raio ~40, centro 0 0).
@@ -806,7 +924,7 @@
         emptyWorld, normalizeWorld, loadJSON, loadWorld,
         typeOf, findEntity, characterLinks, charactersLinkedTo,
         entityUrl, characterUrl,
-        renderNav, rarityFx, transformFx, OCULAR_PATTERNS, ocularPattern, ocularIcon,
+        renderNav, rarityFx, transformFx, OCULAR_PATTERNS, ocularPattern, ocularIcon, heatWarp, prepareShock, shockwave, warpOk,
         powerOf, rankOf, rankByKey, powerText, uniqueStatsFor, mainAbility, thumbFor, hdFor, tinyFor, focusXY, focusOf, photoZoom
     };
 

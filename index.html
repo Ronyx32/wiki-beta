@@ -525,12 +525,13 @@
         }
 
         // ✨ Retrato vivo (portrait-fx.js): partículas, energia, olhos, vento, profundidade e névoa
-        let portraitFx = null, portraitTilt = null, auraFx = null;
+        let portraitFx = null, portraitTilt = null, auraFx = null, heatFx = null;
         function stopPortraitFx() {
             if (portraitFx) portraitFx.stop();
             if (portraitTilt) portraitTilt.stop();
             if (auraFx) auraFx.stop();
-            portraitFx = portraitTilt = auraFx = null;
+            if (heatFx) heatFx.stop();
+            portraitFx = portraitTilt = auraFx = heatFx = null;
         }
         function startPortraitFx(view) {
             stopPortraitFx();
@@ -553,6 +554,8 @@
             });
             // 🔥 aura em WebGL atrás do retrato, no jeito do elemento
             if (Codex.auraGL) auraFx = Codex.auraGL(host, { color: viewColor(view), element: view.element, beat: view.theme && Number(view.theme.bpm) > 0 ? themeBeat : null });
+            // 🔥 calor: o retrato ondula ao carregar e ao transformar
+            if (Codex.heatWarp) heatFx = Codex.heatWarp(host, view.element);
         }
 
         function applyHeader(view) {
@@ -682,6 +685,7 @@
                     setTimeout(() => avatar.classList.remove('is-transforming'), 950);
                     if (portraitFx) portraitFx.burst();
                     if (auraFx) auraFx.burst();
+                    if (heatFx) heatFx.burst();
                     Codex.rarityFx(content, view.rarity);
                     if (statsVisible) { animateStatBars(prevView.stats); tweenRadar(prevView.stats, view.stats); }
                 } else if (statsVisible) {
@@ -856,6 +860,7 @@
                 const content = document.getElementById('modalContent');
                 content.style.setProperty('--charge', k.toFixed(3));
                 if (auraFx) auraFx.charge(k + (full ? 0.3 : 0), st.color);
+                if (heatFx) heatFx.set(k > 0.15 ? k * 0.9 + (full ? 0.4 : 0) : 0, `brightness(${(1 + k * 0.3).toFixed(2)}) saturate(${(1 + k * 0.5).toFixed(2)})`);
                 content.classList.toggle('is-charge-2', k > 0.3);
                 content.classList.toggle('is-charge-3', k > 0.7);
                 // 🔉 silêncio antes da tempestade: a música abaixa
@@ -888,6 +893,7 @@
                 const head = document.querySelector('#modalContent .modal-header');
                 if (head) head.style.translate = '';
                 if (auraFx) auraFx.charge(0);
+                if (heatFx) heatFx.set(0);
                 if (s.vol0 !== null) { try { activeThemePlayer().setVolume(s.vol0); } catch {} }
                 if (s.spoiled && kind === 'fizzle') renderEyeSpots(currentView());
                 if (!s.wrap) return;
