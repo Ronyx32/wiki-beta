@@ -422,7 +422,13 @@
           {
             "src": "./images/vespera-mxcdlhmx-f1-g6.jpg"
           }
-        ]
+        ],
+        "opening": {
+          "lines": [
+            "MEDO E TERROR FOI OQ RESTOU",
+            "Coitados"
+          ]
+        }
       },
       {
         "name": "Medo Ato 2",
@@ -455,7 +461,12 @@
           {
             "src": "./images/vespera-mxcdlhmx-f2-g5.jpg"
           }
-        ]
+        ],
+        "opening": {
+          "lines": [
+            "Sinta a calamidade"
+          ]
+        }
       }
     ],
     "shortName": "Véspera",
