@@ -612,6 +612,15 @@
         }
         .opening-lines { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
         @media (max-width: 600px) { .opening-lines { grid-template-columns: 1fr; } }
+        .oc-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+        .oc-pick { position: relative; display: grid; justify-items: center; gap: 4px; padding: 8px 4px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.03); cursor: pointer; }
+        .oc-pick input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+        .oc-pick-art { width: 44px; height: 44px; display: grid; place-items: center; font-size: 1.4rem; color: rgba(255, 255, 255, 0.5); pointer-events: none; }
+        .oc-pick-art svg { width: 100%; height: 100%; }
+        .oc-pick-name { font-size: 0.75rem; pointer-events: none; }
+        .oc-pick:has(input:checked) { border-color: #b06bff; background: rgba(176, 107, 255, 0.14); box-shadow: 0 0 0 2px rgba(176, 107, 255, 0.35); }
+        .oc-pick:has(input:focus-visible) { outline: 2px solid #fff; outline-offset: 2px; }
+        .oc-color { width: 100%; height: 44px; padding: 4px; border-radius: 10px; cursor: pointer; }
         .unique-title .opt { font-family: inherit; font-weight: 500; font-size: 0.85rem; color: var(--text-3); }
         .unique-row {
             display: grid;
@@ -1528,6 +1537,11 @@
                             </div>
                         </div>
                     </div>
+                    <div class="panel unique-panel">
+                        <h3 class="unique-title">👁️ Despertar ocular <span class="opt">(opcional)</span></h3>
+                        <p class="field-hint" style="margin: 0 0 14px;">Na ficha aparece o botão <b>👁️ Despertar olho</b>: a câmera vai até o olho, ele se abre, o padrão se desenha e gira. Se você marcou os olhos no retrato (ferramenta 👁️ Olhos da foto), dá pra tocar direto no olho, e depois do despertar ele fica aceso com o padrão. Cada forma pode ter um olho mais evoluído (na etapa das formas).</p>
+                        <div id="ocularBase"></div>
+                    </div>
                 </section>
 
                 <!-- 9. Revisar -->
@@ -2036,7 +2050,7 @@
         }
 
         function characterToState(ch) {
-            const known = ['id', 'name', 'rarity', 'image', 'imageFocus', 'element', 'eyes', 'windMask', 'cutMask', 'emoji', 'stats', 'uniqueStats', 'rank', 'opening', 'profile', 'story', 'relationships', 'abilities', 'theme', 'gallery', 'forms', 'place', 'faction', 'items', 'shortName', 'cardBack'];
+            const known = ['id', 'name', 'rarity', 'image', 'imageFocus', 'element', 'eyes', 'ocular', 'windMask', 'cutMask', 'emoji', 'stats', 'uniqueStats', 'rank', 'opening', 'profile', 'story', 'relationships', 'abilities', 'theme', 'gallery', 'forms', 'place', 'faction', 'items', 'shortName', 'cardBack'];
             const extra = Object.fromEntries(Object.entries(ch).filter(([k]) => !known.includes(k)));
             return {
                 id: ch.id,
@@ -2089,7 +2103,8 @@
                         .map(a => ({ name: a.name || '', type: a.type || 'ativa', description: a.description || '' })),
                     gallery: (Array.isArray(f.gallery) ? f.gallery : []).map(g => typeof g === 'string' ? { src: g } : g).filter(g => g && g.src)
                         .map(g => ({ kind: 'existing', src: g.src, dataUrl: '', ext: 'jpg', caption: g.caption || '' })),
-                    opening: openingToState(f.opening)
+                    opening: openingToState(f.opening),
+                    ocular: ocularToState(f.ocular)
                 })),
                 place: ch.place || '',
                 faction: ch.faction || '',
@@ -2110,6 +2125,7 @@
                     audio: audioFromData(ch.theme && ch.theme.audio)
                 },
                 opening: openingToState(ch.opening),
+                ocular: ocularToState(ch.ocular),
                 extra
             };
         }
@@ -2161,6 +2177,7 @@
                 // undefined remove o tema ao editar (o JSON não guarda campos undefined)
                 theme: themeFromState(s.theme),
                 opening: openingFromState(s.opening),
+                ocular: ocularFromState(s.ocular),
                 forms: (s.forms || []).filter(f => f.name.trim()).length
                     ? s.forms.filter(f => f.name.trim()).map(f => {
                         const out = { name: f.name.trim() };
@@ -2191,6 +2208,8 @@
                         });
                         const fo = openingFromState(f.opening);
                         if (fo) out.opening = fo;
+                        const foc = ocularFromState(f.ocular);
+                        if (foc) out.ocular = foc;
                         return out;
                     })
                     : undefined,
@@ -2257,6 +2276,62 @@
 
         // 🎬 Abertura: estilo, momentos (segundos da música) e frases
         const OPENING_STYLES = { heroi: 'Herói', vilao: 'Vilão', cosmico: 'Cósmico', calamidade: 'Calamidade' };
+        // 👁️ Despertar ocular (base e cada forma)
+        function blankOcular() { return { pattern: '', color: '', name: '', text: '' }; }
+        function ocularToState(o) {
+            o = o && typeof o === 'object' ? o : {};
+            return { pattern: o.pattern || '', color: o.color || '', name: o.name || '', text: o.text || '' };
+        }
+        function ocularFromState(o) {
+            if (!o || !o.pattern) return undefined;
+            const out = { pattern: o.pattern };
+            if (/^#[0-9a-f]{6}$/i.test(o.color || '')) out.color = o.color;
+            if ((o.name || '').trim()) out.name = o.name.trim();
+            if ((o.text || '').trim()) out.text = o.text.trim();
+            return out;
+        }
+        function ocularFields(o, key) {
+            o = o || blankOcular();
+            const id = `oc-${key}`;
+            const color = o.color || '#b06bff';
+            const pats = [{ key: '', label: 'Nenhum' }].concat(Codex.OCULAR_PATTERNS || []);
+            return `<div class="oc-fields">
+                <div class="field-block">
+                    <span class="field-label" id="${id}-plabel">Padrão do olho</span>
+                    <div class="oc-picks" role="radiogroup" aria-labelledby="${id}-plabel">
+                        ${pats.map(p => `<label class="oc-pick"><input type="radio" name="${id}-pattern" value="${p.key}" data-oc="${key}" data-oc-field="pattern" ${(o.pattern || '') === p.key ? 'checked' : ''}><span class="oc-pick-art">${p.key ? Codex.ocularIcon(p.key, color) : '∅'}</span><span class="oc-pick-name">${p.label}</span></label>`).join('')}
+                    </div>
+                </div>
+                <div class="two-cols">
+                    <div class="field-block">
+                        <label class="field-label" for="${id}-name">Nome do olho</label>
+                        <input type="text" id="${id}-name" data-oc="${key}" data-oc-field="name" value="${escapeHtml(o.name || '')}" maxlength="40" autocomplete="off" placeholder="Ex.: Olho do Medo Eterno">
+                    </div>
+                    <div class="field-block">
+                        <label class="field-label" for="${id}-color">Cor <span class="opt">(sem mexer = cor da aura)</span></label>
+                        <input type="color" id="${id}-color" class="oc-color" data-oc="${key}" data-oc-field="color" value="${escapeHtml(color)}">
+                    </div>
+                </div>
+                <div class="field-block">
+                    <label class="field-label" for="${id}-text">O que ele faz <span class="opt">(opcional)</span></label>
+                    <input type="text" id="${id}-text" data-oc="${key}" data-oc-field="text" value="${escapeHtml(o.text || '')}" maxlength="90" autocomplete="off" placeholder="Ex.: Quem cruza este olhar revive o próprio pior medo">
+                </div>
+            </div>`;
+        }
+        function renderOcularBase() {
+            const box = $('#ocularBase');
+            if (box) box.innerHTML = ocularFields(state.ocular, 'base');
+        }
+        function formOcularPanel(f, i) {
+            const has = Boolean(f.ocular && f.ocular.pattern);
+            return `
+                    <details class="form-extra" ${has ? 'open' : ''}>
+                        <summary>👁️ Olho desta forma <span class="opt">(despertar ocular)</span></summary>
+                        <p class="field-hint" style="margin: 0 0 12px;">O olho pode evoluir a cada forma. Sem padrão aqui, a forma usa o olho da base. Durante a carga da transformação, os olhos já mostram este padrão.</p>
+                        ${ocularFields(f.ocular, i)}
+                    </details>`;
+        }
+
         function blankOpening() { return { style: '', transformAt: '', rankAt: '', lines: ['', '', '', ''] }; }
         function openingToState(o) {
             const out = blankOpening();
@@ -2855,6 +2930,7 @@
             renderThemeFeedback();
             renderBeatBox();
             renderOpening();
+            renderOcularBase();
         }
 
         function renderThemeFeedback() {
@@ -4236,6 +4312,7 @@
                         </div>
                     </details>
                     ${formOpeningPanel(f, i)}
+                    ${formOcularPanel(f, i)}
                     <button type="button" class="btn btn-sm preview-form-btn" data-action="preview-form" data-index="${i}">▶ Ver prévia da transformação</button>
                 </div>`;
             }).join('') : '<p class="empty-hint">Nenhuma forma ainda. O personagem aparece só na forma base.</p>';
@@ -5003,6 +5080,14 @@
                     if (num && num !== t) num.value = v;
                     if (range) range.style.setProperty('--fill', v + '%');
                 }
+            } else if (t.dataset.oc !== undefined) {
+                const tgt = t.dataset.oc === 'base' ? state : state.forms[Number(t.dataset.oc)];
+                if (!tgt.ocular || typeof tgt.ocular !== 'object') tgt.ocular = blankOcular();
+                tgt.ocular[t.dataset.ocField] = t.value;
+                if (t.dataset.ocField === 'color') {
+                    const box = t.closest('.oc-fields');
+                    if (box) box.querySelectorAll('.oc-pick input').forEach(r => { if (r.value) r.nextElementSibling.innerHTML = Codex.ocularIcon(r.value, t.value); });
+                }
             } else if (t.dataset.fop !== undefined) {
                 const f = state.forms[Number(t.dataset.fop)];
                 if (!f.opening || typeof f.opening !== 'object') f.opening = blankOpening();
@@ -5330,7 +5415,7 @@
                         name: '', rarity: '', description: '',
                         stats: { ...(state.forms.length ? state.forms[state.forms.length - 1].stats : state.stats) },
                         image: { kind: 'none', src: '', dataUrl: '', ext: 'jpg' },
-                        aura: '', themeYt: '', themeTitle: '', themeArtist: '', themeBpm: '', themeOffset: '', themeAudio: { kind: 'none', src: '', audioData: '', ext: 'mp3', name: '', size: 0 }, abilities: [], gallery: [], opening: blankOpening(),
+                        aura: '', themeYt: '', themeTitle: '', themeArtist: '', themeBpm: '', themeOffset: '', themeAudio: { kind: 'none', src: '', audioData: '', ext: 'mp3', name: '', size: 0 }, abilities: [], gallery: [], opening: blankOpening(), ocular: blankOcular(),
                         uniqueValues: {}, rank: ''
                     });
                     renderForms();

@@ -466,13 +466,14 @@
     // onPeak() roda no auge (é quando a ficha troca por baixo). Toque pula a cena.
     function transformFx(opts) {
         const o = Object.assign({ name: '', kicker: 'Transformação', color: '#4ecdc4', rarity: '', image: '', emoji: '',
-            rankFrom: '', rankTo: '', unlocked: [], quick: false, onPeak: null }, opts || {});
+            rankFrom: '', rankTo: '', unlocked: [], quick: false, onPeak: null, charge: undefined, perfect: false }, opts || {});
         if (reducedMotion.matches) { if (o.onPeak) o.onPeak(); return Promise.resolve(); }
         return new Promise(resolve => {
-            const charge = o.quick ? 0 : 1000;
+            // carga já feita no botão (segurar) = só um respiro antes do auge
+            const charge = o.quick ? 0 : (Number.isFinite(o.charge) ? o.charge : 1000);
             const hold = o.quick ? 750 : 1500;
             const el = document.createElement('div');
-            el.className = `tfx${o.quick ? ' is-quick' : ''}${o.rarity ? ' tfx-' + o.rarity : ''}`;
+            el.className = `tfx${o.quick ? ' is-quick' : ''}${o.rarity ? ' tfx-' + o.rarity : ''}${o.perfect ? ' is-perfect' : ''}`;
             el.style.setProperty('--tfx', o.color);
             el.setAttribute('role', 'status');
             el.setAttribute('aria-live', 'polite');
@@ -485,7 +486,7 @@
                 <div class="tfx-core" aria-hidden="true"><span class="tfx-avatar">${o.image ? `<img src="${escapeHtml(o.image)}" alt="">` : `<span>${escapeHtml(o.emoji || '⚡')}</span>`}</span></div>
                 <div class="tfx-ring" aria-hidden="true"></div>
                 <div class="tfx-flash" aria-hidden="true"></div>
-                <div class="tfx-title"><p class="tfx-kicker">${escapeHtml(o.kicker)}</p><h2 class="tfx-name">${escapeHtml(o.name)}</h2>${rank}${unlock}</div>
+                <div class="tfx-title"><p class="tfx-kicker">${escapeHtml(o.perfect ? '⚡ Liberação perfeita' : o.kicker)}</p><h2 class="tfx-name">${escapeHtml(o.name)}</h2>${rank}${unlock}</div>
                 <p class="tfx-skip" aria-hidden="true">toque para pular</p>`;
             document.body.appendChild(el);
 
@@ -541,7 +542,7 @@
                 if (peaked) return;
                 peaked = true;
                 el.classList.add('is-peak');
-                if (navigator.vibrate) navigator.vibrate(o.quick ? 20 : [30, 40, 60]);
+                if (navigator.vibrate) navigator.vibrate(o.quick ? 20 : o.perfect ? [60, 30, 120] : [30, 40, 60]);
                 try { if (o.onPeak) o.onPeak(); } catch (err) { console.error(err); }
             };
             const finish = () => {
@@ -565,6 +566,98 @@
                 out(250);
             });
         });
+    }
+
+    // 👁️ Despertar ocular: padrões da íris (desenhados em traços, raio ~40, centro 0 0).
+    // Cada traço tem pathLength="1" para a animação "desenhar" funcionar igual em todos.
+    const OCULAR_PATTERNS = [
+        { key: 'aneis', label: 'Anéis' }, { key: 'espiral', label: 'Espiral' }, { key: 'estrela', label: 'Estrela' },
+        { key: 'fenda', label: 'Fenda' }, { key: 'rachadura', label: 'Rachadura' }, { key: 'flor', label: 'Flor' },
+        { key: 'lua', label: 'Luas' }, { key: 'vortice', label: 'Vórtice' }
+    ];
+    function ocularPattern(kind) {
+        const f = n => n.toFixed(1);
+        const rot = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+        const P = d => `<path d="${d}" pathLength="1"/>`;
+        const C = r => `<circle r="${r}" pathLength="1"/>`;
+        const seg = (a, r1, r2) => { const [x1, y1] = rot(0, -r1, a), [x2, y2] = rot(0, -r2, a); return P(`M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}`); };
+        const out = [];
+        switch (kind) {
+            case 'aneis':
+                [13, 21, 29, 37].forEach(r => out.push(C(r)));
+                for (let i = 0; i < 12; i++) out.push(seg(i * Math.PI / 6, 37, 42));
+                break;
+            case 'espiral':
+                for (let arm = 0; arm < 2; arm++) {
+                    let d = '';
+                    for (let i = 0; i <= 90; i++) { const [x, y] = rot(5 + 33 * i / 90, 0, i / 90 * Math.PI * 5 + arm * Math.PI); d += (i ? 'L' : 'M') + f(x) + ' ' + f(y); }
+                    out.push(P(d));
+                }
+                out.push(C(40));
+                break;
+            case 'estrela': {
+                let d = '';
+                for (let i = 0; i < 12; i++) { const [x, y] = rot(0, -(i % 2 ? 15 : 38), i * Math.PI / 6); d += (i ? 'L' : 'M') + f(x) + ' ' + f(y); }
+                out.push(P(d + 'Z'), C(40), C(15));
+                break;
+            }
+            case 'fenda':
+                for (let i = 0; i < 20; i++) out.push(seg(i * Math.PI / 10, 13, i % 2 ? 30 : 40));
+                out.push('<path class="oc-slit" d="M0 -36Q10 0 0 36Q-10 0 0 -36Z" pathLength="1"/>');
+                break;
+            case 'rachadura': {
+                let s = 7;
+                const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+                for (let i = 0; i < 7; i++) {
+                    let a = i * Math.PI * 2 / 7 + rnd() * 0.4, r = 7;
+                    let [x, y] = rot(0, -r, a);
+                    let d = `M${f(x)} ${f(y)}`;
+                    while (r < 40) {
+                        r += 5 + rnd() * 6;
+                        a += (rnd() - 0.5) * 0.5;
+                        [x, y] = rot(0, -Math.min(r, 41), a);
+                        d += `L${f(x)} ${f(y)}`;
+                        if (r > 18 && r < 30 && rnd() > 0.55) {
+                            const [bx, by] = rot(0, -(r + 9), a + (rnd() > 0.5 ? 0.35 : -0.35));
+                            out.push(P(`M${f(x)} ${f(y)}L${f(bx)} ${f(by)}`));
+                        }
+                    }
+                    out.push(P(d));
+                }
+                out.push(C(7));
+                break;
+            }
+            case 'flor':
+                for (let i = 0; i < 8; i++) {
+                    const p = [[0, -9], [11, -24], [0, -39], [-11, -24]].map(([x, y]) => rot(x, y, i * Math.PI / 4));
+                    out.push(P(`M${f(p[0][0])} ${f(p[0][1])}Q${f(p[1][0])} ${f(p[1][1])} ${f(p[2][0])} ${f(p[2][1])}Q${f(p[3][0])} ${f(p[3][1])} ${f(p[0][0])} ${f(p[0][1])}`));
+                }
+                out.push(C(9));
+                break;
+            case 'lua':
+                out.push(C(24));
+                for (let i = 0; i < 3; i++) out.push(`<g transform="rotate(${i * 120}) translate(0 -24)">${P('M0 -9A9 9 0 1 1 0 9A12 12 0 0 0 0 -9Z')}</g>`);
+                out.push(C(40));
+                break;
+            case 'vortice':
+                out.push(C(40));
+                for (let i = 0; i < 5; i++) {
+                    const p = [[0, -8], [20, -14], [22, -38]].map(([x, y]) => rot(x, y, i * Math.PI * 2 / 5));
+                    out.push(P(`M${f(p[0][0])} ${f(p[0][1])}Q${f(p[1][0])} ${f(p[1][1])} ${f(p[2][0])} ${f(p[2][1])}`));
+                }
+                out.push(C(8));
+                break;
+            default:
+                return '';
+        }
+        return out.join('');
+    }
+    // Olho pequeno (prévia no editor e olhos acesos no retrato)
+    function ocularIcon(kind, color) {
+        const pat = ocularPattern(kind);
+        if (!pat) return '';
+        const c = escapeHtml(color || '#b06bff');
+        return `<svg viewBox="-48 -48 96 96" aria-hidden="true" focusable="false"><circle r="45" fill="${c}" fill-opacity="0.22" stroke="${c}" stroke-width="2"/><g fill="none" stroke="${c}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">${pat.replace('class="oc-slit"', 'class="oc-slit" fill="#05030a"')}</g>${kind === 'fenda' ? '' : `<circle r="6" fill="#05030a" stroke="${c}" stroke-width="1.5"/>`}</svg>`;
     }
 
     // 🌌 Fundo vivo: estrelas em 3 camadas que piscam e andam com a rolagem (paralaxe),
@@ -713,7 +806,7 @@
         emptyWorld, normalizeWorld, loadJSON, loadWorld,
         typeOf, findEntity, characterLinks, charactersLinkedTo,
         entityUrl, characterUrl,
-        renderNav, rarityFx, transformFx,
+        renderNav, rarityFx, transformFx, OCULAR_PATTERNS, ocularPattern, ocularIcon,
         powerOf, rankOf, rankByKey, powerText, uniqueStatsFor, mainAbility, thumbFor, hdFor, tinyFor, focusXY, focusOf, photoZoom
     };
 

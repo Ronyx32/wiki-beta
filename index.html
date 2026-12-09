@@ -137,6 +137,7 @@
                     <div class="world-links" id="worldLinks"></div>
                     <div class="card-actions">
                         <button type="button" class="btn btn-sm" id="openingBtn"><span aria-hidden="true">🎬</span> Abertura</button>
+                        <button type="button" class="btn btn-sm" id="ocularBtn" hidden><span aria-hidden="true">👁️</span> Despertar olho</button>
                         <a class="btn btn-sm" id="cardLink" href="cartas.html"><span aria-hidden="true">🃏</span> Ver carta holográfica</a>
                     </div>
                     </div>
@@ -279,11 +280,14 @@
                 aura: (form && form.aura) || '',
                 theme: ownTheme || base.theme,
                 newAbilities: form && Array.isArray(form.abilities) ? form.abilities.filter(a => a && a.name) : [],
+                // 👁️ olho desperto: o da forma, ou o da base
+                ocular: pickOcular(form && form.ocular) || pickOcular(base.ocular),
                 gallery: form && Array.isArray(form.gallery) && form.gallery.length ? { image: form.image || base.image, gallery: form.gallery } : null
             };
         }
 
         const viewColor = view => view.aura || getRarityColor(view.rarity);
+        const pickOcular = o => (o && typeof o === 'object' && (Codex.OCULAR_PATTERNS || []).some(p => p.key === o.pattern) ? o : null);
 
         // ========================================
         // 🔧 CONFIGURAÇÃO DE EXIBIÇÃO
@@ -557,6 +561,11 @@
                 opBtn.title = view.formName ? `Abertura de ${view.formName}` : '';
             }
             content.style.setProperty('--rarity-color', viewColor(view));
+            const ocBtn = document.getElementById('ocularBtn');
+            if (ocBtn) {
+                ocBtn.hidden = !view.ocular;
+                ocBtn.title = view.ocular && view.ocular.name ? view.ocular.name : '';
+            }
             const modalImage = document.getElementById('modalImage');
             if (view.image) {
                 // Retrato grande: versão nítida (720 px) quando existir; toque abre a imagem inteira
@@ -572,6 +581,12 @@
                 modalImage.innerHTML = `<span aria-hidden="true">${currentCharacter.emoji || '👤'}</span>`;
             }
             startPortraitFx(view);
+            const portraitImg = modalImage.querySelector('.portrait-open img');
+            if (portraitImg) {
+                const place = () => renderEyeSpots(view);
+                if (portraitImg.complete && portraitImg.naturalWidth) requestAnimationFrame(place);
+                else portraitImg.addEventListener('load', place, { once: true });
+            }
             const modalRarity = document.getElementById('modalRarity');
             modalRarity.textContent = rarityLabel(view.rarity);
             modalRarity.className = `rarity-badge rarity-${view.rarity}`;
@@ -637,7 +652,7 @@
                 <p class="form-note" id="formNote" aria-live="polite">${escapeHtml(currentView().description)}</p>`;
         }
 
-        async function setForm(index, animate) {
+        async function setForm(index, animate, fx = {}) {
             if (transforming) return;
             const forms = activeForms();
             index = ((index % (forms.length + 1)) + forms.length + 1) % (forms.length + 1);
@@ -684,6 +699,8 @@
                     rankTo: Codex.rankOf(target.stats, target.uniqueStats, target.rank).rank,
                     unlocked: goingUp ? target.newAbilities.map(a => a.name) : [],
                     quick: index === 0,
+                    charge: fx.charged ? 260 : undefined,
+                    perfect: Boolean(fx.perfect),
                     onPeak: apply
                 });
             } finally {
@@ -717,10 +734,20 @@
             requestAnimationFrame(step);
         }
 
-        // Botão Transformar: segurar ~0,8 s (o anel de energia enche). Teclado (Enter) transforma direto.
-        const HOLD_MS = 800;
-        let hold = null;
+        // ⚡ Carregar a transformação: segurar o botão carrega o poder. A ficha escurece e treme,
+        // pedras e faíscas sobem, a música abaixa, a tela racha e os olhos acendem.
+        // Quanto maior o salto de poder, mais longa a carga. Soltar no brilho dourado = liberação perfeita.
+        // Teclado (Enter) transforma direto.
+        const PERFECT_MS = 360;
+        let hold = null, holdTiredUntil = 0;
         const isLastForm = () => currentFormIndex === activeForms().length;
+
+        function chargeTime() {
+            const a = currentView(), b = currentView(currentFormIndex + 1);
+            const pa = Math.max(1, Codex.powerOf(a.stats, a.uniqueStats) || 1);
+            const pb = Codex.powerOf(b.stats, b.uniqueStats) || pa;
+            return Math.round(Math.min(2600, Math.max(950, 950 + (pb / pa - 1) * 2400)));
+        }
 
         function formNoteFlash(text) {
             const note = document.getElementById('formNote');
@@ -730,37 +757,356 @@
             formNoteFlash.timer = setTimeout(() => { const n = document.getElementById('formNote'); if (n) n.textContent = currentView().description; }, 2200);
         }
 
-        function cancelHold(showHint) {
+        const chargeFx = (() => {
+            let st = null;
+            function cracks(W, H) {
+                const out = [], L = Math.min(W, H) * 0.34;
+                [[0, 0], [W, 0], [0, H], [W, H]].forEach(([x0, y0]) => {
+                    const line = (x, y, a, len, segs) => {
+                        let d = `M${x.toFixed(0)} ${y.toFixed(0)}`;
+                        const pts = [];
+                        for (let i = 0; i < segs; i++) {
+                            a += (Math.random() - 0.5) * 0.9;
+                            const s = len / segs * (0.6 + Math.random() * 0.8);
+                            x += Math.cos(a) * s; y += Math.sin(a) * s;
+                            d += `L${x.toFixed(0)} ${y.toFixed(0)}`;
+                            pts.push([x, y, a]);
+                        }
+                        out.push(`<path d="${d}" pathLength="1"/>`);
+                        return pts;
+                    };
+                    const pts = line(x0, y0, Math.atan2(H / 2 - y0, W / 2 - x0) + (Math.random() - 0.5) * 0.5, L, 7);
+                    [2, 4].forEach(j => { const [x, y, a] = pts[j]; line(x, y, a + (Math.random() > 0.5 ? 0.8 : -0.8), L * 0.35, 3); });
+                });
+                return out.join('');
+            }
+            function start(color, spoiler) {
+                stop(null);
+                const content = document.getElementById('modalContent');
+                st = { color, spoiler, reduce: Codex.reducedMotion.matches, sparks: [], last: performance.now(), vibAt: 0, volAt: 0, vol0: null, burstAt: 0, spoiled: false };
+                const p = activeThemePlayer();
+                try { if (p && p.getVolume && p.setVolume) st.vol0 = p.getVolume(); } catch {}
+                content.classList.add('is-charging');
+                content.style.setProperty('--chg', color);
+                if (st.reduce) return;
+                const W = innerWidth, H = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+                const r = document.getElementById('modalImage').getBoundingClientRect();
+                st.cx = r.left + r.width / 2; st.cy = r.top + r.height / 2; st.W = W; st.H = H;
+                const wrap = st.wrap = document.createElement('div');
+                wrap.className = 'chg';
+                wrap.setAttribute('aria-hidden', 'true');
+                wrap.style.setProperty('--chg', color);
+                wrap.style.setProperty('--cx', st.cx + 'px');
+                wrap.style.setProperty('--cy', st.cy + 'px');
+                wrap.innerHTML = `<div class="chg-dim"></div><canvas class="chg-canvas"></canvas><svg class="chg-cracks" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${cracks(W, H)}</svg><p class="chg-perfect">⚡ PERFEITO</p>`;
+                document.body.appendChild(wrap);
+                const cv = wrap.querySelector('canvas');
+                cv.width = W * dpr; cv.height = H * dpr;
+                st.ctx = cv.getContext('2d');
+                st.ctx.scale(dpr, dpr);
+                st.svg = wrap.querySelector('svg');
+            }
+            function drawSparks(k, full, now) {
+                const { ctx, W, H } = st;
+                const dt = Math.min(50, now - st.last) / 16.7;
+                st.last = now;
+                const n = Math.random() < k * 1.6 ? Math.ceil(k * 3 + (full ? 3 : 0)) : 0;
+                for (let i = 0; i < n; i++) {
+                    const rock = Math.random() < 0.35;
+                    st.sparks.push({
+                        rock, x: st.cx + (Math.random() - 0.5) * W * (rock ? 0.9 : 0.5), y: H + 10,
+                        vy: -(rock ? 1.2 + Math.random() * 2.2 : 4 + Math.random() * 7) * (0.6 + k), vx: (Math.random() - 0.5) * 0.6,
+                        s: rock ? 3 + Math.random() * 7 : 1 + Math.random() * 1.5, a: Math.random() * 6, va: (Math.random() - 0.5) * 0.08,
+                        life: 0, sides: 5 + Math.floor(Math.random() * 3)
+                    });
+                }
+                ctx.clearRect(0, 0, W, H);
+                st.sparks = st.sparks.filter(p => p.y > -40 && p.life < 400);
+                st.sparks.forEach(p => {
+                    p.life += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt;
+                    if (p.rock) {
+                        p.vy *= 0.996;
+                        ctx.save();
+                        ctx.translate(p.x, p.y);
+                        ctx.rotate(p.a);
+                        ctx.fillStyle = 'rgba(38, 34, 48, 0.92)';
+                        ctx.strokeStyle = st.color;
+                        ctx.lineWidth = 1;
+                        ctx.beginPath();
+                        for (let j = 0; j < p.sides; j++) { const an = j / p.sides * Math.PI * 2, rr = p.s * (0.7 + ((j * 37) % 5) / 10); ctx.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); }
+                        ctx.closePath(); ctx.fill(); ctx.stroke();
+                        ctx.restore();
+                    } else {
+                        ctx.globalCompositeOperation = 'lighter';
+                        ctx.globalAlpha = 0.85;
+                        ctx.strokeStyle = st.color;
+                        ctx.lineWidth = p.s;
+                        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 3, p.y - p.vy * 3); ctx.stroke();
+                        ctx.globalAlpha = 1;
+                        ctx.globalCompositeOperation = 'source-over';
+                    }
+                });
+            }
+            function update(k, full, now) {
+                if (!st) return;
+                const content = document.getElementById('modalContent');
+                content.style.setProperty('--charge', k.toFixed(3));
+                content.classList.toggle('is-charge-2', k > 0.3);
+                content.classList.toggle('is-charge-3', k > 0.7);
+                // 🔉 silêncio antes da tempestade: a música abaixa
+                if (st.vol0 !== null && now - st.volAt > 120) {
+                    st.volAt = now;
+                    try { activeThemePlayer().setVolume(Math.round(st.vol0 * (1 - 0.7 * Math.min(1, k / 0.6)))); } catch {}
+                }
+                if (st.reduce) return;
+                if (navigator.vibrate && k > 0.3 && now - st.vibAt > (k > 0.7 ? 120 : 280)) { st.vibAt = now; navigator.vibrate(full ? 60 : k > 0.7 ? 40 : 14); }
+                if (k > 0.7) {
+                    if (portraitFx && now - st.burstAt > 300) { st.burstAt = now; portraitFx.burst(); }
+                    // 👁️ os olhos mostram o olho da próxima forma
+                    if (st.spoiler && !st.spoiled) { st.spoiled = true; renderEyeSpots(currentView(), st.spoiler); }
+                }
+                const head = document.querySelector('#modalContent .modal-header');
+                const amp = k < 0.3 ? k * 2 : k < 0.7 ? 0.6 + (k - 0.3) * 8 : 3.8 + (k - 0.7) * 14 + (full ? 3 : 0);
+                if (head) head.style.translate = `${((Math.random() - 0.5) * amp).toFixed(1)}px ${((Math.random() - 0.5) * amp).toFixed(1)}px`;
+                st.wrap.style.setProperty('--k', k.toFixed(3));
+                st.svg.style.strokeDashoffset = (1 - Math.max(0, (k - 0.68) / 0.32)).toFixed(3);
+                st.wrap.classList.toggle('is-full', full);
+                drawSparks(k, full, now);
+            }
+            function stop(kind) {
+                if (!st) return;
+                const s = st;
+                st = null;
+                const content = document.getElementById('modalContent');
+                content.classList.remove('is-charging', 'is-charge-2', 'is-charge-3');
+                content.style.removeProperty('--charge');
+                const head = document.querySelector('#modalContent .modal-header');
+                if (head) head.style.translate = '';
+                if (s.vol0 !== null) { try { activeThemePlayer().setVolume(s.vol0); } catch {} }
+                if (s.spoiled && kind === 'fizzle') renderEyeSpots(currentView());
+                if (!s.wrap) return;
+                s.wrap.classList.add(kind === 'fizzle' ? 'is-fizzle' : kind ? 'is-release' : 'is-gone');
+                if (kind === 'perfect') s.wrap.classList.add('is-perfect');
+                setTimeout(() => s.wrap.remove(), kind === 'perfect' ? 1150 : 650);
+            }
+            return { start, update, stop };
+        })();
+
+        function releaseHold(perfect) {
             if (!hold) return;
             cancelAnimationFrame(hold.raf);
-            const btn = document.getElementById('transformBtn');
-            if (btn) { btn.classList.remove('is-holding'); btn.style.setProperty('--hold', 0); }
-            if (showHint && !hold.done && performance.now() - hold.start < 350) formNoteFlash('⚡ Segure o botão até encher para transformar.');
             hold = null;
+            chargeFx.stop(perfect ? 'perfect' : 'release');
+            setForm(currentFormIndex + 1, true, { charged: true, perfect });
+        }
+
+        function cancelHold(showHint) {
+            if (!hold) return;
+            const h = hold;
+            cancelAnimationFrame(h.raf);
+            hold = null;
+            const btn = document.getElementById('transformBtn');
+            if (btn) { btn.classList.remove('is-holding', 'is-full'); btn.style.setProperty('--hold', 0); }
+            if (performance.now() - h.start < 300) {
+                chargeFx.stop(null);
+                if (showHint) formNoteFlash('⚡ Segure o botão até encher para transformar.');
+                return;
+            }
+            // 💨 soltou antes: a energia escapa e o personagem precisa de um fôlego
+            chargeFx.stop('fizzle');
+            if (h.fullAt) renderFormsBar();
+            holdTiredUntil = performance.now() + 1000;
+            const b = document.getElementById('transformBtn');
+            if (b) { b.classList.add('is-tired'); setTimeout(() => { const x = document.getElementById('transformBtn'); if (x) x.classList.remove('is-tired'); }, 1000); }
+            formNoteFlash('💨 A energia se dissipou… respire e tente de novo.');
         }
 
         document.getElementById('formsBar').addEventListener('pointerdown', e => {
             const btn = e.target.closest('#transformBtn');
-            if (!btn || e.button > 0 || isLastForm() || transforming) return;
-            hold = { start: performance.now(), done: false, raf: 0 };
+            if (!btn || e.button > 0 || isLastForm() || transforming || hold) return;
+            if (performance.now() < holdTiredUntil) { formNoteFlash('😮‍💨 Recuperando o fôlego…'); return; }
+            const next = currentView(currentFormIndex + 1);
+            hold = { start: performance.now(), raf: 0, dur: chargeTime(), fullAt: 0 };
             btn.classList.add('is-holding');
+            chargeFx.start(viewColor(next), next.ocular ? Object.assign({}, next.ocular, { color: next.ocular.color || viewColor(next) }) : null);
             const tick = now => {
                 if (!hold) return;
-                const k = Math.min(1, (now - hold.start) / HOLD_MS);
+                if (!document.getElementById('characterModal').classList.contains('active')) { cancelHold(false); return; }
+                const k = Math.min(1, (now - hold.start) / hold.dur);
                 btn.style.setProperty('--hold', k.toFixed(3));
-                if (k < 1) { hold.raf = requestAnimationFrame(tick); return; }
-                hold.done = true;
-                btn.classList.remove('is-holding');
-                hold = null;
-                setForm(currentFormIndex + 1, true);
+                if (k >= 1 && !hold.fullAt) {
+                    hold.fullAt = now;
+                    btn.classList.add('is-full');
+                    btn.textContent = '💥 SOLTE!';
+                }
+                chargeFx.update(k, Boolean(hold.fullAt), now);
+                // passou do brilho sem soltar: transforma normal
+                if (hold.fullAt && now - hold.fullAt > PERFECT_MS) { releaseHold(false); return; }
+                hold.raf = requestAnimationFrame(tick);
             };
             hold.raf = requestAnimationFrame(tick);
         });
-        ['pointerup', 'pointercancel'].forEach(type => document.getElementById('formsBar').addEventListener(type, () => cancelHold(true)));
+        document.getElementById('formsBar').addEventListener('pointerup', () => {
+            if (hold && hold.fullAt) releaseHold(true);
+            else cancelHold(true);
+        });
+        document.getElementById('formsBar').addEventListener('pointercancel', () => cancelHold(false));
         document.getElementById('formsBar').addEventListener('pointerout', e => {
-            if (hold && e.target.closest('#transformBtn') && !e.target.closest('#transformBtn').contains(e.relatedTarget)) cancelHold(false);
+            if (!hold || !e.target.closest('#transformBtn') || e.target.closest('#transformBtn').contains(e.relatedTarget)) return;
+            if (hold.fullAt) releaseHold(false); else cancelHold(false);
         });
         document.getElementById('formsBar').addEventListener('contextmenu', e => { if (e.target.closest('#transformBtn')) e.preventDefault(); });
+
+        // 👁️ Despertar ocular -------------------------------------------------
+        let ocularAwake = '';
+        const ocularKey = () => (currentCharacter ? `${currentCharacter.id}:${currentFormIndex}` : '');
+
+        // olhos marcados no editor → posição em px dentro do retrato (a foto usa object-fit: cover)
+        function eyePoints(view) {
+            const img = document.querySelector('#modalImage .portrait-open img');
+            if (!img || !img.naturalWidth || !(view.eyes || []).length) return [];
+            const W = img.clientWidth, H = img.clientHeight, iw = img.naturalWidth, ih = img.naturalHeight;
+            const s = Math.max(W / iw, H / ih), dw = iw * s, dh = ih * s;
+            const fm = /(-?\d+(?:\.\d+)?)%\s+(-?\d+(?:\.\d+)?)%/.exec(view.focus || '');
+            const fx = fm ? Number(fm[1]) / 100 : 0.5, fy = fm ? Number(fm[2]) / 100 : 0.18;
+            return view.eyes.map(p => /(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%/.exec(p)).filter(Boolean).map(m => ({
+                x: img.offsetLeft + (W - dw) * fx + (Number(m[1]) / 100) * dw,
+                y: img.offsetTop + (H - dh) * fy + (Number(m[2]) / 100) * dh,
+                r: Math.max(4, dw * 0.03)
+            }));
+        }
+
+        // pontos tocáveis nos olhos; depois do despertar eles ficam acesos com o padrão
+        function renderEyeSpots(view, spoiler) {
+            const host = document.getElementById('modalImage');
+            if (!host) return;
+            host.querySelectorAll('.eye-spot').forEach(e => e.remove());
+            const oc = spoiler || view.ocular;
+            if (!oc) return;
+            const awake = Boolean(spoiler) || ocularAwake === ocularKey();
+            const color = oc.color || viewColor(view);
+            const glyph = Codex.ocularIcon(oc.pattern, color);
+            eyePoints(view).forEach(p => {
+                const s = document.createElement('span');
+                s.className = `eye-spot${awake ? ' is-awake' : ''}${spoiler ? ' is-spoiler' : ''}`;
+                s.setAttribute('aria-hidden', 'true');
+                s.title = 'Despertar o olho';
+                s.style.left = p.x.toFixed(1) + 'px';
+                s.style.top = p.y.toFixed(1) + 'px';
+                s.style.setProperty('--s', (p.r * 2.6).toFixed(1) + 'px');
+                s.style.setProperty('--oc', color);
+                s.innerHTML = glyph;
+                host.appendChild(s);
+            });
+        }
+
+        function playOcular() {
+            if (!currentCharacter || transforming || document.querySelector('.oc')) return;
+            const view = currentView();
+            const oc = view.ocular;
+            if (!oc) return;
+            const btn = document.getElementById('ocularBtn');
+            const color = oc.color || viewColor(view);
+            const reduce = Codex.reducedMotion.matches;
+            const img = document.querySelector('#modalImage .portrait-open img');
+            const name = String(oc.name || '').trim() || 'Olho desperto';
+            const uid = 'oc' + Date.now();
+            let zoom = '', zoomVars = '';
+            if (img && img.naturalWidth && !reduce) {
+                // câmera vai até o olho marcado (ou até o rosto)
+                const r = img.getBoundingClientRect();
+                const pts = eyePoints(view);
+                const fm = /(-?\d+(?:\.\d+)?)%\s+(-?\d+(?:\.\d+)?)%/.exec(view.focus || '');
+                const ox = pts.length ? pts[0].x - img.offsetLeft : (fm ? Number(fm[1]) / 100 : 0.5) * r.width;
+                const oy = pts.length ? pts[0].y - img.offsetTop : (fm ? Number(fm[2]) / 100 : 0.18) * r.height;
+                const er = pts.length ? pts[0].r : r.width * 0.12;
+                const zs = Math.min(16, Math.max(3, Math.min(innerWidth, innerHeight) * 0.22 / er));
+                zoomVars = `--tx:${(innerWidth / 2 - (r.left + ox)).toFixed(0)}px;--ty:${(innerHeight / 2 - (r.top + oy)).toFixed(0)}px;--zs:${zs.toFixed(2)};`;
+                zoom = `<img class="oc-zoom" src="${escapeHtml(img.currentSrc || img.src)}" alt="" style="left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;object-position:${escapeHtml(view.focus || '50% 18%')};transform-origin:${ox.toFixed(1)}px ${oy.toFixed(1)}px">`;
+            }
+            const almond = 'M-100 0Q0 -68 100 0Q0 68 -100 0Z';
+            const c = escapeHtml(color);
+            const el = document.createElement('div');
+            el.className = 'oc' + (reduce ? ' is-calm' : '');
+            el.setAttribute('role', 'dialog');
+            el.setAttribute('aria-modal', 'true');
+            el.setAttribute('aria-label', `Despertar ocular: ${name}`);
+            el.setAttribute('style', `--oc:${color};${zoomVars}`);
+            el.innerHTML = `
+                ${zoom}
+                <div class="oc-flash" aria-hidden="true"></div>
+                <div class="oc-stage" aria-hidden="true">
+                    <svg class="oc-eye" viewBox="-112 -74 224 148">
+                        <defs>
+                            <clipPath id="${uid}c"><path d="${almond}"/></clipPath>
+                            <radialGradient id="${uid}g"><stop offset="0" stop-color="#fff" stop-opacity="0.9"/><stop offset="0.2" stop-color="${c}"/><stop offset="0.75" stop-color="${c}" stop-opacity="0.55"/><stop offset="1" stop-color="#05030a"/></radialGradient>
+                        </defs>
+                        <g class="oc-lid">
+                            <path d="${almond}" class="oc-sclera"/>
+                            <g clip-path="url(#${uid}c)">
+                                <g class="oc-iris">
+                                    <circle r="46" fill="url(#${uid}g)"/>
+                                    <g class="oc-pattern">${Codex.ocularPattern(oc.pattern)}</g>
+                                    ${oc.pattern === 'fenda' ? '' : '<circle r="7" class="oc-pupil"/>'}
+                                </g>
+                            </g>
+                            <path d="${almond}" class="oc-rim" pathLength="1"/>
+                        </g>
+                    </svg>
+                    <div class="oc-ring"></div>
+                </div>
+                <div class="oc-title">
+                    <p class="oc-kicker">${escapeHtml(view.formName || currentCharacter.name.trim())} · Despertar</p>
+                    <h2 class="oc-name" aria-label="${escapeHtml(name)}">${[...name].map((ch, i) => `<span style="--i:${i}" aria-hidden="true">${ch === ' ' ? '&nbsp;' : escapeHtml(ch)}</span>`).join('')}</h2>
+                    ${oc.text ? `<p class="oc-text">${escapeHtml(oc.text)}</p>` : ''}
+                </div>
+                <button type="button" class="oc-close" aria-label="Fechar">✕</button>`;
+            el.querySelectorAll('.oc-pattern > *').forEach((n, i) => n.style.setProperty('--i', i));
+            document.body.appendChild(el);
+            const timers = [];
+            let done = false;
+            const finish = () => {
+                if (done) return;
+                done = true;
+                timers.forEach(clearTimeout);
+                document.removeEventListener('keydown', onKey, true);
+                el.classList.add('is-out');
+                ocularAwake = ocularKey();
+                renderEyeSpots(currentView());
+                if (portraitFx) portraitFx.burst();
+                setTimeout(() => el.remove(), 420);
+                if (btn && !btn.hidden) btn.focus({ preventScroll: true });
+            };
+            const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); finish(); } };
+            document.addEventListener('keydown', onKey, true);
+            el.addEventListener('click', finish);
+            el.querySelector('.oc-close').focus({ preventScroll: true });
+            if (reduce) {
+                el.classList.add('is-zoom', 'is-eye', 'is-lock');
+                timers.push(setTimeout(finish, 3200));
+                return;
+            }
+            const T = zoom ? 1000 : 250;
+            const at = (ms, fn) => timers.push(setTimeout(fn, ms));
+            requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('is-zoom')));
+            at(T, () => el.classList.add('is-eye'));
+            at(T + 1500, () => el.classList.add('is-spin'));
+            at(T + 2600, () => {
+                el.classList.add('is-lock');
+                if (navigator.vibrate) navigator.vibrate([20, 30, 70]);
+            });
+            at(T + 5600, finish);
+        }
+        document.getElementById('ocularBtn').addEventListener('click', playOcular);
+        document.getElementById('modalImage').addEventListener('click', e => {
+            if (!e.target.closest('.eye-spot')) return;
+            e.preventDefault();
+            e.stopPropagation();
+            playOcular();
+        }, true);
+        window.addEventListener('resize', () => {
+            if (currentCharacter && document.getElementById('characterModal').classList.contains('active')) renderEyeSpots(currentView());
+        });
 
         document.getElementById('formsBar').addEventListener('click', e => {
             const pill = e.target.closest('[data-form]');
@@ -1593,6 +1939,8 @@
             getDuration: () => (Number.isFinite(themeAudioEl.duration) ? themeAudioEl.duration : 0),
             getPlaybackRate: () => themeAudioEl.playbackRate,
             isMuted: () => themeAudioEl.muted,
+            getVolume: () => themeAudioEl.volume * 100,
+            setVolume: v => { themeAudioEl.volume = Math.max(0, Math.min(1, v / 100)); },
             mute: () => { themeAudioEl.muted = true; },
             unMute: () => { themeAudioEl.muted = false; }
         };
