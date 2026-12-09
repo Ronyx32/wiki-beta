@@ -560,21 +560,17 @@
             now0(R.ult, { opacity: 1 });
             R.ult.style.visibility = 'visible';
             if (U) {
-                // impact frame do plano atual, e então a cartela do golpe: a cor toma a tela,
-                // linhas de mangá em nanquim fecham no nome e uma onda de choque corre para fora
+                // impact frame do plano atual; depois a própria imagem fica (só escurecida para o nome ler),
+                // com linhas de mangá fechando no nome e uma onda de choque correndo para fora
                 glBusy = true;
                 impactFrame(curShot, 0.4);
                 lateGL(0.4, () => {
-                    fx.reset({ cx: 0.5, cy: 0.47, iris: 2.3, lines: 1, ink: 1, inner: 0.12 });
-                    AU({ inner: [0.12, 0.36], lines: [1, 0.85] }, { duration: 1.1, ease: OUT });
+                    fx.reset({ cx: 0.5, cy: 0.47, dim: 0.5, lines: 0.8, inner: 0.3 });
+                    AU({ inner: [0.3, 0.45], lines: [0.8, 0.5] }, { duration: 1.1, ease: OUT });
                     AU({ spin: [0, 0.04] }, { duration: ULT_LEN, ease: 'linear' });
                     AU({ shock: [0, 1], shockA: [1, 0] }, { duration: 1.5, ease: OUT });
                     AU({ flash: [0.35, 0] }, { duration: 0.25, ease: 'easeOut' });
                 });
-            } else {
-                // sem WebGL: uma placa da cor do personagem atravessa a tela
-                const slab = A(R.slab, { x: ['-101%', '0%'] }, { duration: 0.3, ease: IN_OUT });
-                after(slab, () => A(R.slab, { x: ['0%', '101%'] }, { duration: 0.35, ease: IN_OUT, delay: 0.08 }));
             }
             rise(R.ult.querySelector('.op-ult-kicker'), 0.55, 0.035, { stiffness: 180, damping: 26 });
             A(chars(R.ult.querySelector('.op-ult-name')), { scale: [2.4, 1], opacity: [0, 1] }, { type: 'spring', stiffness: 280, damping: 22, delay: M.stagger(0.055, { startDelay: 0.6 }) });
@@ -594,24 +590,18 @@
             R.tf.style.visibility = 'visible';
             now0(R.tf, { opacity: 1 });
             if (U) {
-                // impact frame da forma nova; então a cor dela explode em íris de borda viva com onda de choque,
-                // e o palco apaga devagar revelando a forma por baixo
+                // impact frame da forma nova; então onda de choque e linhas que somem devagar revelando a forma
                 glBusy = true;
                 impactFrame(formShots[0], 0.4);
                 fx.color(o.form.color || o.color);
                 lateGL(0.4, () => {
-                    fx.reset({ cx: 0.5, cy: 0.47, iris: 0.02, lines: 1, inner: 0.1, chroma: 1 });
-                    AU({ iris: [0.02, 2.1] }, { duration: 0.95, ease: OUT });
+                    fx.reset({ cx: 0.5, cy: 0.47, lines: 1, inner: 0.1, chroma: 1 });
                     AU({ shock: [0, 1], shockA: [1, 0] }, { duration: 1.6, ease: OUT });
                     AU({ lines: [1, 0], inner: [0.1, 0.5] }, { duration: TF_LEN - 0.4, ease: OUT });
                     AU({ flash: [0.45, 0], chroma: [1, 0] }, { duration: 0.35, ease: 'easeOut' });
                     const g = AU({ alpha: [1, 0] }, { duration: 1.3, delay: 1.1, ease: 'easeInOut' });
                     after(g, () => { if (fx && U.alpha < 0.05) { fx.reset(); glBusy = false; } });
                 });
-            } else {
-                // sem WebGL: a cor da forma se abre do centro em círculo e revela a forma nova por baixo
-                const iris = A(R.iris, { clipPath: ['circle(0% at 50% 47%)', 'circle(80% at 50% 47%)'], opacity: [1, 1] }, { duration: 0.6, ease: IN_OUT });
-                after(iris, () => A(R.iris, { opacity: [1, 0] }, { duration: 0.7, delay: 0.25, ease: 'easeOut' }));
             }
             rise(R.tf.querySelector('.op-tf-kicker'), 0.6, 0.035, { stiffness: 170, damping: 26 });
             const nm = rise(R.tf.querySelector('.op-tf-name'), 0.75, 0.075, { stiffness: 180, damping: 20 });
