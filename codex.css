@@ -3430,7 +3430,7 @@ html.op-open { overflow: hidden; }
 /* ⚡ Carregar a transformação (segurar o botão) */
 #ocularBtn[hidden] { display: none; }
 .chg { position: fixed; inset: 0; z-index: 1160; pointer-events: none; --k: 0; }
-.chg-dim { position: absolute; inset: 0; background: radial-gradient(circle at var(--cx) var(--cy), transparent 0 110px, rgba(2, 2, 10, 0.88) 72%); opacity: calc(var(--k) * 0.75); transition: opacity 0.35s; }
+.chg-dim { position: absolute; inset: 0; background: radial-gradient(circle at var(--cx) var(--cy), transparent 0 90px, rgba(2, 2, 10, 0.92) 48%); opacity: calc(var(--k) * 0.9); transition: opacity 0.35s; }
 .chg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 0.35s; }
 .chg-cracks { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; filter: drop-shadow(0 0 3px var(--chg)) drop-shadow(0 0 9px var(--chg)); }
 .chg.is-full .chg-cracks { animation: chgFlick 0.09s steps(2) infinite; }
@@ -3466,7 +3466,7 @@ html.op-open { overflow: hidden; }
 .eye-spot.is-spoiler svg { animation-duration: 1.1s; }
 @keyframes ocSpinSlow { to { rotate: 360deg; } }
 .oc { position: fixed; inset: 0; z-index: 1150; display: grid; place-items: center; overflow: hidden; cursor: pointer; background: rgba(2, 1, 6, 0); transition: background 0.35s, opacity 0.4s; --oc: #b06bff; }
-.oc.is-zoom { background: rgba(2, 1, 6, 0.97); }
+.oc.is-zoom { background: #020106; }
 .oc.is-out { opacity: 0; }
 .oc-zoom { position: fixed; object-fit: cover; border-radius: 22px; transition: transform 1s cubic-bezier(0.7, 0, 0.84, 0), filter 1s, opacity 0.25s, border-radius 1s; will-change: transform; }
 .oc.is-zoom .oc-zoom { transform: translate(var(--tx, 0), var(--ty, 0)) scale(var(--zs, 4)); filter: brightness(1.2) contrast(1.2) blur(1px); border-radius: 0; }
