@@ -133,6 +133,112 @@
      *   onReplay, onClose, returnFocus
      * }
      */
+    // 🎞️ Transições de cinema (WebGL): no corte, o plano que sai é "fotografado" e
+    // estilhaça (vidro), vira fumaça ou queima com borda em brasa, revelando o plano novo por baixo.
+    const TRANS_VS = "attribute vec2 aPos;\nattribute vec2 aCen;\nattribute float aRnd;\nuniform vec4 uRect;\nuniform vec2 uRes;\nuniform float uP, uMode;\nvarying vec2 vUv;\nvarying float vA;\nvoid main() {\n    vec2 q = aPos;\n    float a = 1.0;\n    if (uMode < 0.5) {\n        // estilhaçar: cada caco sai voando do centro, gira e vem para a câmera\n        vec2 d = aCen - vec2(0.5, 0.47);\n        float delay = length(d) * 0.35 + aRnd * 0.18;\n        float p = clamp((uP - delay) / 0.62, 0.0, 1.0);\n        float e = p * p;\n        vec2 local = (aPos - aCen) * (p > 0.0 ? 0.965 : 1.0);\n        float ang = (aRnd - 0.5) * 7.0 * e;\n        local = mat2(cos(ang), sin(ang), -sin(ang), cos(ang)) * local * (1.0 + e * 1.6);\n        q = aCen + local + normalize(d + 0.0001) * e * (0.6 + aRnd * 0.9) + vec2(0.0, e * e * 0.5);\n        a = 1.0 - smoothstep(0.55, 1.0, p);\n    }\n    vUv = aPos;\n    vA = a;\n    vec2 px = uRect.xy + q * uRect.zw;\n    gl_Position = vec4(px.x / uRes.x * 2.0 - 1.0, 1.0 - px.y / uRes.y * 2.0, 0.0, 1.0);\n}";
+    const TRANS_FS = "precision mediump float;\nvarying vec2 vUv;\nvarying float vA;\nuniform sampler2D uImg;\nuniform vec4 uCrop;\nuniform float uP, uMode, uSat, uCon;\nuniform vec3 uColor;\nuniform vec2 uAsp;\nfloat hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\nfloat noise(vec2 p) {\n    vec2 i = floor(p), f = fract(p);\n    vec2 w = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), w.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), w.x), w.y);\n}\nfloat fbm(vec2 p) {\n    float v = 0.0, a = 0.5;\n    for (int i = 0; i < 5; i++) { v += a * noise(p); p = p * 2.07 + vec2(1.3, 7.1); a *= 0.5; }\n    return v;\n}\nvec3 grade(vec3 c) {\n    float l = dot(c, vec3(0.299, 0.587, 0.114));\n    c = mix(vec3(l), c, uSat);\n    return clamp((c - 0.5) * uCon + 0.5, 0.0, 1.0);\n}\nvoid main() {\n    vec2 uv = vUv;\n    vec2 sp = vUv * uAsp;\n    float alpha = vA;\n    vec3 glow = vec3(0.0);\n    if (uMode > 0.5 && uMode < 1.5) {\n        // fumaça: a imagem se desfaz em fumaça que sobe\n        float n = fbm(sp * 3.0 + vec2(0.0, uP * 1.5));\n        uv += vec2(n - 0.5, -abs(n - 0.3)) * uP * 0.22;\n        float th = uP * 1.35 - 0.2;\n        float v = n + (1.0 - vUv.y) * 0.25;\n        alpha *= smoothstep(th, th + 0.22, v);\n        glow = mix(vec3(0.6), uColor, 0.4) * smoothstep(0.25, 0.0, abs(v - th - 0.08)) * 0.35 * (1.0 - uP);\n    } else if (uMode > 1.5) {\n        // queimar: buracos de fogo que se abrem e comem a imagem, com borda em brasa\n        float n = fbm(sp * 2.6);\n        float th = uP * 1.25 - 0.1;\n        float v = n * 0.8 + (1.0 - length((vUv - vec2(0.5, 0.6)) * uAsp) / max(uAsp.x, uAsp.y)) * 0.35;\n        v = 1.0 - v;\n        float edge = v - th;\n        alpha *= smoothstep(0.0, 0.015, edge);\n        float band = smoothstep(0.09, 0.0, edge) * step(0.0, edge);\n        glow = mix(uColor, vec3(1.0, 0.85, 0.5), 0.35) * band * 2.2 + vec3(1.0, 0.3, 0.05) * smoothstep(0.2, 0.0, edge) * 0.4;\n        uv += vec2(0.0, -0.01) * smoothstep(0.2, 0.0, edge);\n    }\n    vec3 c = grade(texture2D(uImg, uCrop.xy + clamp(uv, 0.0, 1.0) * uCrop.zw).rgb);\n    if (uMode > 1.5) c *= 1.0 - 0.75 * smoothstep(0.25, 0.0, v - th);\n    gl_FragColor = vec4(c * alpha + glow * min(1.0, alpha + 0.6), min(1.0, alpha + max(glow.r, max(glow.g, glow.b))));\n}";
+    const TRANS_MODES = { estilhacar: 0, fumaca: 1, queimar: 2 };
+    const TRANS_FOR_ELEMENT = { gelo: 'estilhacar', raio: 'estilhacar', fogo: 'queimar', sombra: 'fumaca', cosmos: 'fumaca', natureza: 'fumaca' };
+    const TRANS_FOR_STYLE = { heroi: 'estilhacar', vilao: 'fumaca', cosmico: 'fumaca', calamidade: 'queimar' };
+    const GRADE = { heroi: [1.15, 1.06], vilao: [0.75, 1.25], calamidade: [1.25, 1.25], cosmico: [1.15, 1.05] };
+    function makeTransitions(stage) {
+        const cv = document.createElement('canvas');
+        cv.className = 'op-trans';
+        cv.setAttribute('aria-hidden', 'true');
+        let gl = null;
+        try { gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true }); } catch {}
+        if (!gl) return null;
+        const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : (console.warn('transição:', gl.getShaderInfoLog(s)), null); };
+        const vs = sh(gl.VERTEX_SHADER, TRANS_VS), fs = sh(gl.FRAGMENT_SHADER, TRANS_FS);
+        if (!vs || !fs) return null;
+        const prog = gl.createProgram();
+        gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+        gl.useProgram(prog);
+        // malha de cacos: grade com cada célula partida em 2 triângulos (cortes irregulares)
+        const NX = 14, NY = 18, v = [];
+        let seed = 7;
+        const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+        const jit = [];
+        for (let y = 0; y <= NY; y++) for (let x = 0; x <= NX; x++) {
+            const edge = x === 0 || y === 0 || x === NX || y === NY;
+            jit.push([(x + (edge ? 0 : (rnd() - 0.5) * 0.7)) / NX, (y + (edge ? 0 : (rnd() - 0.5) * 0.7)) / NY]);
+        }
+        const P = (x, y) => jit[y * (NX + 1) + x];
+        const tri = (a, b, c) => {
+            const cx = (a[0] + b[0] + c[0]) / 3, cy = (a[1] + b[1] + c[1]) / 3, r = rnd();
+            [a, b, c].forEach(p => v.push(p[0], p[1], cx, cy, r));
+        };
+        for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
+            const a = P(x, y), b = P(x + 1, y), c = P(x + 1, y + 1), d = P(x, y + 1);
+            if (rnd() < 0.5) { tri(a, b, c); tri(a, c, d); } else { tri(a, b, d); tri(b, c, d); }
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+        const attr = (n, size, off) => { const l = gl.getAttribLocation(prog, n); if (l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 20, off * 4); };
+        attr('aPos', 2, 0); attr('aCen', 2, 2); attr('aRnd', 1, 4);
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        const U = n => gl.getUniformLocation(prog, n);
+        const u = { rect: U('uRect'), res: U('uRes'), p: U('uP'), mode: U('uMode'), crop: U('uCrop'), sat: U('uSat'), con: U('uCon'), color: U('uColor'), asp: U('uAsp') };
+        gl.uniform1i(U('uImg'), 0);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        stage.after(cv);
+        let raf = 0, dead = false;
+        const W = () => cv.clientWidth || window.innerWidth, H = () => cv.clientHeight || window.innerHeight;
+        function clear() { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); cv.classList.remove('is-on'); }
+        return {
+            // img: o <img> do plano que está saindo
+            run(img, mode, color, gradeVals, dur) {
+                if (dead || !img || !img.complete || !img.naturalWidth) return false;
+                const r = img.getBoundingClientRect(), s = cv.getBoundingClientRect();
+                if (!r.width || !r.height) return false;
+                try { gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); }
+                catch { return false; } // imagem de outro site sem permissão: corte normal
+                cancelAnimationFrame(raf);
+                const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+                cv.width = Math.round(W() * dpr); cv.height = Math.round(H() * dpr);
+                gl.viewport(0, 0, cv.width, cv.height);
+                // recorte igual ao object-fit: cover + object-position do <img>
+                const bw = img.offsetWidth || r.width, bh = img.offsetHeight || r.height;
+                const iw = img.naturalWidth, ih = img.naturalHeight;
+                const k = Math.max(bw / iw, bh / ih), vw = bw / k, vh = bh / k;
+                const pos = getComputedStyle(img).objectPosition.split(' ').map(x => x.endsWith('%') ? parseFloat(x) / 100 : 0.5);
+                const ox = (iw - vw) * (pos[0] ?? 0.5), oy = (ih - vh) * (pos[1] ?? 0.5);
+                gl.uniform4f(u.crop, ox / iw, oy / ih, vw / iw, vh / ih);
+                gl.uniform4f(u.rect, (r.left - s.left) * dpr, (r.top - s.top) * dpr, r.width * dpr, r.height * dpr);
+                gl.uniform2f(u.res, cv.width, cv.height);
+                gl.uniform2f(u.asp, r.width / Math.max(r.width, r.height), r.height / Math.max(r.width, r.height));
+                gl.uniform1f(u.mode, TRANS_MODES[mode] || 0);
+                const m = /^#?([0-9a-f]{6})$/i.exec(String(color || ''));
+                const n = m ? parseInt(m[1], 16) : 0xffffff;
+                gl.uniform3f(u.color, (n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255);
+                gl.uniform1f(u.sat, gradeVals[0]);
+                gl.uniform1f(u.con, gradeVals[1]);
+                const t0 = performance.now();
+                cv.classList.add('is-on');
+                const step = now => {
+                    if (dead) return;
+                    const p = Math.min(1, (now - t0) / (dur * 1000));
+                    gl.uniform1f(u.p, p);
+                    gl.clearColor(0, 0, 0, 0);
+                    gl.clear(gl.COLOR_BUFFER_BIT);
+                    gl.drawArrays(gl.TRIANGLES, 0, v.length / 5);
+                    if (p < 1) raf = requestAnimationFrame(step); else clear();
+                };
+                step(t0);
+                return true;
+            },
+            stop() { cancelAnimationFrame(raf); clear(); },
+            destroy() { dead = true; cancelAnimationFrame(raf); const e = gl.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); cv.remove(); }
+        };
+    }
+
     function play(o) {
         if (active) active.close();
         const styleKey = STYLES[o.style] ? o.style : autoStyle(o.character || {});
@@ -258,6 +364,9 @@
 
         const $ = sel => el.querySelector(sel);
         const shots = [...el.querySelectorAll('.op-shot')];
+        const trans = calm ? null : makeTransitions($('.op-stage'));
+        const transKind = TRANS_FOR_ELEMENT[o.element] || TRANS_FOR_STYLE[styleKey] || 'estilhacar';
+        let nextTrans = null, lastTransT = -9;
         const lineEl = $('.op-line'), creditEl = $('.op-credit'), waitEl = $('.op-wait');
         const powerEl = $('.op-power b');
 
@@ -387,6 +496,16 @@
             }
             const layer = shots[shotIdx = 1 - shotIdx];
             const old = shots[1 - shotIdx];
+            // 🎞️ transição de cinema: só em planos simples (uma imagem), e nunca duas em menos de 2,5 s
+            if (trans && t - lastTransT > 2.5 && old.classList.contains('is-on')) {
+                const mode = nextTrans || (Math.random() < 0.22 ? transKind : null);
+                const imgs = old.querySelectorAll('img');
+                if (mode && imgs.length === 1 && old.querySelector('.op-cam')) {
+                    const dur = mode === 'estilhacar' ? 1.0 : mode === 'queimar' ? 1.15 : 1.25;
+                    if (trans.run(imgs[0], mode, fxColor, GRADE[styleKey] || [1, 1], Math.min(dur, Math.max(0.7, len * 0.95)))) lastTransT = t;
+                }
+            }
+            nextTrans = null;
             layer.className = `op-shot k-${kind}`;
             layer.style.setProperty('--d', `${Math.min(10, Math.max(1.1, len * 1.7)).toFixed(2)}s`);
             layer.style.setProperty('--fx', `${main.x}%`);
@@ -501,8 +620,9 @@
 
             // ---- montagem: cortes na batida; na carga, cortes rápidos e planos fechados ----
             if (inUlt) {
-                once('ultCut', () => cut(t, calm ? 'push' : 'face', ULT_LEN));
+                once('ultCut', () => { nextTrans = 'estilhacar'; lastTransT = -9; cut(t, calm ? 'push' : 'face', ULT_LEN); });
             } else if (t >= INTRO_END && !isFinal) {
+                if (ultAt !== null && t >= ultAt + ULT_LEN) once('afterUlt', () => { nextTrans = transKind; lastTransT = -9; });
                 const len = build ? fastLen : cutLen;
                 const key = (build ? 'b' : 'n') + Math.floor((t - first) / len);
                 // um plano nunca dura menos de 0,35 s (o corte forçado do título não vira um piscar)
@@ -589,6 +709,7 @@
                     flash(0.85);
                     burst = 1;
                     lineEl.classList.remove('is-on', 'is-out');
+                    if (trans) trans.stop();
                     if (finaleShot) cut(t, 'push', 6, finaleShot);
                 });
                 if (t >= finalAt + 1.15) once('rank', () => {
@@ -624,6 +745,8 @@
             imgIdx = -1; kindIdx = 0; lastKey = ''; cutT = -9; forceKind = null;
             lineOn = -1; creditOn = -1; transformed = false; powerAnim = null; rings = [];
             shots.forEach(s => { s.className = 'op-shot'; s.innerHTML = ''; });
+            if (trans) trans.stop();
+            nextTrans = null; lastTransT = -9;
             el.style.setProperty('--op-color', o.color || '#4ecdc4');
             powerEl.textContent = '0';
             startPerf = lastPerf = performance.now(); lastT = 0; synced = false; skipAt = null;
@@ -634,6 +757,7 @@
             active = null;
             window.removeEventListener('resize', fit);
             window.removeEventListener('keydown', onKey, true);
+            if (trans) trans.destroy();
             document.documentElement.classList.remove('op-open');
             el.classList.add('is-leaving');
             setTimeout(() => el.remove(), calm ? 0 : 260);

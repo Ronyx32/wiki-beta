@@ -3553,3 +3553,8 @@ html.op-open { overflow: hidden; }
 .dom-top.is-settled .dom-banner { opacity: 1; }
 .dom-top.is-closing .dom-banner, .dom-top.is-closing .dom-title { opacity: 0; }
 @media (max-width: 600px) { .dom-banner { bottom: 6px; font-size: 0.72rem; } }
+
+/* 🎞️ Transições de cinema da abertura (WebGL) */
+.op-trans { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; visibility: hidden; }
+.op-trans.is-on { visibility: visible; }
+.op.is-final .op-trans { display: none; }
