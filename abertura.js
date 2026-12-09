@@ -150,7 +150,7 @@
             (transformAt === null || at + ULT_LEN <= transformAt - BUILD - 0.2 || at - BUILD >= transformAt + TF_LEN);
         let ultAt = null;
         if (o.ultimate && o.ultimate.name) {
-            const before = transformAt - BUILD - ULT_LEN - 0.3, after = transformAt + 4;
+            const before = transformAt - BUILD - ULT_LEN - 0.3, after = transformAt + TF_LEN + BUILD + 0.3;
             const options = hasForm
                 ? (o.ultimate.fromForm ? [after, before] : [before, after])
                 : [finalAt - BUILD - ULT_LEN - 4, (INTRO_END + finalAt - ULT_LEN) / 2];
@@ -272,17 +272,29 @@
             return c;
         };
         const empty = t => !t || (!(t instanceof Element) && !t.length);
+        // cada elemento lembra as animações dele (para um corte seco poder parar tudo na hora)
+        const bind = (target, c) => { if (c && target instanceof Element) (target._opA || (target._opA = new Set())).add(c); return c; };
         // anima com o Motion; com "reduzir movimento", só a opacidade muda (devagar) e o resto vai direto ao fim
         function A(target, kf, opts = {}) {
             if (!M || empty(target)) return null;
             if (calm) {
                 const { opacity, ...rest } = kf;
                 if (Object.keys(rest).length) track(M.animate(target, rest, { duration: 0 }));
-                return opacity === undefined ? null : track(M.animate(target, { opacity }, { duration: 0.5, delay: typeof opts.delay === 'number' ? opts.delay : 0, ease: 'easeOut' }));
+                return opacity === undefined ? null : bind(target, track(M.animate(target, { opacity }, { duration: 0.5, delay: typeof opts.delay === 'number' ? opts.delay : 0, ease: 'easeOut' })));
             }
-            return track(M.animate(target, kf, opts));
+            return bind(target, track(M.animate(target, kf, opts)));
         }
-        const now0 = (target, kf) => (M && !empty(target) ? M.animate(target, kf, { duration: 0 }) : null);
+        // aplica na hora, no mesmo quadro (o "duration: 0" do Motion só vale no quadro seguinte)
+        function now0(target, kf) {
+            if (empty(target)) return;
+            (target instanceof Element ? [target] : [...target]).forEach(e => {
+                if (e._opA) { e._opA.forEach(c => { try { c.stop(); } catch {} }); e._opA.clear(); }
+                Object.entries(kf).forEach(([k, v]) => {
+                    if (k === 'x') e.style.transform = v === '0%' || v === 0 ? 'none' : `translateX(${typeof v === 'number' ? v + 'px' : v})`;
+                    else e.style[k] = String(v);
+                });
+            });
+        }
         const after = (c, fn) => Promise.resolve(c).catch(() => {}).then(fn);
         const chars = root => (root ? [...root.querySelectorAll('.op-ch')] : []);
         const stopAll = () => { live.forEach(c => { try { c.stop(); } catch {} }); live.clear(); };
