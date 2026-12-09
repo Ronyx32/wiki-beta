@@ -158,7 +158,103 @@
                         ${e.summary ? `<span class="entity-summary">${escapeHtml(e.summary)}</span>` : ''}
                     </span>
                 </button>`).join('');
+            worldFx.grid(grid);
         }
+
+        // 🎞️ Mundo contado rolando (Motion): as fichas entram em camadas quando aparecem, uma barra mostra
+        // quanto da página (ou da ficha aberta) já foi lido e os títulos surgem letra por letra.
+        // Sem o Motion, ou com "reduzir movimento", fica tudo como antes.
+        const worldFx = (() => {
+            const M = () => Codex.motionNow && Codex.motionNow();
+            let batchT = 0, batchN = 0;
+            const nextDelay = () => {
+                const now = performance.now();
+                if (now - batchT > 160) { batchT = now; batchN = 0; }
+                return (batchN++) * 0.08;
+            };
+            function letters(el, delay = 0) {
+                const m = M();
+                if (!m || !el) return;
+                const chars = Codex.splitLetters(el);
+                if (chars.length) m.animate(chars, { opacity: [0, 1], y: ['0.6em', '0em'], rotate: [-8, 0] }, { type: 'spring', stiffness: 380, damping: 18, delay: m.stagger(0.03, { startDelay: delay }) });
+            }
+            function grid(gridEl) {
+                const m = M();
+                if (!m) return;
+                gridEl.querySelectorAll('.entity-card').forEach(card => {
+                    card.style.animation = 'none';
+                    card.style.opacity = '0';
+                    m.inView(card, () => {
+                        const d = nextDelay();
+                        // camada 1: o card sobe; camada 2: a arte assenta; camada 3: o texto chega depois
+                        m.animate(card, { opacity: [0, 1], y: [50, 0] }, { type: 'spring', stiffness: 200, damping: 22, delay: d });
+                        const art = card.querySelector('.entity-art img, .entity-art > span[aria-hidden]');
+                        if (art) m.animate(art, { scale: [1.25, 1], opacity: [0.3, 1] }, { duration: 0.9, delay: d, ease: [0.16, 1, 0.3, 1] });
+                        const chip = card.querySelector('.entity-type-chip');
+                        if (chip) m.animate(chip, { opacity: [0, 1], x: [-16, 0] }, { duration: 0.4, delay: d + 0.2 });
+                        const body = [...card.querySelectorAll('.entity-body > *')];
+                        if (body.length) m.animate(body, { opacity: [0, 1], y: [14, 0] }, { duration: 0.45, delay: m.stagger(0.07, { startDelay: d + 0.15 }), ease: [0.16, 1, 0.3, 1] });
+                    }, { amount: 0.15 });
+                    // mola ao passar o mouse
+                    m.hover(card, el => {
+                        m.animate(el, { y: -7, scale: 1.015 }, { type: 'spring', stiffness: 400, damping: 18 });
+                        return () => m.animate(el, { y: 0, scale: 1 }, { type: 'spring', stiffness: 300, damping: 15 });
+                    });
+                });
+                gridEl.classList.add('is-motion');
+            }
+            // barra de leitura: acompanha a página e, com uma ficha aberta, a rolagem da ficha
+            let pageBar = null, sheetBar = null, stopSheet = null;
+            function bars() {
+                const m = M();
+                if (!m || pageBar) return;
+                pageBar = document.createElement('div');
+                pageBar.className = 'cx-progress';
+                pageBar.setAttribute('aria-hidden', 'true');
+                document.body.appendChild(pageBar);
+                m.scroll(m.animate(pageBar, { scaleX: [0, 1] }, { ease: 'linear' }));
+            }
+            function sheet() {
+                const m = M();
+                if (!m) return;
+                const scroller = document.getElementById('entityScroll');
+                const content = document.getElementById('entityContent');
+                if (!sheetBar) {
+                    sheetBar = document.createElement('div');
+                    sheetBar.className = 'cx-progress is-sheet';
+                    sheetBar.setAttribute('aria-hidden', 'true');
+                    content.appendChild(sheetBar);
+                }
+                if (stopSheet) stopSheet();
+                sheetBar.style.transform = 'scaleX(0)';
+                stopSheet = m.scroll(m.animate(sheetBar, { scaleX: [0, 1] }, { ease: 'linear' }), { container: scroller });
+                // ficha: título letra por letra e as seções chegando em camadas conforme rola
+                letters(document.getElementById('entityTitle'), 0.12);
+                const hero = document.querySelector('#entityBody .entity-hero-art');
+                if (hero) m.animate(hero, { opacity: [0, 1], scale: [0.85, 1], rotate: [-3, 0] }, { type: 'spring', stiffness: 220, damping: 18 });
+                const kicker = document.querySelector('#entityBody .entity-kicker');
+                if (kicker) m.animate(kicker, { opacity: [0, 1], y: [-10, 0] }, { duration: 0.35 });
+                const rest = [...document.querySelectorAll('#entityBody .entity-hero > div:last-child > :not(.entity-kicker):not(h2)')];
+                if (rest.length) m.animate(rest, { opacity: [0, 1], y: [16, 0] }, { duration: 0.45, delay: m.stagger(0.08, { startDelay: 0.3 }), ease: [0.16, 1, 0.3, 1] });
+                document.querySelectorAll('#entityBody .story-content > *, #entityBody .entity-section').forEach(part => {
+                    part.style.opacity = '0';
+                    m.inView(part, () => {
+                        m.animate(part, { opacity: [0, 1], y: [30, 0] }, { type: 'spring', stiffness: 180, damping: 22 });
+                        const h = part.matches('.entity-section') && part.querySelector('h3');
+                        if (h) letters(h, 0.05);
+                        const chips = part.querySelectorAll('.chip-list > *');
+                        if (chips.length) m.animate(chips, { opacity: [0, 1], scale: [0.7, 1] }, { type: 'spring', stiffness: 400, damping: 20, delay: m.stagger(0.04, { startDelay: 0.12 }) });
+                    }, { root: scroller, amount: 0.2 });
+                });
+            }
+            return { grid, letters, bars, sheet };
+        })();
+        if (Codex.loadMotion) Codex.loadMotion().then(() => {
+            worldFx.bars();
+            worldFx.letters(document.querySelector('.page-hero .h1-text'));
+            const g = document.getElementById('worldGrid');
+            if (!g.classList.contains('is-motion') && g.querySelector('.entity-card')) worldFx.grid(g);
+        }).catch(() => {});
 
         function setType(typeKey, focusTab) {
             activeType = typeKey;
@@ -256,6 +352,7 @@
             document.getElementById('entityScroll').scrollTop = 0;
             document.getElementById('entityClose').focus({ preventScroll: true });
             Codex.rarityFx(content, typeKey === 'items' ? e.rarity : '');
+            worldFx.sheet();
             entityTheme.start(e);
             try { history.replaceState(null, '', `#${type.slug}/${encodeURIComponent(e.id)}`); } catch {}
         }

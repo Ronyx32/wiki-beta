@@ -720,3 +720,6 @@
 #viewerSlot { position: relative; }
 .tcg-gl { position: absolute; z-index: 2; pointer-events: none; }
 .viewer-stage .tcg.is-gl .tcg-inner { visibility: hidden; }
+
+/* 🃏 carta sendo arrastada/jogada (Motion) */
+.viewer-stage .tcg.is-flinging { cursor: grabbing; }

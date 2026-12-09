@@ -572,3 +572,8 @@
 @media (prefers-reduced-motion: reduce) {
     .map-panel, .map-canvas.is-entering > *, .map-canvas.is-entering .map-pin { animation: none !important; }
 }
+
+/* 🎞️ Motion: barra de leitura e mola no lugar do "subir" do CSS */
+.cx-progress { position: fixed; left: 0; right: 0; top: 0; height: 3px; z-index: 1000; transform: scaleX(0); transform-origin: left center; background: linear-gradient(90deg, var(--teal, #4ecdc4), #a78bfa, #ffd54a); box-shadow: 0 0 10px rgba(78, 205, 196, 0.6); pointer-events: none; }
+.cx-progress.is-sheet { position: absolute; z-index: 5; background: linear-gradient(90deg, var(--rarity-color, #4ecdc4), #fff); }
+.entity-grid.is-motion .entity-card:hover { transform: none; }

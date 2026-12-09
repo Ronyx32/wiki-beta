@@ -621,6 +621,71 @@
             openViewer((current + delta + shown.length) % shown.length, delta);
         }
 
+        // 🃏 Cartas com física (Motion): a carta segue o dedo, inclina, e ao soltar é jogada para o lado
+        // (troca de carta) ou volta com mola para o meio
+        if (Codex.loadMotion) (window.requestIdleCallback || (f => setTimeout(f, 300)))(() => Codex.loadMotion().catch(() => {}));
+        const fling = {
+            set(el, x) {
+                el.style.translate = x ? `${x}px 0` : '';
+                el.style.rotate = x ? `${x / 22}deg` : '';
+            },
+            move(d, x, y) {
+                const M = Codex.motionNow && Codex.motionNow();
+                if (!M || !d.onCard || shown.length < 2) return;
+                const dx = x - d.x, dy = y - d.y;
+                if (!d.swipe && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+                    d.swipe = true;
+                    if (d.el._fling) { try { d.el._fling.stop(); } catch {} d.el._fling = null; }
+                    d.el.style.animation = 'none';
+                    d.el.classList.add('is-flinging');
+                }
+                if (!d.swipe) return;
+                // guarda os últimos pontos para medir a velocidade da jogada
+                const now = performance.now();
+                d.hist = (d.hist || []).filter(p => now - p.t < 100);
+                d.hist.push({ x: dx, t: now });
+                d.dx = dx;
+                fling.set(d.el, dx);
+            },
+            // devolve true se cuidou da soltura
+            end(d) {
+                const M = Codex.motionNow && Codex.motionNow();
+                if (!M || !d.swipe) return false;
+                const el = d.el, dx = d.dx || 0;
+                const h = d.hist || [];
+                const v = h.length > 1 ? (h[h.length - 1].x - h[0].x) / Math.max(16, h[h.length - 1].t - h[0].t) : 0; // px/ms
+                const w = el.getBoundingClientRect().width || 300;
+                const projected = dx + v * 220;
+                if (Math.abs(projected) > w * 0.42 || Math.abs(v) > 0.9) {
+                    // jogou: a carta voa para fora com a força do arremesso e a próxima entra do outro lado
+                    const dir = projected < 0 ? 1 : -1;
+                    const out = -dir * (innerWidth * 0.6 + w);
+                    el.style.pointerEvents = 'none';
+                    el._fling = M.animate(dx, out, { type: 'spring', velocity: v * 1000, stiffness: 120, damping: 20, restDelta: 40, onUpdate: x => fling.set(el, x) });
+                    let went = false;
+                    const go = () => {
+                        if (went) return;
+                        went = true;
+                        step(dir);
+                        const next = viewer.querySelector('.viewer-stage .tcg');
+                        if (!next || next === el) return;
+                        next.classList.remove('swipe-left', 'swipe-right');
+                        next.style.animation = 'none';
+                        const from = dir * Math.min(innerWidth * 0.5, w * 1.1);
+                        fling.set(next, from);
+                        next._fling = M.animate(from, 0, { type: 'spring', stiffness: 260, damping: 22, onUpdate: x => fling.set(next, x) });
+                        Promise.resolve(next._fling).catch(() => {}).then(() => fling.set(next, 0));
+                    };
+                    setTimeout(go, 170);
+                } else {
+                    // soltou devagar: volta com mola (e balança um pouquinho)
+                    el._fling = M.animate(dx, 0, { type: 'spring', velocity: v * 1000, stiffness: 420, damping: 16, onUpdate: x => fling.set(el, x) });
+                    Promise.resolve(el._fling).catch(() => {}).then(() => { el.classList.remove('is-flinging'); fling.set(el, 0); });
+                }
+                return true;
+            }
+        };
+
         viewer.addEventListener('pointerdown', e => {
             if (e.target.closest('button, a')) return;
             const big = viewer.querySelector('.viewer-stage .tcg');
@@ -638,6 +703,7 @@
             if (!big) return;
             if (drag) {
                 if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 6) drag.moved = true;
+                fling.move(drag, e.clientX, e.clientY);
                 if (drag.onCard) tiltLater(big, e.clientX, e.clientY, 30);
             } else if (e.pointerType === 'mouse' && e.target.closest('.viewer-stage .tcg')) {
                 big.classList.add('is-live');
@@ -650,6 +716,7 @@
             drag = null;
             const dx = e.clientX - d.x, dy = e.clientY - d.y, dt = performance.now() - d.t;
             if (!gyro.on) untilt(d.el);
+            if (fling.end(d)) return;
             if (e.type !== 'pointerup') return;
             // deslize rápido para o lado = trocar de carta
             if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5 && dt < 450) { step(dx < 0 ? 1 : -1); return; }
