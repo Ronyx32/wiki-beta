@@ -1830,9 +1830,10 @@
             }
         }
 
-        // Na forma base: abertura da base até a última forma.
-        // Numa forma: a abertura DELA (música, fotos, estilo, frases e rank próprios),
-        // que começa na forma anterior e tem como clímax a transformação nesta forma.
+        // Cada abertura é da forma que está aberta:
+        // na base, só o personagem (sem transformar); numa forma, a abertura DELA
+        // (música, fotos, estilo, frases e rank próprios), que começa na forma
+        // anterior e tem como clímax a transformação nesta forma.
         async function playOpening() {
             if (!currentCharacter || !Codex.Opening || transforming) return;
             const btn = document.getElementById('openingBtn');
@@ -1841,7 +1842,7 @@
             const k = Math.min(currentFormIndex, forms.length);
             const self = k > 0 ? forms[k - 1] : null;         // forma dona da abertura (null = base)
             const fromIdx = k > 0 ? k - 1 : 0;                  // de onde parte
-            const toIdx = k > 0 ? k : forms.length;             // onde chega (transformação)
+            const toIdx = k;                                    // onde chega (na base, ela mesma)
             const fromForm = fromIdx > 0 ? forms[fromIdx - 1] : null;
             const toForm = toIdx > 0 ? forms[toIdx - 1] : null;
             const view = currentView(k);

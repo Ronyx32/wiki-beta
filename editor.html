@@ -1494,7 +1494,7 @@
                     </div>
                     <div class="panel unique-panel">
                         <h3 class="unique-title">🎬 Abertura <span class="opt">(opcional)</span></h3>
-                        <p class="field-hint" style="margin: 0 0 14px;">Na ficha, o botão <b>🎬 Abertura</b> monta uma abertura de anime com esta música, as fotos da galeria, as formas e o rank. Aqui você ajusta o jeito dela. Cada forma também pode ter a sua (na etapa das formas).</p>
+                        <p class="field-hint" style="margin: 0 0 14px;">Na ficha, o botão <b>🎬 Abertura</b> monta uma abertura de anime com esta música, as fotos da galeria e o rank da forma base. Aqui você ajusta o jeito dela. Cada forma tem a sua, com a transformação (na etapa das formas).</p>
                         <div class="field-block">
                             <label class="field-label" for="op-style">Estilo</label>
                             <select id="op-style" data-opening="style">
@@ -1506,7 +1506,7 @@
                             </select>
                         </div>
                         <div class="two-cols">
-                            <div class="field-block">
+                            <div class="field-block" hidden>
                                 <label class="field-label" for="op-transform">Transforma em <span class="opt">(m:ss)</span></label>
                                 <input type="text" id="op-transform" data-opening="transformAt" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="Ex.: 0:42" aria-describedby="err-op-transform">
                                 <p class="field-error" id="err-op-transform" aria-live="polite"></p>
@@ -1517,7 +1517,7 @@
                                 <p class="field-error" id="err-op-rank" aria-live="polite"></p>
                             </div>
                         </div>
-                        <p class="field-hint" style="margin-bottom: 16px;">Use o tempo da música, o mesmo que aparece no player da ficha (bom para cair no "drop"). Vazio = o site escolhe. "Transformar" só vale se o personagem tiver formas.</p>
+                        <p class="field-hint" style="margin-bottom: 16px;">Use o tempo da música, o mesmo que aparece no player da ficha (bom para cair no "drop"). Vazio = o site escolhe. A abertura da forma base é só do personagem; cada transformação fica na abertura da própria forma.</p>
                         <div class="field-block">
                             <span class="field-label">Frases da abertura <span class="opt">(até 4; vazio = usa classe, espécie, fraqueza e habilidades)</span></span>
                             <div class="opening-lines">
