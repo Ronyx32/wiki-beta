@@ -436,6 +436,9 @@
             "MEDO E TERROR FOI OQ RESTOU",
             "Coitados"
           ]
+        },
+        "ocular": {
+          "pattern": "fenda"
         }
       },
       {
@@ -477,10 +480,13 @@
         ],
         "opening": {
           "transformAt": 10,
-          "rankAt": 105,
+          "rankAt": 50,
           "lines": [
             "Sinta a calamidade"
           ]
+        },
+        "ocular": {
+          "pattern": "rachadura"
         }
       }
     ],
