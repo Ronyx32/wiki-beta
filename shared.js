@@ -1076,6 +1076,24 @@
         if (reducedMotion.addEventListener) reducedMotion.addEventListener('change', start);
     }
 
+    // 🎞️ Motion (motion.dev, licença MIT, versão 15.0.2): animações com física de mola, sequências e rolagem.
+    // O arquivo fica em vendor/motion.js e só é baixado quando alguma página pedir: Codex.loadMotion().then(M => M.animate(...))
+    let motionPromise = null;
+    function loadMotion() {
+        if (window.Motion && window.Motion.animate) return Promise.resolve(window.Motion);
+        if (!motionPromise) {
+            motionPromise = new Promise((resolve, reject) => {
+                const s = document.createElement('script');
+                s.src = 'vendor/motion.js?v=15.0.2';
+                s.async = true;
+                s.onload = () => (window.Motion && window.Motion.animate ? resolve(window.Motion) : reject(new Error('Motion não carregou')));
+                s.onerror = () => { motionPromise = null; s.remove(); reject(new Error('Motion não carregou')); };
+                document.head.appendChild(s);
+            });
+        }
+        return motionPromise;
+    }
+
     window.Codex = {
         RARITIES, RARITY_ORDER, WORLD_TYPES, STATS, RANKS, SPECIAL_RANKS, CARD_BACKS,
         reducedMotion,
@@ -1083,7 +1101,7 @@
         emptyWorld, normalizeWorld, loadJSON, loadWorld,
         typeOf, findEntity, characterLinks, charactersLinkedTo,
         entityUrl, characterUrl,
-        renderNav, rarityFx, transformFx, skyTint, OCULAR_PATTERNS, ocularPattern, ocularIcon, heatWarp, prepareShock, shockwave, warpOk,
+        renderNav, rarityFx, transformFx, skyTint, loadMotion, OCULAR_PATTERNS, ocularPattern, ocularIcon, heatWarp, prepareShock, shockwave, warpOk,
         powerOf, rankOf, rankByKey, powerText, uniqueStatsFor, mainAbility, thumbFor, hdFor, tinyFor, focusXY, focusOf, photoZoom
     };
 
