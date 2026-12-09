@@ -12,21 +12,21 @@
     // shot = segundos que cada plano fica na tela; shots = a "decupagem" de câmera de cada estilo;
     // cut = como um plano entra no outro
     const STYLES = {
-        heroi: { label: 'Herói', shot: 1.1, serif: false, cut: 'wipe',
+        heroi: { label: 'Herói', shot: 1.8, serif: false, cut: 'wipe',
             shots: ['slam', 'panL', 'face', 'pull', 'dutch', 'tilt', 'eyes', 'panR', 'split', 'push'] },
-        vilao: { label: 'Vilão', shot: 1.7, serif: true, cut: 'fade',
+        vilao: { label: 'Vilão', shot: 2.6, serif: true, cut: 'fade',
             shots: ['tilt', 'eyes', 'pull', 'face', 'panR', 'dutch', 'split', 'push'] },
-        cosmico: { label: 'Cósmico', shot: 2.6, serif: true, cut: 'iris',
+        cosmico: { label: 'Cósmico', shot: 3.6, serif: true, cut: 'iris',
             shots: ['pull', 'tilt', 'panL', 'face', 'push', 'panR', 'eyes'] },
-        calamidade: { label: 'Calamidade', shot: 0.85, serif: false, cut: 'slide',
+        calamidade: { label: 'Calamidade', shot: 1.4, serif: false, cut: 'slide',
             shots: ['slam', 'face', 'dutch', 'eyes', 'split', 'panL', 'slam', 'tilt', 'push'] }
     };
-    const INTRO_END = 3.6;     // fim da abertura em preto (título)
-    const ULT_LEN = 3;         // golpe especial na tela
+    const INTRO_END = 4.4;     // fim da abertura em preto (título)
+    const ULT_LEN = 3.6;         // golpe especial na tela
     const BUILD = 1.8;         // carga antes de cada clímax (golpe, transformação, final)
-    const TF_LEN = 2.5;        // transformação na tela
-    const LINE_LEN = 2.6;
-    const CREDIT_LEN = 3.6;
+    const TF_LEN = 3.2;        // transformação na tela
+    const LINE_LEN = 3.4;
+    const CREDIT_LEN = 4.4;
     const BARS = { closed: '50%', cine: '11%', wide: '19%', open: '0%' };
     const CALM_SHOTS = ['push', 'pull', 'panL', 'panR'];
     const BUILD_SHOTS = ['face', 'slam', 'eyes', 'dutch'];
@@ -88,11 +88,11 @@
         const i = s.indexOf(': ');
         return i > 0 ? { role: s.slice(0, i), text: s.slice(i + 2) } : { role: '', text: s };
     }
-    // duração de plano musical: 1, 2, 4 ou 8 batidas, nunca abaixo de 0,4 s
+    // duração de plano musical: 1, 2, 4 ou 8 batidas, nunca abaixo de 0,6 s
     function beatsFor(target, period) {
         let best = 1;
         [1, 2, 4, 8].forEach(n => { if (Math.abs(Math.log2(n * period / target)) < Math.abs(Math.log2(best * period / target))) best = n; });
-        while (best * period < 0.4 && best < 16) best *= 2;
+        while (best * period < 0.6 && best < 16) best *= 2;
         return best;
     }
 
@@ -168,7 +168,7 @@
         const first = realBeat ? (o.beat.first || 0) : 0;
         const cutLen = calm ? (realBeat ? period * beatsFor(3.5, period) : 3.5)
             : realBeat ? period * beatsFor(style.shot, period) : style.shot;
-        const fastLen = calm ? cutLen : realBeat ? Math.max(period * beatsFor(0.42, period), cutLen / 2) : Math.max(0.42, cutLen / 2);
+        const fastLen = calm ? cutLen : realBeat ? Math.max(period * beatsFor(0.75, period), cutLen / 2) : Math.max(0.75, cutLen / 2);
 
         // frases espalhadas na montagem, longe dos clímax, sem uma encavalar na outra
         const blocked = [];
@@ -327,23 +327,23 @@
             if (!U || glBusy || dimOn) return;
             fx.color(opColor());
             fx.reset({ cx: 0.5, cy: 0.47 });
-            AU({ lines: [power, 0], inner: [0.2, 0.6] }, { duration: 0.5, ease: OUT });
+            AU({ lines: [power * 0.8, 0], inner: [0.2, 0.6] }, { duration: 0.85, ease: OUT });
         }
         const chars = root => (root ? [...root.querySelectorAll('.op-ch')] : []);
         const stopAll = () => { live.forEach(c => { try { c.stop(); } catch {} }); live.clear(); };
         // letras sobem da máscara, com mola
         // (a máscara abre quando as letras chegam, para o brilho não ficar cortado, e fecha de novo para elas saírem)
-        const rise = (root, delay = 0, each = 0.035, spring = { stiffness: 260, damping: 22 }) => {
+        const rise = (root, delay = 0, each = 0.06, spring = { stiffness: 150, damping: 20 }) => {
             if (!root) return null;
             root.classList.remove('op-unmask');
             const c = A(chars(root), { y: ['110%', '0%'], opacity: [0, 1] }, { type: 'spring', ...spring, delay: M.stagger(each, { startDelay: delay }) });
             after(c, () => root.classList.add('op-unmask'));
             return c;
         };
-        const sink = (root, each = 0.012) => {
+        const sink = (root, each = 0.02) => {
             if (!root) return null;
             root.classList.remove('op-unmask');
-            return A(chars(root), { y: ['0%', '-110%'], opacity: 0 }, { duration: 0.32, ease: IN, delay: M.stagger(each) });
+            return A(chars(root), { y: ['0%', '-110%'], opacity: 0 }, { duration: 0.5, ease: IN, delay: M.stagger(each) });
         };
 
         // ---------- câmera e cortes ----------
@@ -414,16 +414,16 @@
             let c = null;
             const full = 'inset(0% 0% 0% 0%)';
             if (calm || how === 'cut') { now0(layer, { opacity: 1, x: '0%', clipPath: full }); }
-            else if (how === 'wipe') { now0(layer, { opacity: 1, x: '0%' }); c = A(layer, { clipPath: ['inset(0% 0% 0% 100%)', full] }, { duration: 0.5, ease: IN_OUT }); }
-            else if (how === 'fade') { now0(layer, { x: '0%', clipPath: full }); c = A(layer, { opacity: [0, 1] }, { duration: 0.7, ease: 'easeInOut' }); }
-            else if (how === 'iris') { now0(layer, { opacity: 1, x: '0%' }); c = A(layer, { clipPath: ['circle(0% at 50% 47%)', 'circle(80% at 50% 47%)'] }, { duration: 0.85, ease: IN_OUT }); }
+            else if (how === 'wipe') { now0(layer, { opacity: 1, x: '0%' }); c = A(layer, { clipPath: ['inset(0% 0% 0% 100%)', full] }, { duration: 0.75, ease: IN_OUT }); }
+            else if (how === 'fade') { now0(layer, { x: '0%', clipPath: full }); c = A(layer, { opacity: [0, 1] }, { duration: 1, ease: 'easeInOut' }); }
+            else if (how === 'iris') { now0(layer, { opacity: 1, x: '0%' }); c = A(layer, { clipPath: ['circle(0% at 50% 47%)', 'circle(80% at 50% 47%)'] }, { duration: 1.15, ease: IN_OUT }); }
             else if (how === 'slide') {
                 now0(layer, { opacity: 1, clipPath: full });
-                c = A(layer, { x: ['100%', '0%'] }, { type: 'spring', stiffness: 260, damping: 32 });
-                A(old, { x: ['0%', '-35%'] }, { duration: 0.45, ease: OUT });
+                c = A(layer, { x: ['100%', '0%'] }, { type: 'spring', stiffness: 150, damping: 28 });
+                A(old, { x: ['0%', '-35%'] }, { duration: 0.7, ease: OUT });
             } else if (how === 'whip') {
                 now0(layer, { opacity: 1, clipPath: full });
-                c = A(layer, { x: ['24%', '0%'], filter: ['blur(14px)', 'blur(0px)'] }, { duration: 0.25, ease: OUT });
+                c = A(layer, { x: ['24%', '0%'], filter: ['blur(14px)', 'blur(0px)'] }, { duration: 0.4, ease: OUT });
             }
             after(c, () => { if (gen === cutGen) now0(old, { opacity: 0, x: '0%' }); });
         }
@@ -461,7 +461,7 @@
             camera(layer, kind, dur, main);
             // como entra: na carga é corte seco; fora dela, o jeito do estilo (às vezes um chicote)
             let way = how || nextHow || (t >= 0 && inBuild ? 'cut' : style.cut);
-            if (!how && !nextHow && way !== 'cut' && kind !== 'split' && Math.random() < 0.2) way = 'whip';
+            if (!how && !nextHow && way !== 'cut' && kind !== 'split' && Math.random() < 0.1) way = 'whip';
             nextHow = null;
             enter(layer, old, kind === 'split' ? 'cut' : way);
             cutT = t;
@@ -527,34 +527,34 @@
 
         // ---- cada momento, animado pelo Motion ----
         function intro() {
-            A(R.intro.querySelector('.op-beam'), { scaleX: [0, 1], opacity: [0, 1] }, { duration: 1.1, ease: IN_OUT });
-            rise(R.intro.querySelector('.op-kicker'), 0.55, 0.018, { stiffness: 300, damping: 30 });
-            rise(R.intro.querySelector('.op-title'), 1.3, 0.045);
-            A(R.intro.querySelector('.op-sub'), { opacity: [0, 1], y: [14, 0] }, { duration: 0.8, delay: 2.2, ease: OUT });
+            A(R.intro.querySelector('.op-beam'), { scaleX: [0, 1], opacity: [0, 1] }, { duration: 1.6, ease: IN_OUT });
+            rise(R.intro.querySelector('.op-kicker'), 0.7, 0.03, { stiffness: 170, damping: 26 });
+            rise(R.intro.querySelector('.op-title'), 1.6, 0.08);
+            A(R.intro.querySelector('.op-sub'), { opacity: [0, 1], y: [14, 0] }, { duration: 1.1, delay: 2.9, ease: OUT });
         }
         function introOut() {
             sink(R.intro.querySelector('.op-title'));
             sink(R.intro.querySelector('.op-kicker'), 0.005);
-            A([R.intro.querySelector('.op-beam'), R.intro.querySelector('.op-sub')].filter(Boolean), { opacity: 0, scaleX: 0.4 }, { duration: 0.3, ease: IN });
+            A([R.intro.querySelector('.op-beam'), R.intro.querySelector('.op-sub')].filter(Boolean), { opacity: 0, scaleX: 0.4 }, { duration: 0.5, ease: IN });
         }
         function showLine(l) {
             R.line.dataset.layout = l.layout;
             R.line.innerHTML = (l.layout === 'left' || l.layout === 'right' ? '<span class="op-line-bar"></span>' : '') + wordsHtml(l.text);
             now0(R.line, { opacity: 1 });
-            A(R.line.querySelector('.op-line-bar'), { scaleX: [0, 1] }, { duration: 0.5, ease: IN_OUT });
+            A(R.line.querySelector('.op-line-bar'), { scaleX: [0, 1] }, { duration: 0.8, ease: IN_OUT });
             R.line.classList.remove('op-unmask');
-            const c = A([...R.line.querySelectorAll('.op-wd')], { y: ['110%', '0%'], opacity: [0, 1] }, { type: 'spring', stiffness: 240, damping: 24, delay: M.stagger(0.07) });
+            const c = A([...R.line.querySelectorAll('.op-wd')], { y: ['110%', '0%'], opacity: [0, 1] }, { type: 'spring', stiffness: 140, damping: 20, delay: M.stagger(0.13) });
             after(c, () => R.line.classList.add('op-unmask'));
         }
         function lineOut() {
             R.line.classList.remove('op-unmask');
-            A([...R.line.querySelectorAll('.op-wd')], { y: ['0%', '-110%'], opacity: 0 }, { duration: 0.32, ease: IN, delay: M.stagger(0.03) });
+            A([...R.line.querySelectorAll('.op-wd')], { y: ['0%', '-110%'], opacity: 0 }, { duration: 0.5, ease: IN, delay: M.stagger(0.05) });
             A(R.line.querySelector('.op-line-bar'), { scaleX: 0 }, { duration: 0.3, ease: IN });
         }
         function showCredit(c) {
             R.credit.firstChild.textContent = c.role;
             R.credit.lastChild.textContent = c.text;
-            A(R.credit, { opacity: [0, 1], y: [12, 0] }, { duration: 0.55, ease: OUT });
+            A(R.credit, { opacity: [0, 1], y: [12, 0] }, { duration: 0.85, ease: OUT });
         }
         function ultIn() {
             now0(R.ult, { opacity: 1 });
@@ -563,12 +563,12 @@
                 // impact frame do plano atual, e então a cartela do golpe: a cor toma a tela,
                 // linhas de mangá em nanquim fecham no nome e uma onda de choque corre para fora
                 glBusy = true;
-                impactFrame(curShot, 0.28);
-                lateGL(0.28, () => {
+                impactFrame(curShot, 0.4);
+                lateGL(0.4, () => {
                     fx.reset({ cx: 0.5, cy: 0.47, iris: 2.3, lines: 1, ink: 1, inner: 0.12 });
-                    AU({ inner: [0.12, 0.36], lines: [1, 0.85] }, { duration: 0.7, ease: OUT });
+                    AU({ inner: [0.12, 0.36], lines: [1, 0.85] }, { duration: 1.1, ease: OUT });
                     AU({ spin: [0, 0.04] }, { duration: ULT_LEN, ease: 'linear' });
-                    AU({ shock: [0, 1], shockA: [1, 0] }, { duration: 1, ease: OUT });
+                    AU({ shock: [0, 1], shockA: [1, 0] }, { duration: 1.5, ease: OUT });
                     AU({ flash: [0.35, 0] }, { duration: 0.25, ease: 'easeOut' });
                 });
             } else {
@@ -576,17 +576,17 @@
                 const slab = A(R.slab, { x: ['-101%', '0%'] }, { duration: 0.3, ease: IN_OUT });
                 after(slab, () => A(R.slab, { x: ['0%', '101%'] }, { duration: 0.35, ease: IN_OUT, delay: 0.08 }));
             }
-            rise(R.ult.querySelector('.op-ult-kicker'), 0.4, 0.02, { stiffness: 320, damping: 28 });
-            A(chars(R.ult.querySelector('.op-ult-name')), { scale: [2.4, 1], opacity: [0, 1] }, { type: 'spring', stiffness: 480, damping: 22, delay: M.stagger(0.03, { startDelay: 0.45 }) });
-            A(R.ult.querySelector('.op-ult-slash'), { scaleX: [0, 1] }, { duration: 0.5, delay: 0.85, ease: IN_OUT });
-            setTimeout(() => shake(U ? R.ult : R.stage, 14), 450);
+            rise(R.ult.querySelector('.op-ult-kicker'), 0.55, 0.035, { stiffness: 180, damping: 26 });
+            A(chars(R.ult.querySelector('.op-ult-name')), { scale: [2.4, 1], opacity: [0, 1] }, { type: 'spring', stiffness: 280, damping: 22, delay: M.stagger(0.055, { startDelay: 0.6 }) });
+            A(R.ult.querySelector('.op-ult-slash'), { scaleX: [0, 1] }, { duration: 0.8, delay: 1.2, ease: IN_OUT });
+            setTimeout(() => shake(U ? R.ult : R.stage, 12), 650);
             if (!U) flash(0.5);
         }
         function ultOut() {
-            const c = A(R.ult, { opacity: [1, 0], scale: [1, 1.06] }, { duration: 0.35, ease: IN });
+            const c = A(R.ult, { opacity: [1, 0], scale: [1, 1.06] }, { duration: 0.55, ease: IN });
             after(c, () => { R.ult.style.visibility = 'hidden'; });
             if (U) {
-                const g = AU({ alpha: 0 }, { duration: 0.35, ease: IN });
+                const g = AU({ alpha: 0 }, { duration: 0.55, ease: IN });
                 after(g, () => { if (fx && U.alpha < 0.05) { fx.reset(); glBusy = false; } });
             }
         }
@@ -597,15 +597,15 @@
                 // impact frame da forma nova; então a cor dela explode em íris de borda viva com onda de choque,
                 // e o palco apaga devagar revelando a forma por baixo
                 glBusy = true;
-                impactFrame(formShots[0], 0.3);
+                impactFrame(formShots[0], 0.4);
                 fx.color(o.form.color || o.color);
-                lateGL(0.3, () => {
+                lateGL(0.4, () => {
                     fx.reset({ cx: 0.5, cy: 0.47, iris: 0.02, lines: 1, inner: 0.1, chroma: 1 });
-                    AU({ iris: [0.02, 2.1] }, { duration: 0.6, ease: OUT });
-                    AU({ shock: [0, 1], shockA: [1, 0] }, { duration: 1.1, ease: OUT });
-                    AU({ lines: [1, 0], inner: [0.1, 0.5] }, { duration: TF_LEN - 0.3, ease: OUT });
+                    AU({ iris: [0.02, 2.1] }, { duration: 0.95, ease: OUT });
+                    AU({ shock: [0, 1], shockA: [1, 0] }, { duration: 1.6, ease: OUT });
+                    AU({ lines: [1, 0], inner: [0.1, 0.5] }, { duration: TF_LEN - 0.4, ease: OUT });
                     AU({ flash: [0.45, 0], chroma: [1, 0] }, { duration: 0.35, ease: 'easeOut' });
-                    const g = AU({ alpha: [1, 0] }, { duration: 0.9, delay: 0.75, ease: 'easeInOut' });
+                    const g = AU({ alpha: [1, 0] }, { duration: 1.3, delay: 1.1, ease: 'easeInOut' });
                     after(g, () => { if (fx && U.alpha < 0.05) { fx.reset(); glBusy = false; } });
                 });
             } else {
@@ -613,10 +613,10 @@
                 const iris = A(R.iris, { clipPath: ['circle(0% at 50% 47%)', 'circle(80% at 50% 47%)'], opacity: [1, 1] }, { duration: 0.6, ease: IN_OUT });
                 after(iris, () => A(R.iris, { opacity: [1, 0] }, { duration: 0.7, delay: 0.25, ease: 'easeOut' }));
             }
-            rise(R.tf.querySelector('.op-tf-kicker'), 0.42, 0.02, { stiffness: 300, damping: 28 });
-            const nm = rise(R.tf.querySelector('.op-tf-name'), 0.5, 0.045, { stiffness: 340, damping: 20 });
+            rise(R.tf.querySelector('.op-tf-kicker'), 0.6, 0.035, { stiffness: 170, damping: 26 });
+            const nm = rise(R.tf.querySelector('.op-tf-name'), 0.75, 0.075, { stiffness: 180, damping: 20 });
             after(nm, () => A(R.tf.querySelector('.op-tf-name'), { scale: [1.07, 1] }, { type: 'spring', stiffness: 500, damping: 15 }));
-            A(R.tf.querySelector('.op-tf-rank'), { opacity: [0, 1], y: [16, 0] }, { duration: 0.5, delay: 1, ease: OUT });
+            A(R.tf.querySelector('.op-tf-rank'), { opacity: [0, 1], y: [16, 0] }, { duration: 0.8, delay: 1.5, ease: OUT });
             setTimeout(() => shake(R.stage, 10), 600);
         }
         function tfOut() {
@@ -631,15 +631,15 @@
             R.final.style.visibility = 'visible';
             A(R.final, { opacity: [0, 1] }, { duration: 0.5 });
             const art = R.final.querySelector('.op-final-art');
-            A(art, { clipPath: ['inset(100% 0% 0% 0% round 18px)', 'inset(0% 0% 0% 0% round 18px)'], y: [40, 0], opacity: [1, 1] }, { duration: 0.9, delay: 0.15, ease: OUT });
+            A(art, { clipPath: ['inset(100% 0% 0% 0% round 18px)', 'inset(0% 0% 0% 0% round 18px)'], y: [40, 0], opacity: [1, 1] }, { duration: 1.3, delay: 0.2, ease: OUT });
             A(art.querySelector('img'), { scale: [1.3, 1.04] }, { duration: 2.2, delay: 0.15, ease: OUT });
-            rise(R.final.querySelector('.op-final-label'), 0.35, 0.012, { stiffness: 300, damping: 30 });
-            rise(R.final.querySelector('.op-name'), 0.5, 0.035);
-            A(R.final.querySelector('.op-final-rule'), { scaleX: [0, 1] }, { duration: 0.7, delay: 0.95, ease: IN_OUT });
+            rise(R.final.querySelector('.op-final-label'), 0.5, 0.02, { stiffness: 170, damping: 26 });
+            rise(R.final.querySelector('.op-name'), 0.7, 0.065);
+            A(R.final.querySelector('.op-final-rule'), { scaleX: [0, 1] }, { duration: 1, delay: 1.3, ease: IN_OUT });
         }
         function rankIn() {
             const rank = R.final.querySelector('.op-rank');
-            A(rank, { scale: [3, 1], opacity: [0, 1] }, { type: 'spring', stiffness: 380, damping: 18 });
+            A(rank, { scale: [3, 1], opacity: [0, 1] }, { type: 'spring', stiffness: 220, damping: 17 });
             setTimeout(() => shake(R.final.querySelector('.op-final-info'), 8), 120);
             if (U) {
                 // a onda sai de onde o rank bateu
@@ -647,8 +647,8 @@
                     const b = rank.getBoundingClientRect();
                     fx.color(o.finale.rank.color || opColor());
                     fx.reset({ cx: (b.left + b.width / 2) / (el.clientWidth || innerWidth), cy: (b.top + b.height / 2) / (el.clientHeight || innerHeight) });
-                    AU({ shock: [0, 0.8], shockA: [0.9, 0] }, { duration: 1, ease: OUT });
-                    AU({ lines: [0.6, 0], inner: [0.12, 0.45] }, { duration: 0.7, ease: OUT });
+                    AU({ shock: [0, 0.8], shockA: [0.9, 0] }, { duration: 1.5, ease: OUT });
+                    AU({ lines: [0.5, 0], inner: [0.12, 0.45] }, { duration: 1.1, ease: OUT });
                 });
             } else flash(0.3, o.finale.rank.color);
         }
@@ -663,7 +663,7 @@
             if (calm) { end(); return; }
             const c = o.finale.rank.hidden
                 ? track(M.animate(0, 1, { duration: 1.4, onUpdate: () => { b.textContent = String(Math.floor(Math.random() * 900 + 100)); } }))
-                : track(M.animate(0, Number(o.finale.power) || 0, { duration: 1.6, ease: OUT, onUpdate: v => { b.textContent = String(Math.round(v)); } }));
+                : track(M.animate(0, Number(o.finale.power) || 0, { duration: 2.4, ease: OUT, onUpdate: v => { b.textContent = String(Math.round(v)); } }));
             after(c, end);
         }
         function endIn() {
@@ -683,12 +683,12 @@
 
             // ---- abertura em preto: linha de luz, "apresenta", título ----
             if (t >= 0.05) once('intro', intro);
-            if (t >= INTRO_END - 0.4) once('introOut', introOut);
+            if (t >= INTRO_END - 0.6) once('introOut', introOut);
             if (t >= INTRO_END) once('introGone', () => {
                 R.intro.style.display = 'none';
                 if (isFinal) return;
                 forceKind = calm ? null : 'slam';
-                if (U) { fx.color(o.color); fx.reset({ cx: 0.5, cy: 0.47 }); AU({ shock: [0, 1], shockA: [1, 0] }, { duration: 1, ease: OUT }); AU({ flash: [0.5, 0] }, { duration: 0.3 }); }
+                if (U) { fx.color(o.color); fx.reset({ cx: 0.5, cy: 0.47 }); AU({ shock: [0, 1], shockA: [1, 0] }, { duration: 1.5, ease: OUT }); AU({ flash: [0.5, 0] }, { duration: 0.45 }); }
                 else flash(0.6);
             });
 
@@ -734,7 +734,7 @@
                 lineOn = li;
                 if (li >= 0) showLine(lineTimes[li]); else now0(R.line, { opacity: 0 });
             }
-            if (li >= 0 && t > lineTimes[li].at + LINE_LEN - 0.4) once('lineOut' + li, lineOut);
+            if (li >= 0 && t > lineTimes[li].at + LINE_LEN - 0.6) once('lineOut' + li, lineOut);
 
             // ---- créditos na faixa de baixo ----
             if (credits.length && t >= INTRO_END + 0.6 && !isFinal) {
@@ -747,7 +747,7 @@
 
             // ---- golpe especial ----
             if (inUlt) once('ult', ultIn);
-            if (ultAt !== null && t >= ultAt + ULT_LEN - 0.35 && !isFinal) once('ultOut', ultOut);
+            if (ultAt !== null && t >= ultAt + ULT_LEN - 0.55 && !isFinal) once('ultOut', ultOut);
 
             // ---- transformação ----
             if (hasForm && t >= transformAt && !transformed && !isFinal) {
@@ -757,7 +757,7 @@
                 lastKey = '';
                 tfIn();
             }
-            if (hasForm && t >= transformAt + TF_LEN - 0.4 && !isFinal) once('tfOut', tfOut);
+            if (hasForm && t >= transformAt + TF_LEN - 0.6 && !isFinal) once('tfOut', tfOut);
 
             // ---- final em pôster: nome, rank e poder ----
             if (isFinal) {
@@ -771,10 +771,10 @@
                     if (finaleShot) cut(t, 'push', 6, finaleShot, 'fade');
                     finalIn();
                 });
-                if (t >= finalAt + 1.15) once('rank', rankIn);
-                if (t >= finalAt + 1.6) once('power', powerIn);
-                if (t >= finalAt + 2.6) once('foot', () => A(R.final.querySelector('.op-final-foot'), { opacity: [0, 1], y: [10, 0] }, { duration: 0.8, ease: OUT }));
-                if (t >= finalAt + 4.8) once('end', endIn);
+                if (t >= finalAt + 1.7) once('rank', rankIn);
+                if (t >= finalAt + 2.4) once('power', powerIn);
+                if (t >= finalAt + 3.6) once('foot', () => A(R.final.querySelector('.op-final-foot'), { opacity: [0, 1], y: [10, 0] }, { duration: 0.8, ease: OUT }));
+                if (t >= finalAt + 6) once('end', endIn);
             }
             requestAnimationFrame(frame);
         }
