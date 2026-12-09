@@ -461,9 +461,244 @@
         { key: 'sombra', label: 'Sombra', icon: '🌑' }
     ];
 
+    // ===== 💥 Palco de impacto (WebGL) =====
+    // Uma tela de efeitos de anime desenhada na placa de vídeo, por cima do que estiver atrás:
+    // - linhas de velocidade (traço de mangá que fecha num ponto, redesenhadas 12 vezes por segundo como no desenho à mão);
+    // - impact frame (a imagem vira preto e branco chapado e inverte uma vez);
+    // - onda de choque (um anel que corre para fora e entorta o que está atrás), zoom de impacto e separação de cor;
+    // - íris de energia (a cor se abre em círculo com a borda viva).
+    // Quem anima os números é o Motion: Motion.animate(fx.u, { shock: [0, 1] }, { duration: 0.8 }).
+    // Sem WebGL devolve null e quem chamou segue só com o DOM.
+    const IMPACT_VS = 'attribute vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }';
+    const IMPACT_FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform vec2 uRes;
+uniform float uT;
+uniform sampler2D uImg;
+uniform vec4 uRect;
+uniform vec3 uCol;
+uniform vec2 uC;
+uniform float uLines, uInner, uInk, uSpin, uShock, uShockA, uImpact, uInvert, uZoom, uChroma, uIris, uFlash, uDim, uImgA, uAlpha;
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    vec2 w = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), w.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), w.x), w.y);
+}
+vec3 tex(vec2 px) {
+    vec2 uv = (px - uRect.xy) / uRect.zw;
+    vec2 k = step(vec2(0.0), uv) * step(uv, vec2(1.0));
+    return texture2D(uImg, clamp(uv, 0.0, 1.0)).rgb * k.x * k.y;
+}
+void main() {
+    vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
+    vec2 c = uC * uRes;
+    vec2 d = px - c;
+    float len = max(length(d), 1.0);
+    float r = len / uRes.y;
+    vec2 dir = d / len;
+    float ang = atan(d.y, d.x) / 6.28318 + 0.5 + uSpin;
+
+    // onda de choque: anel que corre para fora e entorta o que está atrás
+    float rd = r - uShock * 1.7;
+    float rw = 0.014 + 0.06 * uShock;
+    float ring = exp(-(rd * rd) / (rw * rw)) * uShockA;
+    vec2 p = px - dir * ring * 0.05 * uRes.y;
+
+    vec4 o = vec4(0.0);
+    if (uImgA > 0.001) {
+        vec3 acc = vec3(0.0);
+        vec2 cof = dir * (uChroma * 0.014 * uRes.y + ring * 10.0);
+        for (int i = 0; i < 6; i++) {
+            vec2 q = c + (p - c) * (1.0 - float(i) * uZoom * 0.03);
+            acc += vec3(tex(q + cof).r, tex(q).g, tex(q - cof).b);
+        }
+        vec2 uv = (p - uRect.xy) / uRect.zw;
+        vec2 k = step(vec2(0.0), uv) * step(uv, vec2(1.0));
+        o = vec4(acc / 6.0, 1.0) * uImgA * k.x * k.y;
+    }
+    // impact frame: preto e branco chapado; inverte quando uInvert passa de 0,5
+    float inv = step(0.5, uInvert);
+    float ia = o.a;
+    if (uImpact > 0.001) {
+        float l = dot(o.rgb, vec3(0.299, 0.587, 0.114)) / max(o.a, 0.001);
+        float m = ia > 0.01 ? mix(smoothstep(0.34, 0.44, l), 1.0 - smoothstep(0.34, 0.44, l), inv) : 0.0;
+        vec3 mono = mix(vec3(0.02), mix(vec3(1.0), uCol, 0.15), m);
+        o = mix(o, vec4(mono, 1.0), uImpact);
+    }
+    o = mix(o, vec4(0.0, 0.0, 0.0, 1.0), uDim);
+
+    // íris de energia: a cor se abre do centro com a borda viva
+    if (uIris > 0.001) {
+        float e = r - uIris + (noise(vec2(ang * 34.0, uT * 0.9)) - 0.5) * 0.09 * min(uIris, 1.0);
+        float fill = 1.0 - smoothstep(-0.01, 0.01, e);
+        vec3 ic = mix(uCol * 1.1 + 0.28, uCol * 0.55, clamp(r / 1.1, 0.0, 1.0));
+        o = mix(o, vec4(ic, 1.0), fill);
+        float rim = (1.0 - smoothstep(0.0, 0.035, abs(e))) * step(uIris, 1.6);
+        o = mix(o, vec4(1.0), rim * 0.85);
+    }
+
+    // linhas de velocidade (concentração de mangá)
+    if (uLines > 0.001) {
+        float N = 150.0;
+        float cell = ang * N;
+        float id = floor(cell);
+        float f = fract(cell) - 0.5;
+        float h = hash(vec2(id, uT));
+        float h2 = hash(vec2(id * 1.7 + 3.1, uT + 11.0));
+        float on = step(1.0 - (0.22 + 0.5 * uLines), h);
+        float rin = uInner + h2 * 0.32 * (1.15 - uLines);
+        float taper = clamp((r - rin) / 0.4, 0.0, 1.0);
+        float wd = (0.1 + 0.42 * h2) * taper * 0.5;
+        float aa = N / (6.28318 * max(r, 0.02) * uRes.y);
+        float ln = on * (1.0 - smoothstep(wd - aa, wd + aa, abs(f))) * smoothstep(rin, rin + 0.05, r);
+        float ink = uImpact > 0.5 ? (ia > 0.01 ? 1.0 - inv : 0.0) : uInk;
+        vec3 lc = mix(mix(vec3(1.0), uCol, 0.25), vec3(0.0), ink);
+        o = mix(o, vec4(lc, 1.0), clamp(ln * uLines * 1.6, 0.0, 1.0));
+    }
+
+    float rb = ring * (1.0 - uShock * 0.55);
+    o = clamp(o + vec4(mix(vec3(1.0), uCol, 0.2) * rb, rb), 0.0, 1.0);
+    o = mix(o, vec4(1.0), uFlash);
+    gl_FragColor = o * uAlpha;
+}`;
+    const IMPACT_U = { lines: 0, inner: 0.3, ink: 0, spin: 0, shock: 0, shockA: 0, impact: 0, invert: 0, zoom: 0, chroma: 0, iris: 0, flash: 0, dim: 0, img: 0, alpha: 1, imgScale: 1, cx: 0.5, cy: 0.45 };
+    function cssRGB(css) {
+        const g = document.createElement('canvas').getContext('2d');
+        if (!g) return [1, 1, 1];
+        g.fillStyle = '#fff';
+        g.fillStyle = String(css || '#fff');
+        const v = g.fillStyle;
+        if (v[0] === '#') return [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16) / 255);
+        const m = v.match(/[\d.]+/g);
+        return m ? m.slice(0, 3).map(n => Number(n) / 255) : [1, 1, 1];
+    }
+    function impactGL(parent, opts) {
+        const o = Object.assign({ color: '#ffffff', className: '', dpr: 1.25 }, opts || {});
+        if (!parent || reducedMotion.matches) return null;
+        const canvas = document.createElement('canvas');
+        canvas.className = 'impact-gl' + (o.className ? ' ' + o.className : '');
+        canvas.setAttribute('aria-hidden', 'true');
+        let gl = null;
+        try { gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'high-performance' }); } catch {}
+        if (!gl) return null;
+        const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : (console.warn('impacto:', gl.getShaderInfoLog(s)), null); };
+        const vs = sh(gl.VERTEX_SHADER, IMPACT_VS), fs = sh(gl.FRAGMENT_SHADER, IMPACT_FS);
+        if (!vs || !fs) return null;
+        const prog = gl.createProgram();
+        gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+        gl.useProgram(prog);
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+        const aLoc = gl.getAttribLocation(prog, 'a');
+        gl.enableVertexAttribArray(aLoc);
+        gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0);
+        const U = {};
+        ['uRes', 'uT', 'uImg', 'uRect', 'uCol', 'uC', 'uLines', 'uInner', 'uInk', 'uSpin', 'uShock', 'uShockA', 'uImpact', 'uInvert', 'uZoom', 'uChroma', 'uIris', 'uFlash', 'uDim', 'uImgA', 'uAlpha']
+            .forEach(n => { U[n] = gl.getUniformLocation(prog, n); });
+        gl.uniform1i(U.uImg, 0);
+        // textura vazia até alguma imagem chegar
+        const blank = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, blank);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+        const u = Object.assign({}, IMPACT_U);
+        let rgb = cssRGB(o.color);
+        const cache = new Map();
+        let cur = null, focus = { x: 50, y: 25 };
+        const loadTex = src => {
+            if (cache.has(src)) return cache.get(src);
+            const p = new Promise(res => {
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => {
+                    if (dead) return res(null);
+                    try {
+                        const t = gl.createTexture();
+                        gl.bindTexture(gl.TEXTURE_2D, t);
+                        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+                        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+                        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+                        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+                        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+                        res({ t, w: img.naturalWidth, h: img.naturalHeight });
+                    } catch { res(null); } // imagem de outro site sem permissão: segue sem ela
+                };
+                img.onerror = () => res(null);
+                img.src = src;
+            });
+            p.then(v => { p.ready = v; });
+            cache.set(src, p);
+            return p;
+        };
+        let dead = false, raf = 0, drew = false;
+        const t0 = performance.now();
+        const W = () => Math.round((canvas.clientWidth || innerWidth) * dpr), H = () => Math.round((canvas.clientHeight || innerHeight) * dpr);
+        const dpr = Math.min(window.devicePixelRatio || 1, o.dpr);
+        function draw(now) {
+            if (dead) return;
+            raf = requestAnimationFrame(draw);
+            const w = W(), h = H();
+            if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+            const busy = u.lines > 0.002 || u.shockA > 0.002 || u.impact > 0.002 || u.iris > 0.002 || u.flash > 0.002 || u.dim > 0.002 || (u.img > 0.002 && cur);
+            if (!busy || u.alpha <= 0.002) {
+                if (drew) { gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); drew = false; }
+                return;
+            }
+            drew = true;
+            gl.viewport(0, 0, w, h);
+            gl.bindTexture(gl.TEXTURE_2D, cur ? cur.t : blank);
+            // a imagem cobre a tela, mirando no ponto de foco (e dá zoom nele)
+            if (cur) {
+                const s = Math.max(w / cur.w, h / cur.h) * u.imgScale, dw = cur.w * s, dh = cur.h * s;
+                gl.uniform4f(U.uRect, (w - dw) * focus.x / 100, (h - dh) * focus.y / 100, dw, dh);
+            } else gl.uniform4f(U.uRect, 0, 0, 1, 1);
+            gl.uniform2f(U.uRes, w, h);
+            gl.uniform1f(U.uT, Math.floor((now - t0) / 1000 * 12) % 997);
+            gl.uniform3f(U.uCol, rgb[0], rgb[1], rgb[2]);
+            gl.uniform2f(U.uC, u.cx, u.cy);
+            gl.uniform1f(U.uLines, u.lines); gl.uniform1f(U.uInner, u.inner); gl.uniform1f(U.uInk, u.ink); gl.uniform1f(U.uSpin, u.spin);
+            gl.uniform1f(U.uShock, u.shock); gl.uniform1f(U.uShockA, u.shockA); gl.uniform1f(U.uImpact, u.impact); gl.uniform1f(U.uInvert, u.invert);
+            gl.uniform1f(U.uZoom, u.zoom); gl.uniform1f(U.uChroma, u.chroma); gl.uniform1f(U.uIris, u.iris); gl.uniform1f(U.uFlash, u.flash);
+            gl.uniform1f(U.uDim, u.dim); gl.uniform1f(U.uImgA, cur ? u.img : 0); gl.uniform1f(U.uAlpha, Math.min(1, Math.max(0, u.alpha)));
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
+        raf = requestAnimationFrame(draw);
+        (o.before && o.before.parentNode === parent) ? parent.insertBefore(canvas, o.before) : parent.appendChild(canvas);
+        return {
+            u, canvas,
+            // prepara a imagem sem mostrar
+            preload(src) { return src ? loadTex(src) : Promise.resolve(null); },
+            // usa a imagem (se já carregou, troca no mesmo quadro)
+            image(src, f) {
+                if (f) focus = { x: Number(f.x) || 50, y: Number(f.y) || 25 };
+                if (!src) { cur = null; return Promise.resolve(null); }
+                const p = loadTex(src);
+                if (p.ready !== undefined) { cur = p.ready; return Promise.resolve(cur); }
+                return p.then(v => { if (!dead) cur = v; return v; });
+            },
+            color(css) { rgb = cssRGB(css); },
+            // põe os números de volta no repouso (sem animar)
+            reset(extra) { Object.assign(u, IMPACT_U, extra || {}); },
+            destroy() {
+                if (dead) return;
+                dead = true;
+                cancelAnimationFrame(raf);
+                try { const ext = gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext(); } catch {}
+                canvas.remove();
+            }
+        };
+    }
+
     // ===== ⚡ Sequência de transformação (ficha, cartas e prévia do editor) =====
-    // Tudo animado pelo Motion: anéis finos se fecham no personagem enquanto carrega; no auge, a cor da forma
-    // se abre em círculo, um anel corre para fora e o nome sobe letra por letra de dentro de uma máscara.
+    // Motion controla tudo (DOM e os números do palco WebGL):
+    // carga: linhas de velocidade fecham no personagem, anéis finos e tremor cada vez maior;
+    // auge: impact frame (o retrato em preto e branco, invertendo uma vez), depois a cor da forma explode em íris
+    // de borda viva com onda de choque, o nome em Anton sobe letra por letra e o rank novo bate com outra onda.
     // onPeak() roda no auge (é quando a ficha troca por baixo). Toque pula a cena.
     function transformFx(opts) {
         const o = Object.assign({ name: '', kicker: 'Transformação', color: '#4ecdc4', rarity: '', image: '', emoji: '',
@@ -473,8 +708,9 @@
         return loadMotion().then(M => new Promise(resolve => {
             // carga já feita no botão (segurar) = só um respiro antes do auge
             const charge = o.quick ? 0 : (Number.isFinite(o.charge) ? o.charge : 1000);
-            const hold = o.quick ? 750 : 1500;
+            const hold = o.quick ? 1100 : 2100;
             const OUT = [0.16, 1, 0.3, 1], IN_OUT = [0.76, 0, 0.24, 1], IN = [0.7, 0, 0.84, 0];
+            const color = o.perfect ? '#ffc93a' : o.color;
             const el = document.createElement('div');
             el.className = `tfx${o.quick ? ' is-quick' : ''}${o.rarity ? ' tfx-' + o.rarity : ''}${o.perfect ? ' is-perfect' : ''}`;
             el.style.setProperty('--tfx', o.color);
@@ -483,79 +719,133 @@
             const masked = text => String(text || '').trim().split(/\s+/).filter(Boolean).map(w =>
                 `<span class="tfx-word">${[...w].map(c => `<span class="tfx-mask"><span class="tfx-ch">${escapeHtml(c)}</span></span>`).join('')}</span>`).join(' ');
             const rank = o.rankFrom && o.rankTo && o.rankFrom !== o.rankTo
-                ? `<p class="tfx-rank">Rank <b>${escapeHtml(o.rankFrom)}</b> → <b>${escapeHtml(o.rankTo)}</b></p>` : '';
+                ? `<p class="tfx-rank"><span class="tfx-rank-old">Rank ${escapeHtml(o.rankFrom)}</span> <i>→</i> <b>${escapeHtml(o.rankTo)}</b></p>` : '';
             const unlock = o.unlocked && o.unlocked.length
                 ? `<p class="tfx-unlock">🔓 Nova habilidade: ${o.unlocked.map(escapeHtml).join(' · ')}</p>` : '';
             el.innerHTML = `
                 <div class="tfx-iris" aria-hidden="true"></div>
                 ${[0, 1, 2].map(() => '<span class="tfx-ring" aria-hidden="true"></span>').join('')}
-                <span class="tfx-wave" aria-hidden="true"></span>
                 <div class="tfx-core" aria-hidden="true"><span class="tfx-avatar">${o.image ? `<img src="${escapeHtml(o.image)}" alt="">` : `<span>${escapeHtml(o.emoji || '⚡')}</span>`}</span></div>
                 <div class="tfx-title"><p class="tfx-kicker">${masked(o.perfect ? '⚡ Liberação perfeita' : o.kicker)}</p><h2 class="tfx-name" aria-label="${escapeHtml(o.name)}">${masked(o.name)}</h2>${rank}${unlock}</div>
                 <p class="tfx-skip" aria-hidden="true">toque para pular</p>`;
             document.body.appendChild(el);
             const q = s => el.querySelector(s), qa = s => [...el.querySelectorAll(s)];
+            const fx = impactGL(el, { color, before: el.firstChild });
+            const u = fx ? fx.u : null;
+            if (fx) { u.cx = 0.5; u.cy = 0.42; if (o.image) fx.preload(o.image); }
             const anims = [];
             const A = (t, kf, opt) => { if (!t || (Array.isArray(t) && !t.length)) return null; const a = M.animate(t, kf, opt); anims.push(a); return a; };
-            const avatar = q('.tfx-avatar'), rings = qa('.tfx-ring');
-            A(el, { opacity: [0, 1] }, { duration: 0.25 });
+            const AU = (kf, opt) => (u ? A(u, kf, opt) : null);
+            const avatar = q('.tfx-avatar'), core = q('.tfx-core'), rings = qa('.tfx-ring');
+            A(el, { opacity: [0, 1] }, { duration: 0.2 });
 
-            // carga: o personagem encolhe e treme, e anéis finos se fecham nele, cada vez mais rápido
+            // carga: linhas de velocidade fecham no personagem, ele encolhe e treme, anéis finos se fecham cada vez mais rápido
             let charging = [];
             if (charge > 0) {
                 const secs = charge / 1000;
+                charging.push(AU({ lines: [0, 0.75], inner: [0.75, 0.2] }, { duration: secs, ease: 'easeIn' }));
                 A(avatar, { scale: [0.92, 0.78] }, { duration: secs, ease: 'easeIn' });
-                charging.push(A(q('.tfx-core'), { x: [0, -2, 3, -3, 4, -4, 5, -5, 0], rotate: [0, -1, 1, -2, 2, -2, 3, -3, 0] }, { duration: secs, ease: 'linear' }));
+                charging.push(A(core, { x: [0, -2, 3, -3, 4, -4, 5, -5, 0], rotate: [0, -1, 1, -2, 2, -2, 3, -3, 0] }, { duration: secs, ease: 'linear' }));
                 rings.forEach((r, i) => charging.push(A(r, { scale: [3.2, 0.9], opacity: [0, 0.9, 0] }, { duration: Math.max(0.3, secs / 2.2), delay: i * Math.max(0.1, secs / 7), repeat: Infinity, ease: 'easeIn' })));
             }
 
             let peaked = false, ended = false;
             const timers = [];
+            const later = (ms, fn) => timers.push(setTimeout(() => { if (!ended) fn(); }, ms));
+            // a explosão: cor, onda, nome
+            let bursted = false;
+            const burst = () => {
+                if (bursted) return;
+                bursted = true;
+                if (u) {
+                    fx.reset({ cx: 0.5, cy: 0.42 });
+                    u.iris = 0.02; u.lines = 1; u.inner = 0.1; u.chroma = 1;
+                    AU({ iris: [0.02, 1.9] }, { duration: o.quick ? 0.45 : 0.6, ease: OUT });
+                    AU({ shock: [0, 1], shockA: [1, 0] }, { duration: 1.1, ease: OUT });
+                    AU({ lines: [1, 0.32], inner: [0.1, 0.46] }, { duration: 1.6, ease: OUT });
+                    AU({ spin: [0, 0.035] }, { duration: 3, ease: 'linear' });
+                    AU({ flash: [0.55, 0], chroma: [1, 0] }, { duration: 0.35, ease: 'easeOut' });
+                    // a cor assenta num fundo profundo para o nome ler bem
+                    AU({ alpha: [1, 0.62] }, { duration: 0.9, delay: 0.55, ease: 'easeInOut' });
+                } else {
+                    const iris = A(q('.tfx-iris'), { clipPath: ['circle(0% at 50% 42%)', 'circle(150% at 50% 42%)'], opacity: [1, 1] }, { duration: 0.5, ease: IN_OUT });
+                    Promise.resolve(iris).catch(() => {}).then(() => { if (!ended) A(q('.tfx-iris'), { opacity: [1, 0.55] }, { duration: 0.55, ease: 'easeOut' }); });
+                }
+                A(el, { x: [0, -16, 13, -9, 6, -3, 0] }, { duration: 0.45, ease: 'linear' });
+                A(core, { opacity: [0, 1] }, { duration: 0.08 });
+                A(avatar, { scale: [0.45, 1] }, { type: 'spring', stiffness: 380, damping: 13 });
+                q('.tfx-title').style.opacity = '1';
+                A(qa('.tfx-kicker .tfx-ch'), { y: ['110%', '0%'], opacity: [0, 1] }, { type: 'spring', stiffness: 320, damping: 28, delay: M.stagger(0.016, { startDelay: 0.12 }) });
+                const chs = qa('.tfx-name .tfx-ch');
+                const name = A(chs, { y: ['115%', '0%'], opacity: [0, 1] }, { type: 'spring', stiffness: 340, damping: 19, delay: M.stagger(0.035, { startDelay: 0.18 }) });
+                Promise.resolve(name).catch(() => {}).then(() => {
+                    if (ended) return;
+                    q('.tfx-title').classList.add('is-open');
+                    A(q('.tfx-name'), { scale: [1.08, 1] }, { type: 'spring', stiffness: 500, damping: 16 });
+                });
+                // rank: o velho aparece, o novo bate com mais uma onda
+                const rk = q('.tfx-rank');
+                if (rk) {
+                    const at = 0.55 + chs.length * 0.035;
+                    A(rk, { opacity: [0, 1] }, { duration: 0.2, delay: at });
+                    A(rk.querySelector('.tfx-rank-old'), { opacity: [0, 0.6], x: [-14, 0] }, { duration: 0.35, delay: at, ease: OUT });
+                    A(rk.querySelector('b'), { scale: [2.8, 1], opacity: [0, 1] }, { type: 'spring', stiffness: 520, damping: 15, delay: at + 0.25 });
+                    later((at + 0.3) * 1000, () => {
+                        const b = rk.querySelector('b').getBoundingClientRect();
+                        if (u) { u.cx = (b.left + b.width / 2) / innerWidth; u.cy = (b.top + b.height / 2) / innerHeight; AU({ shock: [0, 0.55], shockA: [0.8, 0] }, { duration: 0.8, ease: OUT }); }
+                        A(q('.tfx-title'), { x: [0, -6, 5, -3, 0] }, { duration: 0.3, ease: 'linear' });
+                    });
+                }
+                A(q('.tfx-unlock'), { opacity: [0, 1], y: [18, 0] }, { type: 'spring', stiffness: 260, damping: 24, delay: 1.25 });
+            };
             const peak = () => {
                 if (peaked) return;
                 peaked = true;
                 charging.forEach(a => { try { a && a.stop(); } catch {} });
-                A(rings, { opacity: 0 }, { duration: 0.15 });
-                // a cor da forma se abre do centro e some, revelando o nome
-                const iris = A(q('.tfx-iris'), { clipPath: ['circle(0% at 50% 42%)', 'circle(150% at 50% 42%)'], opacity: [1, 1] }, { duration: o.quick ? 0.35 : 0.5, ease: IN_OUT });
-                Promise.resolve(iris).catch(() => {}).then(() => { if (!ended) A(q('.tfx-iris'), { opacity: [1, 0] }, { duration: 0.55, ease: 'easeOut' }); });
-                A(q('.tfx-wave'), { scale: [0.6, 9], opacity: [1, 0] }, { duration: 0.9, delay: 0.12, ease: OUT });
-                A(avatar, { scale: [0.55, 1] }, { type: 'spring', stiffness: 360, damping: 13, delay: 0.1 });
-                A(q('.tfx-core'), { x: [0, -10, 9, -6, 4, 0], rotate: 0 }, { duration: 0.4, delay: 0.12, ease: 'linear' });
-                q('.tfx-title').style.opacity = '1';
-                A(qa('.tfx-kicker .tfx-ch'), { y: ['110%', '0%'], opacity: [0, 1] }, { type: 'spring', stiffness: 320, damping: 28, delay: M.stagger(0.018, { startDelay: 0.25 }) });
-                const name = A(qa('.tfx-name .tfx-ch'), { y: ['110%', '0%'], opacity: [0, 1] }, { type: 'spring', stiffness: 300, damping: 20, delay: M.stagger(0.04, { startDelay: 0.32 }) });
-                Promise.resolve(name).catch(() => {}).then(() => q('.tfx-title').classList.add('is-open'));
-                A([q('.tfx-rank'), q('.tfx-unlock')].filter(Boolean), { opacity: [0, 1], y: [18, 0] }, { type: 'spring', stiffness: 260, damping: 24, delay: M.stagger(0.12, { startDelay: 0.6 }) });
+                A(rings, { opacity: 0 }, { duration: 0.12 });
                 if (navigator.vibrate) navigator.vibrate(o.quick ? 20 : o.perfect ? [60, 30, 120] : [30, 40, 60]);
                 try { if (o.onPeak) o.onPeak(); } catch (err) { console.error(err); }
+                // impact frame: o retrato toma a tela em preto e branco chapado e inverte uma vez
+                const impact = o.quick ? 0 : 0.26;
+                if (u && impact) {
+                    if (o.image) fx.image(o.image, { x: 50, y: 22 });
+                    fx.reset({ cx: 0.5, cy: 0.42, img: 1, impact: 1, lines: 1, inner: 0.16, zoom: 1, imgScale: 1.3 });
+                    AU({ imgScale: [1.3, 1.08], inner: [0.16, 0.22] }, { duration: impact, ease: OUT });
+                    AU({ invert: [0, 0, 1, 1] }, { duration: impact, ease: 'linear' });
+                    core.style.opacity = '0';
+                    A(el, { scale: [1.04, 1] }, { duration: impact, ease: OUT });
+                    later(impact * 1000, burst);
+                } else burst();
             };
             const finish = () => {
                 if (ended) return;
                 ended = true;
                 timers.forEach(clearTimeout);
                 anims.forEach(a => { try { a && a.stop(); } catch {} });
+                if (fx) fx.destroy();
                 el.remove();
                 resolve();
             };
             let leaving = false;
-            const out = delay => timers.push(setTimeout(() => {
+            const out = delay => later(delay, () => {
                 if (leaving) return;
                 leaving = true;
-                // o nome sai por cima e a tela some junto
+                // o nome sai por cima, as linhas somem e a tela apaga junto
                 q('.tfx-title').classList.remove('is-open');
-                A(qa('.tfx-name .tfx-ch'), { y: ['0%', '-110%'], opacity: 0 }, { duration: 0.28, ease: IN, delay: M.stagger(0.012) });
-                const gone = A(el, { opacity: 0 }, { duration: 0.32, delay: 0.1 });
+                A(qa('.tfx-name .tfx-ch'), { y: ['0%', '-115%'], opacity: 0 }, { duration: 0.28, ease: IN, delay: M.stagger(0.012) });
+                AU({ lines: 0, alpha: 0 }, { duration: 0.35, ease: IN });
+                const gone = A(el, { opacity: 0 }, { duration: 0.32, delay: 0.12 });
                 Promise.resolve(gone).catch(() => {}).then(finish);
-                timers.push(setTimeout(finish, 800));
-            }, delay));
-            timers.push(setTimeout(peak, charge));
+                timers.push(setTimeout(finish, 900));
+            });
+            later(charge, peak);
             out(charge + hold);
             el.addEventListener('click', () => {
+                if (leaving) return;
                 timers.forEach(clearTimeout);
                 timers.length = 0;
-                peak();
-                out(250);
+                if (!peaked) peak(); else burst();
+                out(o.quick ? 250 : 600);
             });
         }), skipAll);
     }
@@ -1143,7 +1433,7 @@
         emptyWorld, normalizeWorld, loadJSON, loadWorld,
         typeOf, findEntity, characterLinks, charactersLinkedTo,
         entityUrl, characterUrl,
-        renderNav, rarityFx, transformFx, skyTint, loadMotion, motionNow, countUp, sparkBurst, splitLetters, springBars, OCULAR_PATTERNS, ocularPattern, ocularIcon, heatWarp, prepareShock, shockwave, warpOk,
+        renderNav, rarityFx, transformFx, impactGL, skyTint, loadMotion, motionNow, countUp, sparkBurst, splitLetters, springBars, OCULAR_PATTERNS, ocularPattern, ocularIcon, heatWarp, prepareShock, shockwave, warpOk,
         powerOf, rankOf, rankByKey, powerText, uniqueStatsFor, mainAbility, thumbFor, hdFor, tinyFor, focusXY, focusOf, photoZoom
     };
 
