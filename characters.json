@@ -76,7 +76,36 @@
       {
         "src": "./images/astraeus-o-berserker-das-supernovas-mx6pblsi-g5.jpg"
       }
-    ]
+    ],
+    "element": "raio",
+    "eyes": [
+      "51.3% 43.1%"
+    ],
+    "uniqueStats": [
+      {
+        "name": "Potencial",
+        "value": 90,
+        "emoji": "📈",
+        "category": "Transformação"
+      },
+      {
+        "name": "Poder de destruição",
+        "value": 89,
+        "emoji": "💥",
+        "category": "Combate"
+      }
+    ],
+    "profile": {
+      "situacao": "Desconhecido",
+      "alinhamento": "Indiferente",
+      "escala": "Estrela"
+    },
+    "opening": {
+      "lines": [
+        "O caos e tudo que eu conheço",
+        "MAIS E MUITO MAIS"
+      ]
+    }
   },
   {
     "id": 2,
