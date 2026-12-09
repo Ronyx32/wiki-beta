@@ -1,44 +1,39 @@
 /* 🎬 Modo Abertura: uma abertura de anime montada na hora com a ficha do personagem.
-   Linguagem de cinema: faixas pretas, grão de filme, câmera que mira no rosto, cortes na batida,
-   carga antes dos clímax, impact frame no golpe especial, transformação e um final em pôster.
+   Toda a animação é feita pelo Motion (vendor/motion.js): molas, máscaras, cortinas e letras em sequência.
+   Linguagem de cinema: faixas pretas, câmera que mira no rosto, cortes na batida, carga antes dos clímax,
+   golpe especial, transformação e um final em pôster.
    Quem chama (index.html) entrega os dados prontos e o relógio da música; aqui só tem a animação. */
 (function () {
     'use strict';
     const { escapeHtml, reducedMotion } = Codex;
 
-    // shot = segundos que cada plano fica na tela; shots = a "decupagem" de câmera de cada estilo
+    // shot = segundos que cada plano fica na tela; shots = a "decupagem" de câmera de cada estilo;
+    // cut = como um plano entra no outro
     const STYLES = {
-        heroi: { label: 'Herói', shot: 1.1, motion: 'spark', serif: false,
+        heroi: { label: 'Herói', shot: 1.1, serif: false, cut: 'wipe',
             shots: ['slam', 'panL', 'face', 'pull', 'dutch', 'tilt', 'eyes', 'panR', 'split', 'push'] },
-        vilao: { label: 'Vilão', shot: 1.7, motion: 'drift', serif: true,
+        vilao: { label: 'Vilão', shot: 1.7, serif: true, cut: 'fade',
             shots: ['tilt', 'eyes', 'pull', 'face', 'panR', 'dutch', 'split', 'push'] },
-        cosmico: { label: 'Cósmico', shot: 2.6, motion: 'twinkle', serif: true,
+        cosmico: { label: 'Cósmico', shot: 2.6, serif: true, cut: 'iris',
             shots: ['pull', 'tilt', 'panL', 'face', 'push', 'panR', 'eyes'] },
-        calamidade: { label: 'Calamidade', shot: 0.85, motion: 'ember', serif: false,
+        calamidade: { label: 'Calamidade', shot: 0.85, serif: false, cut: 'slide',
             shots: ['slam', 'face', 'dutch', 'eyes', 'split', 'panL', 'slam', 'tilt', 'push'] }
-    };
-    const ELEMENT_FX = {
-        gelo: { color: '#c8f3ff', motion: 'fall' },
-        fogo: { color: '#ff8a3d', motion: 'ember' },
-        raio: { color: '#ffe36b', motion: 'spark' },
-        sombra: { color: '#a58bff', motion: 'drift' },
-        cosmos: { color: '#d6c8ff', motion: 'twinkle' },
-        natureza: { color: '#9be58a', motion: 'fall' }
     };
     const INTRO_END = 3.6;     // fim da abertura em preto (título)
     const ULT_LEN = 3;         // golpe especial na tela
     const BUILD = 1.8;         // carga antes de cada clímax (golpe, transformação, final)
+    const TF_LEN = 2.5;        // transformação na tela
     const LINE_LEN = 2.6;
     const CREDIT_LEN = 3.6;
     const BARS = { closed: '50%', cine: '11%', wide: '19%', open: '0%' };
     const CALM_SHOTS = ['push', 'pull', 'panL', 'panR'];
     const BUILD_SHOTS = ['face', 'slam', 'eyes', 'dutch'];
     const LAYOUTS = ['low', 'left', 'right', 'center'];
-    // zoom dos planos que miram no rosto
     const AIM = { face: 2.1, eyes: 2.7, slam: 1.25 };
-    // foto em pé numa tela deitada, sem foco marcado: o corte perderia o rosto.
-    // Então a foto aparece inteira, enquadrada, com ela mesma desfocada no fundo (como em edição de trailer).
+    // foto em pé numa tela deitada, sem foco marcado: a foto aparece inteira, enquadrada, com ela mesma desfocada no fundo
     const FRAME_FOR = { face: 'frameC', eyes: 'frameL', slam: 'frameC', dutch: 'frameR', push: 'frameL', panL: 'frameL', panR: 'frameR', pull: 'frameC' };
+    // curvas
+    const OUT = [0.16, 1, 0.3, 1], IN_OUT = [0.76, 0, 0.24, 1], IN = [0.7, 0, 0.84, 0], CAM = [0.22, 0.6, 0.3, 1];
 
     // Estilo automático pela ficha
     function autoStyle(ch) {
@@ -74,37 +69,16 @@
         ]);
     }
 
-    // Grão de filme: um ladrilho de ruído feito uma vez só
-    let grainUrl = '';
-    function grainTexture() {
-        if (grainUrl) return grainUrl;
-        try {
-            const c = document.createElement('canvas');
-            c.width = c.height = 160;
-            const g = c.getContext('2d');
-            const d = g.createImageData(160, 160);
-            for (let i = 0; i < d.data.length; i += 4) {
-                const v = (Math.random() * 255) | 0;
-                d.data[i] = d.data[i + 1] = d.data[i + 2] = v;
-                d.data[i + 3] = 255;
-            }
-            g.putImageData(d, 0, 0);
-            grainUrl = c.toDataURL('image/png');
-        } catch { grainUrl = ''; }
-        return grainUrl;
-    }
-
-    // Texto quebrado em letras (palavras não se partem no meio)
+    // Letras dentro de máscaras (cada uma sobe de baixo); palavras não se partem no meio
     function lettersHtml(text) {
-        let i = 0;
         return String(text || '').trim().split(/\s+/).filter(Boolean).map(word =>
-            `<span class="op-word">${Array.from(word).map(ch => `<span class="op-ch" style="--i:${i++}">${escapeHtml(ch)}</span>`).join('')}</span>`
+            `<span class="op-word">${Array.from(word).map(ch => `<span class="op-mask"><span class="op-ch">${escapeHtml(ch)}</span></span>`).join('')}</span>`
         ).join(' ');
     }
-    // Texto quebrado em palavras que sobem de dentro de uma máscara
+    // Palavras dentro de máscaras
     function wordsHtml(text) {
         return String(text || '').trim().split(/\s+/).filter(Boolean)
-            .map((w, i) => `<span class="op-w"><span style="--i:${i}">${escapeHtml(w)}</span></span>`).join(' ');
+            .map(w => `<span class="op-mask"><span class="op-wd">${escapeHtml(w)}</span></span>`).join(' ');
     }
     function splitCredit(c) {
         if (c && typeof c === 'object') return { role: String(c.role || ''), text: String(c.text || '') };
@@ -120,6 +94,26 @@
         return best;
     }
 
+    // Se o Motion não carregar (sem internet no meio do caminho), tudo vai direto para o quadro final
+    const NO_MOTION = {
+        stagger: () => 0,
+        animate(target, kf, o) {
+            if (typeof target === 'number') { if (o && o.onUpdate) o.onUpdate(kf); return Promise.resolve(); }
+            const list = target instanceof Element ? [target] : [...target];
+            const last = v => (Array.isArray(v) ? v[v.length - 1] : v);
+            list.forEach(e => {
+                const t = e._opT || (e._opT = {});
+                Object.entries(kf).forEach(([k, v]) => {
+                    if (['x', 'y', 'scale', 'scaleX', 'rotate'].includes(k)) t[k] = last(v);
+                    else e.style[k] = String(last(v));
+                });
+                const px = v => (typeof v === 'number' ? v + 'px' : v);
+                e.style.transform = `translate(${px(t.x || 0)}, ${px(t.y || 0)}) scale(${t.scale ?? 1}) scaleX(${t.scaleX ?? 1}) rotate(${t.rotate || 0}deg)`;
+            });
+            return Promise.resolve();
+        }
+    };
+
     let active = null;
 
     /**
@@ -133,120 +127,11 @@
      *   onReplay, onClose, returnFocus
      * }
      */
-    // 🎞️ Transições de cinema (WebGL): no corte, o plano que sai é "fotografado" e
-    // estilhaça (vidro), vira fumaça ou queima com borda em brasa, revelando o plano novo por baixo.
-    const TRANS_VS = "attribute vec2 aPos;\nattribute vec2 aCen;\nattribute float aRnd;\nuniform vec4 uRect;\nuniform vec2 uRes;\nuniform mediump float uP, uMode;\nvarying vec2 vUv;\nvarying float vA;\nvoid main() {\n    vec2 q = aPos;\n    float a = 1.0;\n    if (uMode < 0.5) {\n        // estilhaçar: cada caco sai voando do centro, gira e vem para a câmera\n        vec2 d = aCen - vec2(0.5, 0.47);\n        float delay = length(d) * 0.35 + aRnd * 0.18;\n        float p = clamp((uP - delay) / 0.62, 0.0, 1.0);\n        float e = p * p;\n        vec2 local = (aPos - aCen) * (p > 0.0 ? 0.965 : 1.0);\n        float ang = (aRnd - 0.5) * 7.0 * e;\n        local = mat2(cos(ang), sin(ang), -sin(ang), cos(ang)) * local * (1.0 + e * 1.6);\n        q = aCen + local + normalize(d + 0.0001) * e * (0.6 + aRnd * 0.9) + vec2(0.0, e * e * 0.5);\n        a = 1.0 - smoothstep(0.55, 1.0, p);\n    }\n    vUv = aPos;\n    vA = a;\n    vec2 px = uRect.xy + q * uRect.zw;\n    gl_Position = vec4(px.x / uRes.x * 2.0 - 1.0, 1.0 - px.y / uRes.y * 2.0, 0.0, 1.0);\n}";
-    const TRANS_FS = "precision mediump float;\nvarying vec2 vUv;\nvarying float vA;\nuniform sampler2D uImg;\nuniform vec4 uCrop;\nuniform float uP, uMode, uSat, uCon;\nuniform vec3 uColor;\nuniform vec2 uAsp;\nfloat hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\nfloat noise(vec2 p) {\n    vec2 i = floor(p), f = fract(p);\n    vec2 w = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), w.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), w.x), w.y);\n}\nfloat fbm(vec2 p) {\n    float v = 0.0, a = 0.5;\n    for (int i = 0; i < 5; i++) { v += a * noise(p); p = p * 2.07 + vec2(1.3, 7.1); a *= 0.5; }\n    return v;\n}\nvec3 grade(vec3 c) {\n    float l = dot(c, vec3(0.299, 0.587, 0.114));\n    c = mix(vec3(l), c, uSat);\n    return clamp((c - 0.5) * uCon + 0.5, 0.0, 1.0);\n}\nvoid main() {\n    vec2 uv = vUv;\n    vec2 sp = vUv * uAsp;\n    float alpha = vA;\n    vec3 glow = vec3(0.0);\n    float dark = 0.0;\n    if (uMode > 0.5 && uMode < 1.5) {\n        // fumaça: a imagem se desfaz em fumaça que sobe\n        float n = fbm(sp * 3.0 + vec2(0.0, uP * 1.5));\n        uv += vec2(n - 0.5, -abs(n - 0.3)) * uP * 0.22;\n        float th = uP * 1.35 - 0.2;\n        float v = n + (1.0 - vUv.y) * 0.25;\n        alpha *= smoothstep(th, th + 0.22, v);\n        glow = mix(vec3(0.6), uColor, 0.4) * smoothstep(0.25, 0.0, abs(v - th - 0.08)) * 0.35 * (1.0 - uP);\n    } else if (uMode > 1.5) {\n        // queimar: buracos de fogo que se abrem e comem a imagem, com borda em brasa\n        float n = fbm(sp * 2.6);\n        float th = uP * 1.25 - 0.1;\n        float v = n * 0.8 + (1.0 - length((vUv - vec2(0.5, 0.6)) * uAsp) / max(uAsp.x, uAsp.y)) * 0.35;\n        v = 1.0 - v;\n        float edge = v - th;\n        alpha *= smoothstep(0.0, 0.015, edge);\n        float band = smoothstep(0.09, 0.0, edge) * step(0.0, edge);\n        glow = mix(uColor, vec3(1.0, 0.85, 0.5), 0.35) * band * 2.2 + vec3(1.0, 0.3, 0.05) * smoothstep(0.2, 0.0, edge) * 0.4;\n        uv += vec2(0.0, -0.01) * smoothstep(0.2, 0.0, edge);\n        dark = 0.75 * smoothstep(0.25, 0.0, edge);\n    }\n    vec3 c = grade(texture2D(uImg, uCrop.xy + clamp(uv, 0.0, 1.0) * uCrop.zw).rgb);\n    c *= 1.0 - dark;\n    gl_FragColor = vec4(c * alpha + glow * min(1.0, alpha + 0.6), min(1.0, alpha + max(glow.r, max(glow.g, glow.b))));\n}";
-    const TRANS_MODES = { estilhacar: 0, fumaca: 1, queimar: 2 };
-    const TRANS_FOR_ELEMENT = { gelo: 'estilhacar', raio: 'estilhacar', fogo: 'queimar', sombra: 'fumaca', cosmos: 'fumaca', natureza: 'fumaca' };
-    const TRANS_FOR_STYLE = { heroi: 'estilhacar', vilao: 'fumaca', cosmico: 'fumaca', calamidade: 'queimar' };
-    const GRADE = { heroi: [1.15, 1.06], vilao: [0.75, 1.25], calamidade: [1.25, 1.25], cosmico: [1.15, 1.05] };
-    function makeTransitions(stage) {
-        const cv = document.createElement('canvas');
-        cv.className = 'op-trans';
-        cv.setAttribute('aria-hidden', 'true');
-        let gl = null;
-        try { gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true }); } catch {}
-        if (!gl) return null;
-        const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : (console.warn('transição:', gl.getShaderInfoLog(s)), null); };
-        const vs = sh(gl.VERTEX_SHADER, TRANS_VS), fs = sh(gl.FRAGMENT_SHADER, TRANS_FS);
-        if (!vs || !fs) return null;
-        const prog = gl.createProgram();
-        gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
-        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.warn('transição:', gl.getProgramInfoLog(prog)); return null; }
-        gl.useProgram(prog);
-        // malha de cacos: grade com cada célula partida em 2 triângulos (cortes irregulares)
-        const NX = 14, NY = 18, v = [];
-        let seed = 7;
-        const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
-        const jit = [];
-        for (let y = 0; y <= NY; y++) for (let x = 0; x <= NX; x++) {
-            const edge = x === 0 || y === 0 || x === NX || y === NY;
-            jit.push([(x + (edge ? 0 : (rnd() - 0.5) * 0.7)) / NX, (y + (edge ? 0 : (rnd() - 0.5) * 0.7)) / NY]);
-        }
-        const P = (x, y) => jit[y * (NX + 1) + x];
-        const tri = (a, b, c) => {
-            const cx = (a[0] + b[0] + c[0]) / 3, cy = (a[1] + b[1] + c[1]) / 3, r = rnd();
-            [a, b, c].forEach(p => v.push(p[0], p[1], cx, cy, r));
-        };
-        for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
-            const a = P(x, y), b = P(x + 1, y), c = P(x + 1, y + 1), d = P(x, y + 1);
-            if (rnd() < 0.5) { tri(a, b, c); tri(a, c, d); } else { tri(a, b, d); tri(b, c, d); }
-        }
-        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
-        const attr = (n, size, off) => { const l = gl.getAttribLocation(prog, n); if (l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 20, off * 4); };
-        attr('aPos', 2, 0); attr('aCen', 2, 2); attr('aRnd', 1, 4);
-        const tex = gl.createTexture();
-        gl.bindTexture(gl.TEXTURE_2D, tex);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        const U = n => gl.getUniformLocation(prog, n);
-        const u = { rect: U('uRect'), res: U('uRes'), p: U('uP'), mode: U('uMode'), crop: U('uCrop'), sat: U('uSat'), con: U('uCon'), color: U('uColor'), asp: U('uAsp') };
-        gl.uniform1i(U('uImg'), 0);
-        gl.enable(gl.BLEND);
-        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        stage.after(cv);
-        let raf = 0, dead = false;
-        const W = () => cv.clientWidth || window.innerWidth, H = () => cv.clientHeight || window.innerHeight;
-        function clear() { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); cv.classList.remove('is-on'); }
-        return {
-            // img: o <img> do plano que está saindo
-            run(img, mode, color, gradeVals, dur) {
-                if (dead || !img || !img.complete || !img.naturalWidth) return false;
-                const r = img.getBoundingClientRect(), s = cv.getBoundingClientRect();
-                if (!r.width || !r.height) return false;
-                try { gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); }
-                catch { return false; } // imagem de outro site sem permissão: corte normal
-                cancelAnimationFrame(raf);
-                const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-                cv.width = Math.round(W() * dpr); cv.height = Math.round(H() * dpr);
-                gl.viewport(0, 0, cv.width, cv.height);
-                // recorte igual ao object-fit: cover + object-position do <img>
-                const bw = img.offsetWidth || r.width, bh = img.offsetHeight || r.height;
-                const iw = img.naturalWidth, ih = img.naturalHeight;
-                const k = Math.max(bw / iw, bh / ih), vw = bw / k, vh = bh / k;
-                const pos = getComputedStyle(img).objectPosition.split(' ').map(x => x.endsWith('%') ? parseFloat(x) / 100 : 0.5);
-                const ox = (iw - vw) * (pos[0] ?? 0.5), oy = (ih - vh) * (pos[1] ?? 0.5);
-                gl.uniform4f(u.crop, ox / iw, oy / ih, vw / iw, vh / ih);
-                gl.uniform4f(u.rect, (r.left - s.left) * dpr, (r.top - s.top) * dpr, r.width * dpr, r.height * dpr);
-                gl.uniform2f(u.res, cv.width, cv.height);
-                gl.uniform2f(u.asp, r.width / Math.max(r.width, r.height), r.height / Math.max(r.width, r.height));
-                gl.uniform1f(u.mode, TRANS_MODES[mode] || 0);
-                const m = /^#?([0-9a-f]{6})$/i.exec(String(color || ''));
-                const n = m ? parseInt(m[1], 16) : 0xffffff;
-                gl.uniform3f(u.color, (n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255);
-                gl.uniform1f(u.sat, gradeVals[0]);
-                gl.uniform1f(u.con, gradeVals[1]);
-                const t0 = performance.now();
-                cv.classList.add('is-on');
-                const step = now => {
-                    if (dead) return;
-                    const p = Math.min(1, (now - t0) / (dur * 1000));
-                    gl.uniform1f(u.p, p);
-                    gl.clearColor(0, 0, 0, 0);
-                    gl.clear(gl.COLOR_BUFFER_BIT);
-                    gl.drawArrays(gl.TRIANGLES, 0, v.length / 5);
-                    if (p < 1) raf = requestAnimationFrame(step); else clear();
-                };
-                step(t0);
-                return true;
-            },
-            stop() { cancelAnimationFrame(raf); clear(); },
-            destroy() { dead = true; cancelAnimationFrame(raf); const e = gl.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); cv.remove(); }
-        };
-    }
-
     function play(o) {
         if (active) active.close();
         const styleKey = STYLES[o.style] ? o.style : autoStyle(o.character || {});
         const style = STYLES[styleKey];
         const calm = reducedMotion.matches;
-        const fx = ELEMENT_FX[o.element] || { color: o.color || '#ffffff', motion: style.motion };
-        const motion = styleKey === 'calamidade' ? 'ember' : fx.motion;
-        const fxColor = styleKey === 'calamidade' ? '#ff4a3d' : fx.color;
 
         const baseShots = (o.baseImages || []).map(toShot).filter(Boolean);
         const formShots = o.form ? (o.form.images || []).map(toShot).filter(Boolean) : [];
@@ -262,7 +147,7 @@
 
         // golpe especial: depois da transformação se for golpe da forma, senão antes (ou no meio, sem forma)
         const ultFits = at => at >= INTRO_END + BUILD + 0.5 && at + ULT_LEN <= finalAt - BUILD - 0.5 &&
-            (transformAt === null || at + ULT_LEN <= transformAt - BUILD - 0.2 || at - BUILD >= transformAt + 2.5);
+            (transformAt === null || at + ULT_LEN <= transformAt - BUILD - 0.2 || at - BUILD >= transformAt + TF_LEN);
         let ultAt = null;
         if (o.ultimate && o.ultimate.name) {
             const before = transformAt - BUILD - ULT_LEN - 0.3, after = transformAt + 4;
@@ -286,7 +171,7 @@
         // frases espalhadas na montagem, longe dos clímax, sem uma encavalar na outra
         const blocked = [];
         if (ultAt !== null) blocked.push([ultAt - BUILD - 0.2, ultAt + ULT_LEN + 0.3]);
-        if (transformAt !== null) blocked.push([transformAt - BUILD - 0.2, transformAt + 2.5]);
+        if (transformAt !== null) blocked.push([transformAt - BUILD - 0.2, transformAt + TF_LEN]);
         const lines = (o.lines || []).map(s => String(s || '').trim()).filter(Boolean).slice(0, 8);
         const lineTimes = [];
         if (lines.length) {
@@ -304,6 +189,7 @@
         }
         const credits = (o.credits || []).filter(Boolean).map(splitCredit).filter(c => c.text);
         const ult = o.ultimate && o.ultimate.name ? o.ultimate : null;
+        const rankChange = o.form && o.form.rankFrom && o.form.rankTo && o.form.rankFrom !== o.form.rankTo;
 
         // ---------- tela ----------
         const el = document.createElement('div');
@@ -312,28 +198,29 @@
         el.setAttribute('aria-modal', 'true');
         el.setAttribute('aria-label', `Abertura de ${o.name}`);
         el.style.setProperty('--op-color', o.color || '#4ecdc4');
-        el.style.setProperty('--op-fx', fxColor);
-        const grain = grainTexture();
-        if (grain) el.style.setProperty('--grain', `url("${grain}")`);
+        el.style.setProperty('--op-form', (o.form && o.form.color) || o.color || '#4ecdc4');
         if (finaleShot) { el.style.setProperty('--ffx', `${finaleShot.x}%`); el.style.setProperty('--ffy', `${finaleShot.y}%`); }
-        el.innerHTML = `
+        const html = () => `
             <div class="op-stage" aria-hidden="true"><div class="op-shot"></div><div class="op-shot"></div></div>
-            <div class="op-grade" aria-hidden="true"></div>
-            <div class="op-leak" aria-hidden="true"></div>
-            <canvas class="op-fx" aria-hidden="true"></canvas>
+            <div class="op-dim" aria-hidden="true"></div>
             <div class="op-vignette" aria-hidden="true"></div>
-            <div class="op-grain" aria-hidden="true"></div>
-            <div class="op-impact" aria-hidden="true"></div>
             <p class="op-line" aria-live="polite"></p>
+            <div class="op-slab" aria-hidden="true"></div>
             <div class="op-ult" aria-hidden="true">
-                <span class="op-ult-kicker">${escapeHtml((ult && ult.kicker) || 'Golpe especial')}</span>
+                <span class="op-ult-kicker">${lettersHtml((ult && ult.kicker) || 'Golpe especial')}</span>
                 <b class="op-ult-name">${lettersHtml(ult ? ult.name : '')}</b>
                 <span class="op-ult-slash"></span>
+            </div>
+            <div class="op-iris" aria-hidden="true"></div>
+            <div class="op-tf" aria-hidden="true">
+                <span class="op-tf-kicker">${lettersHtml(o.name)}</span>
+                <b class="op-tf-name">${lettersHtml(o.form ? o.form.name : '')}</b>
+                ${rankChange ? `<span class="op-tf-rank">Rank <b>${escapeHtml(o.form.rankFrom)}</b> <i>→</i> <b>${escapeHtml(o.form.rankTo)}</b></span>` : ''}
             </div>
             <div class="op-final">
                 <div class="op-final-art" aria-hidden="true">${o.finale.image ? `<img src="${escapeHtml(o.finale.image)}" alt="">` : `<span>${escapeHtml(o.emoji || '👤')}</span>`}</div>
                 <div class="op-final-info">
-                    <p class="op-final-label">${escapeHtml(o.finale.label || '')}</p>
+                    <p class="op-final-label">${lettersHtml(o.finale.label || '')}</p>
                     <h2 class="op-name" aria-label="${escapeHtml(o.name)}">${lettersHtml(o.name)}</h2>
                     <span class="op-final-rule" aria-hidden="true"></span>
                     <div class="op-rank" style="--rank-color: ${escapeHtml(o.finale.rank.color)}"><b>${escapeHtml(o.finale.rank.rank)}</b><span>Rank</span></div>
@@ -344,7 +231,7 @@
             <div class="op-bar op-bar-top" aria-hidden="true"></div>
             <div class="op-bar op-bar-bottom" aria-hidden="true"><p class="op-credit"><span class="op-credit-role"></span><span class="op-credit-text"></span></p></div>
             <div class="op-intro" aria-hidden="true">
-                <p class="op-kicker">Character Codex apresenta</p>
+                <p class="op-kicker">${lettersHtml('Character Codex apresenta')}</p>
                 <span class="op-beam"></span>
                 <h2 class="op-title">${lettersHtml(o.title || o.name)}</h2>
                 ${o.subtitle ? `<p class="op-sub">${escapeHtml(o.subtitle)}</p>` : ''}
@@ -359,130 +246,132 @@
                 <button type="button" class="op-btn op-btn-main" data-op="replay"><span aria-hidden="true">↻</span> Ver de novo</button>
                 <button type="button" class="op-btn" data-op="close">Fechar</button>
             </div>`;
+        el.innerHTML = html();
         document.body.appendChild(el);
         document.documentElement.classList.add('op-open');
 
         const $ = sel => el.querySelector(sel);
-        const shots = [...el.querySelectorAll('.op-shot')];
-        const trans = calm ? null : makeTransitions($('.op-stage'));
-        const transKind = TRANS_FOR_ELEMENT[o.element] || TRANS_FOR_STYLE[styleKey] || 'estilhacar';
-        let nextTrans = null, lastTransT = -9;
-        const lineEl = $('.op-line'), creditEl = $('.op-credit'), waitEl = $('.op-wait');
-        const powerEl = $('.op-power b');
+        const $$ = sel => [...el.querySelectorAll(sel)];
+        let R = {};
+        const grab = () => {
+            R = {
+                stage: $('.op-stage'), shots: $$('.op-shot'), dim: $('.op-dim'), line: $('.op-line'), slab: $('.op-slab'),
+                ult: $('.op-ult'), iris: $('.op-iris'), tf: $('.op-tf'), final: $('.op-final'), bars: $$('.op-bar'),
+                credit: $('.op-credit'), intro: $('.op-intro'), wait: $('.op-wait'), flash: $('.op-flash'), end: $('.op-end')
+            };
+        };
+        grab();
 
-        // variáveis de CSS só são gravadas quando mudam (menos trabalho por quadro)
-        const vars = {};
-        function setVar(name, value) { if (vars[name] !== value) { vars[name] = value; el.style.setProperty(name, value); } }
-        function setClass(cls, on) { if (el.classList.contains(cls) !== on) el.classList.toggle(cls, on); }
-
-        // ---------- efeitos no canvas: partículas, linhas de velocidade, ondas de choque ----------
-        const canvas = $('.op-fx');
-        const ctx = canvas.getContext('2d');
-        let W = 0, H = 0, dpr = 1;
-        function fit() {
-            dpr = Math.min(window.devicePixelRatio || 1, 2);
-            W = window.innerWidth; H = window.innerHeight;
-            canvas.width = W * dpr; canvas.height = H * dpr;
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        // ---------- Motion ----------
+        let M = null;
+        const live = new Set();
+        const track = c => {
+            if (!c) return c;
+            live.add(c);
+            Promise.resolve(c).catch(() => {}).then(() => live.delete(c));
+            return c;
+        };
+        const empty = t => !t || (!(t instanceof Element) && !t.length);
+        // anima com o Motion; com "reduzir movimento", só a opacidade muda (devagar) e o resto vai direto ao fim
+        function A(target, kf, opts = {}) {
+            if (!M || empty(target)) return null;
+            if (calm) {
+                const { opacity, ...rest } = kf;
+                if (Object.keys(rest).length) track(M.animate(target, rest, { duration: 0 }));
+                return opacity === undefined ? null : track(M.animate(target, { opacity }, { duration: 0.5, delay: typeof opts.delay === 'number' ? opts.delay : 0, ease: 'easeOut' }));
+            }
+            return track(M.animate(target, kf, opts));
         }
-        fit();
-        window.addEventListener('resize', fit);
-        const parts = Array.from({ length: calm ? 26 : 80 }, () => ({
-            x: Math.random(), y: Math.random(), r: 0.6 + Math.random() * 2.2,
-            v: 0.02 + Math.random() * 0.06, a: Math.random() * Math.PI * 2, tw: Math.random() * 6
-        }));
-        const rays = Array.from({ length: 110 }, () => ({
-            a: Math.random() * Math.PI * 2, w: 0.003 + Math.random() * 0.011, r0: 0.22 + Math.random() * 0.4, ph: Math.random()
-        }));
-        let rings = [];
-        let burst = 0;
-        function respawnEdge(p) {
-            const side = (Math.random() * 4) | 0;
-            p.x = side === 0 ? 0 : side === 1 ? 1 : Math.random();
-            p.y = side === 2 ? 0 : side === 3 ? 1 : Math.random();
-        }
-        function drawParts(dt, t, converge) {
-            ctx.fillStyle = fxColor;
-            const speed = (calm ? 0.35 : 1) * (1 + burst * 6);
-            parts.forEach(p => {
-                if (converge > 0) {
-                    const dx = 0.5 - p.x, dy = 0.46 - p.y;
-                    const pull = dt * (0.6 + converge * 3.4);
-                    p.x += dx * pull; p.y += dy * pull;
-                    if (dx * dx + dy * dy < 0.002) respawnEdge(p);
-                } else if (motion === 'fall') { p.y += p.v * dt * speed; p.x += Math.sin(t + p.a) * 0.0006 * speed; }
-                else if (motion === 'ember') { p.y -= p.v * dt * speed * 1.4; p.x += Math.sin(t * 2 + p.a) * 0.001 * speed; }
-                else if (motion === 'drift') { p.x += Math.cos(p.a + t * 0.3) * p.v * dt * 0.5 * speed; p.y += Math.sin(p.a + t * 0.2) * p.v * dt * 0.4 * speed; }
-                else if (motion === 'spark') { p.x += Math.cos(p.a) * p.v * dt * 1.6 * speed; p.y += Math.sin(p.a) * p.v * dt * 1.6 * speed; }
-                else { p.y -= p.v * dt * 0.15 * speed; }
-                if (p.y > 1.05) p.y = -0.05; if (p.y < -0.05) p.y = 1.05;
-                if (p.x > 1.05) p.x = -0.05; if (p.x < -0.05) p.x = 1.05;
-                ctx.globalAlpha = motion === 'twinkle' ? 0.35 + 0.65 * Math.abs(Math.sin(t * 1.5 + p.tw)) : 0.75;
-                ctx.beginPath();
-                ctx.arc(p.x * W, p.y * H, p.r * (converge > 0 ? 1.3 : 1), 0, Math.PI * 2);
-                ctx.fill();
-            });
-            ctx.globalAlpha = 1;
-            burst = Math.max(0, burst - dt * 1.5);
-        }
-        // linhas de velocidade de anime: cunhas finas da borda para o centro, o meio fica limpo
-        function drawRays(t, power, inward) {
-            if (power < 0.02) return;
-            const cx = W / 2, cy = H * 0.46, R = Math.hypot(W, H) * 0.62;
-            ctx.fillStyle = '#fff';
-            rays.forEach(r => {
-                const flick = Math.sin(t * 31 + r.ph * 40);
-                if (flick < -0.25) return;
-                const travel = inward ? 1 - ((t * 1.6 + r.ph) % 1) : 0.5 + 0.5 * Math.sin(t * 8 + r.ph * 9);
-                const inner = R * (r.r0 + travel * 0.22);
-                ctx.globalAlpha = Math.max(0, power * (0.25 + 0.55 * flick));
-                ctx.beginPath();
-                ctx.moveTo(cx + Math.cos(r.a) * inner, cy + Math.sin(r.a) * inner);
-                ctx.lineTo(cx + Math.cos(r.a - r.w) * R, cy + Math.sin(r.a - r.w) * R);
-                ctx.lineTo(cx + Math.cos(r.a + r.w) * R, cy + Math.sin(r.a + r.w) * R);
-                ctx.closePath();
-                ctx.fill();
-            });
-            ctx.globalAlpha = 1;
-        }
-        function ring(x, y, color, max) {
-            if (!calm) rings.push({ x, y, color, max: max || Math.hypot(W, H) * 0.55, t: 0 });
-        }
-        function drawRings(dt) {
-            rings = rings.filter(r => (r.t += dt) < 0.9);
-            rings.forEach(r => {
-                const k = r.t / 0.9;
-                ctx.strokeStyle = r.color;
-                ctx.globalAlpha = (1 - k) * 0.9;
-                ctx.lineWidth = 2 + 12 * (1 - k);
-                ctx.beginPath();
-                ctx.arc(r.x, r.y, r.max * (1 - Math.pow(1 - k, 3)), 0, Math.PI * 2);
-                ctx.stroke();
-            });
-            ctx.globalAlpha = 1;
-        }
+        const now0 = (target, kf) => (M && !empty(target) ? M.animate(target, kf, { duration: 0 }) : null);
+        const after = (c, fn) => Promise.resolve(c).catch(() => {}).then(fn);
+        const chars = root => (root ? [...root.querySelectorAll('.op-ch')] : []);
+        const stopAll = () => { live.forEach(c => { try { c.stop(); } catch {} }); live.clear(); };
+        // letras sobem da máscara, com mola
+        const rise = (root, delay = 0, each = 0.035, spring = { stiffness: 260, damping: 22 }) =>
+            A(chars(root), { y: ['110%', '0%'], opacity: [0, 1] }, { type: 'spring', ...spring, delay: M.stagger(each, { startDelay: delay }) });
+        const sink = (root, each = 0.012) => A(chars(root), { y: ['0%', '-110%'], opacity: 0 }, { duration: 0.32, ease: IN, delay: M.stagger(each) });
 
         // ---------- câmera e cortes ----------
-        let shotIdx = 0, kindIdx = 0, imgIdx = -1, pool = firstPool, lastKey = '', cutT = -9, forceKind = null;
+        let shotIdx = 0, kindIdx = 0, imgIdx = -1, pool = firstPool, lastKey = '', cutT = -9, forceKind = null, cutGen = 0, nextHow = null;
+        let W = window.innerWidth, H = window.innerHeight;
+        const fit = () => { W = window.innerWidth; H = window.innerHeight; };
+        window.addEventListener('resize', fit);
         // mira o rosto (ponto de foco) no centro da tela, sem deixar sobrar borda preta
         function aim(cam, img, shot, zoom) {
             const iw = img.naturalWidth, ih = img.naturalHeight;
             const w = cam.clientWidth, h = cam.clientHeight;
-            if (!iw || !ih || !w || !h) return;
+            if (!iw || !ih || !w || !h) return null;
             const s = Math.max(w / iw, h / ih), dw = iw * s, dh = ih * s;
             const ox = (w - dw) * shot.x / 100, oy = (h - dh) * shot.y / 100;
             const fx = ox + dw * shot.x / 100, fy = oy + dh * shot.y / 100;
             const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
             const left = fx + zoom * (ox - fx), right = fx + zoom * (ox + dw - fx);
             const top = fy + zoom * (oy - fy), bottom = fy + zoom * (oy + dh - fy);
-            const tx = clamp(w / 2 - fx, w - right, -left);
-            const ty = clamp(h * 0.47 - fy, h - bottom, -top);
-            cam.style.setProperty('--ox', `${fx.toFixed(1)}px`);
-            cam.style.setProperty('--oy', `${fy.toFixed(1)}px`);
-            cam.style.setProperty('--tx', `${tx.toFixed(1)}px`);
-            cam.style.setProperty('--ty', `${ty.toFixed(1)}px`);
+            return { fx, fy, tx: clamp(w / 2 - fx, w - right, -left), ty: clamp(h * 0.47 - fy, h - bottom, -top) };
         }
-        function cut(t, kind, len, only) {
+        // movimento de câmera dentro do plano (dur = quanto tempo o plano fica)
+        function camera(layer, kind, dur, main) {
+            const slow = { duration: dur, ease: CAM };
+            if (kind === 'split') {
+                [...layer.querySelectorAll('.op-panel')].forEach((p, i) => {
+                    A(p, { y: [i % 2 ? '100%' : '-100%', '0%'] }, { type: 'spring', stiffness: 240, damping: 30, delay: i * 0.08 });
+                    const z = i === 0 ? 1.75 : 1.1;
+                    A(p.querySelector('img'), { scale: [z + 0.15, z] }, slow);
+                });
+                return;
+            }
+            const cam = layer.querySelector('.op-cam'), img = cam && cam.querySelector('img');
+            if (!img) return;
+            if (kind.startsWith('frame')) {
+                const dir = kind === 'frameL' ? -1 : kind === 'frameR' ? 1 : 0;
+                if (dir) A(cam, { x: [dir * 60, 0], opacity: [0, 1] }, { type: 'spring', stiffness: 200, damping: 26 });
+                if (kind === 'frameC') A(img, { scale: [1.35, 1.03] }, { type: 'spring', stiffness: 300, damping: 24 });
+                else A(img, { scale: [1, 1.07] }, slow);
+                return;
+            }
+            const moves = {
+                push: () => A(img, { scale: [1.06, 1.24] }, slow),
+                pull: () => A(img, { scale: [1.5, 1.08] }, slow),
+                panL: () => A(img, { scale: [1.3, 1.3], x: ['6%', '-6%'] }, slow),
+                panR: () => A(img, { scale: [1.3, 1.3], x: ['-6%', '6%'] }, slow),
+                tilt: () => A(img, { scale: [1.4, 1.14], y: ['-10%', '0%'] }, slow),
+                dutch: () => A(img, { rotate: [-7, -3], scale: [1.42, 1.3] }, slow)
+            };
+            if (moves[kind]) { moves[kind](); return; }
+            // planos que miram o rosto: a câmera corre até ele
+            const zoom = AIM[kind] || 1.2;
+            const go = () => {
+                const a = aim(cam, img, main, zoom);
+                if (a) img.style.transformOrigin = `${a.fx.toFixed(1)}px ${a.fy.toFixed(1)}px`;
+                const tx = a ? a.tx : 0, ty = a ? a.ty : 0;
+                if (kind === 'slam') A(img, { x: [tx, tx], y: [ty, ty], scale: [2.1, zoom] }, { type: 'spring', stiffness: 380, damping: 26 });
+                else A(img, { x: [tx, tx], y: [ty, ty], scale: [zoom, zoom + (kind === 'eyes' ? 0.15 : 0.2)] }, slow);
+                if (kind === 'eyes') A(layer, { clipPath: ['inset(50% 0% 50% 0%)', 'inset(33% 0% 33% 0%)'] }, { type: 'spring', stiffness: 220, damping: 26 });
+            };
+            if (img.complete && img.naturalWidth) go(); else img.addEventListener('load', go, { once: true });
+        }
+        // o plano novo entra por cima do velho
+        function enter(layer, old, how) {
+            const gen = ++cutGen;
+            layer.style.zIndex = '2';
+            old.style.zIndex = '1';
+            let c = null;
+            const full = 'inset(0% 0% 0% 0%)';
+            if (calm || how === 'cut') { now0(layer, { opacity: 1, x: '0%', clipPath: full }); }
+            else if (how === 'wipe') { now0(layer, { opacity: 1, x: '0%' }); c = A(layer, { clipPath: ['inset(0% 0% 0% 100%)', full] }, { duration: 0.5, ease: IN_OUT }); }
+            else if (how === 'fade') { now0(layer, { x: '0%', clipPath: full }); c = A(layer, { opacity: [0, 1] }, { duration: 0.7, ease: 'easeInOut' }); }
+            else if (how === 'iris') { now0(layer, { opacity: 1, x: '0%' }); c = A(layer, { clipPath: ['circle(0% at 50% 47%)', 'circle(80% at 50% 47%)'] }, { duration: 0.85, ease: IN_OUT }); }
+            else if (how === 'slide') {
+                now0(layer, { opacity: 1, clipPath: full });
+                c = A(layer, { x: ['100%', '0%'] }, { type: 'spring', stiffness: 260, damping: 32 });
+                A(old, { x: ['0%', '-35%'] }, { duration: 0.45, ease: OUT });
+            } else if (how === 'whip') {
+                now0(layer, { opacity: 1, clipPath: full });
+                c = A(layer, { x: ['24%', '0%'], filter: ['blur(14px)', 'blur(0px)'] }, { duration: 0.25, ease: OUT });
+            }
+            after(c, () => { if (gen === cutGen) now0(old, { opacity: 0, x: '0%' }); });
+        }
+        function cut(t, kind, len, only, how) {
             const list = only ? [only] : pool;
             if (!list.length) return;
             if (!kind) kind = calm ? CALM_SHOTS[kindIdx++ % CALM_SHOTS.length] : style.shots[kindIdx++ % style.shots.length];
@@ -494,135 +383,210 @@
                 if (tall && FRAME_FOR[kind]) kind = FRAME_FOR[kind];
                 else if (kind === 'eyes' || kind === 'face') kind = 'push';
             }
-            const layer = shots[shotIdx = 1 - shotIdx];
-            const old = shots[1 - shotIdx];
-            // 🎞️ transição de cinema: só em planos simples (uma imagem), e nunca duas em menos de 2,5 s
-            if (trans && t - lastTransT > 2.5 && old.classList.contains('is-on')) {
-                const mode = nextTrans || (Math.random() < 0.22 ? transKind : null);
-                const imgs = old.querySelectorAll('img');
-                if (mode && imgs.length === 1 && old.querySelector('.op-cam')) {
-                    const dur = mode === 'estilhacar' ? 1.0 : mode === 'queimar' ? 1.15 : 1.25;
-                    if (trans.run(imgs[0], mode, fxColor, GRADE[styleKey] || [1, 1], Math.min(dur, Math.max(0.7, len * 0.95)))) lastTransT = t;
-                }
-            }
-            nextTrans = null;
-            layer.className = `op-shot k-${kind}`;
-            layer.style.setProperty('--d', `${Math.min(10, Math.max(1.1, len * 1.7)).toFixed(2)}s`);
-            layer.style.setProperty('--fx', `${main.x}%`);
-            layer.style.setProperty('--fy', `${tall && !main.known ? 30 : main.y}%`);
+            const layer = R.shots[shotIdx = 1 - shotIdx];
+            const old = R.shots[1 - shotIdx];
+            layer.className = `op-shot k-${kind} is-new`;
+            old.classList.remove('is-new');
+            const fy = tall && !main.known ? 30 : main.y;
             if (kind.startsWith('frame')) {
                 layer.style.setProperty('--ar', size ? String(size.w / size.h) : '0.7');
                 layer.innerHTML = '<div class="op-fill"><img alt=""></div><div class="op-cam"><img alt=""></div>';
                 layer.querySelectorAll('img').forEach(img => { img.src = main.src; });
             } else if (kind === 'split') {
                 const picks = [0, 1, 2].map(i => list[(imgIdx + i) % list.length] || main);
-                layer.innerHTML = picks.map((p, i) => `<div class="op-panel" style="--i:${i}; --fx:${p.x}%; --fy:${p.y}%"><img alt=""></div>`).join('');
+                layer.innerHTML = picks.map(p => `<div class="op-panel"><img alt="" style="object-position:${p.x}% ${p.y}%"></div>`).join('');
                 layer.querySelectorAll('img').forEach((img, i) => { img.src = picks[i].src; });
             } else {
-                layer.innerHTML = '<div class="op-cam"><img alt=""></div>';
-                const cam = layer.firstChild, img = cam.firstChild;
-                img.src = main.src;
-                if (AIM[kind]) {
-                    const zoom = AIM[kind];
-                    layer.style.setProperty('--zf', String(zoom));
-                    const go = () => aim(cam, img, main, zoom);
-                    if (img.complete) go(); else img.addEventListener('load', go, { once: true });
-                }
+                layer.innerHTML = `<div class="op-cam"><img alt="" style="object-position:${main.x}% ${fy}%; transform-origin:${main.x}% ${fy}%"></div>`;
+                layer.querySelector('img').src = main.src;
             }
-            void layer.offsetWidth;
-            layer.classList.add('is-on');
-            if (!calm && kind !== 'split' && kind !== 'slam' && !kind.startsWith('frame') && Math.random() < 0.25) layer.classList.add('in-whip');
-            old.classList.remove('is-on');
+            const dur = Math.min(10, Math.max(1.1, len * 1.7));
+            camera(layer, kind, dur, main);
+            // como entra: na carga é corte seco; fora dela, o jeito do estilo (às vezes um chicote)
+            let way = how || nextHow || (t >= 0 && inBuild ? 'cut' : style.cut);
+            if (!how && !nextHow && way !== 'cut' && kind !== 'split' && Math.random() < 0.2) way = 'whip';
+            nextHow = null;
+            enter(layer, old, kind === 'split' ? 'cut' : way);
             cutT = t;
-            if (!calm) {
-                if (styleKey === 'heroi' && (kind === 'slam' || kind === 'frameC')) flash(0.3);
-                if (styleKey === 'vilao' || styleKey === 'calamidade') pulse('is-glitch', 260);
-                if (styleKey === 'calamidade' && Math.random() < 0.3) pulse('is-shake', 300);
-            }
+            if (!realBeat) kick(0.03);
+        }
+        let inBuild = false;
+        // a imagem "respira" na batida
+        function kick(power) { if (!calm) A(R.stage, { scale: [1 + power, 1] }, { duration: 0.45, ease: OUT }); }
+        // tremor
+        function shake(target, strength = 12) {
+            if (calm) return;
+            A(target, { x: [0, -strength, strength * 0.8, -strength * 0.5, strength * 0.3, 0] }, { duration: 0.42, ease: 'linear' });
         }
         // flash nunca mais de ~3 vezes por segundo (seguro para quem é sensível a luz piscando)
         let lastFlash = -1e9;
         function flash(power, color) {
             if (calm || !power) return;
-            const now = performance.now();
-            if (now - lastFlash < 340) return;
-            lastFlash = now;
-            const f = $('.op-flash');
-            f.style.setProperty('--flash', power);
-            f.style.background = color || '#fff';
-            f.classList.remove('is-on'); void f.offsetWidth; f.classList.add('is-on');
+            const n = performance.now();
+            if (n - lastFlash < 340) return;
+            lastFlash = n;
+            R.flash.style.background = color || '#fff';
+            A(R.flash, { opacity: [power, 0] }, { duration: 0.4, ease: 'easeOut' });
         }
-        function impact() {
-            if (calm) return;
-            const f = $('.op-impact');
-            f.classList.remove('is-on'); void f.offsetWidth; f.classList.add('is-on');
-            lastFlash = performance.now();
-        }
-        const pulses = {};
-        function pulse(cls, ms) {
-            el.classList.add(cls);
-            clearTimeout(pulses[cls]);
-            pulses[cls] = setTimeout(() => el.classList.remove(cls), ms);
+        let barState = '';
+        function bars(state) {
+            if (state === barState) return;
+            barState = state;
+            A(R.bars, { height: BARS[state] }, { duration: state === 'open' ? 0.9 : 0.6, ease: IN_OUT });
         }
 
         // ---------- relógio (segue a música quando ela está tocando) ----------
         let startPerf = performance.now(), lastPerf = startPerf, lastT = 0, synced = false, skipAt = null;
-        function clock(now) {
-            if (skipAt !== null) return finalAt + (now - skipAt) / 1000;
+        function clock(n) {
+            if (skipAt !== null) return finalAt + (n - skipAt) / 1000;
             const mt = o.getTime ? o.getTime() : null;
             if (mt !== null && mt !== undefined && Number.isFinite(mt) && (synced || (mt > -0.3 && mt < 6))) {
-                synced = true; lastT = Math.max(0, mt); lastPerf = now;
-                waitEl.hidden = true;
+                synced = true; lastT = Math.max(0, mt); lastPerf = n;
+                R.wait.hidden = true;
                 return lastT;
             }
-            if (o.hasMusic && !synced && now - startPerf < 4000) {
-                waitEl.hidden = now - startPerf < 700;
-                lastPerf = now;
+            if (o.hasMusic && !synced && n - startPerf < 4000) {
+                R.wait.hidden = n - startPerf < 700;
+                lastPerf = n;
                 return 0;
             }
-            waitEl.hidden = true;
-            lastT += (now - lastPerf) / 1000; lastPerf = now;
+            R.wait.hidden = true;
+            lastT += (n - lastPerf) / 1000; lastPerf = n;
             return lastT;
         }
 
         // ---------- estados ----------
-        const done = {};
-        function once(key, fn) { if (!done[key]) { done[key] = true; fn(); } }
-        let lineOn = -1, creditOn = -1, transformed = false, powerAnim = null;
+        let done = {};
+        const once = (key, fn) => { if (!done[key]) { done[key] = true; fn(); } };
+        let lineOn = -1, creditOn = -1, transformed = false, lastBeat = null, dimOn = false;
         function becomeForm() {
             transformed = true;
             pool = formShots;
             imgIdx = -1;
             el.style.setProperty('--op-color', o.form.color || o.color);
         }
+        const hide = node => { if (node) A(node, { opacity: 0 }, { duration: 0.25 }); };
 
-        function frame(now) {
+        // ---- cada momento, animado pelo Motion ----
+        function intro() {
+            A(R.intro.querySelector('.op-beam'), { scaleX: [0, 1], opacity: [0, 1] }, { duration: 1.1, ease: IN_OUT });
+            rise(R.intro.querySelector('.op-kicker'), 0.55, 0.018, { stiffness: 300, damping: 30 });
+            rise(R.intro.querySelector('.op-title'), 1.3, 0.045);
+            A(R.intro.querySelector('.op-sub'), { opacity: [0, 1], y: [14, 0] }, { duration: 0.8, delay: 2.2, ease: OUT });
+        }
+        function introOut() {
+            sink(R.intro.querySelector('.op-title'));
+            sink(R.intro.querySelector('.op-kicker'), 0.005);
+            A([R.intro.querySelector('.op-beam'), R.intro.querySelector('.op-sub')].filter(Boolean), { opacity: 0, scaleX: 0.4 }, { duration: 0.3, ease: IN });
+        }
+        function showLine(l) {
+            R.line.dataset.layout = l.layout;
+            R.line.innerHTML = (l.layout === 'left' || l.layout === 'right' ? '<span class="op-line-bar"></span>' : '') + wordsHtml(l.text);
+            now0(R.line, { opacity: 1 });
+            A(R.line.querySelector('.op-line-bar'), { scaleX: [0, 1] }, { duration: 0.5, ease: IN_OUT });
+            A([...R.line.querySelectorAll('.op-wd')], { y: ['110%', '0%'], opacity: [0, 1] }, { type: 'spring', stiffness: 240, damping: 24, delay: M.stagger(0.07) });
+        }
+        function lineOut() {
+            A([...R.line.querySelectorAll('.op-wd')], { y: ['0%', '-110%'], opacity: 0 }, { duration: 0.32, ease: IN, delay: M.stagger(0.03) });
+            A(R.line.querySelector('.op-line-bar'), { scaleX: 0 }, { duration: 0.3, ease: IN });
+        }
+        function showCredit(c) {
+            R.credit.firstChild.textContent = c.role;
+            R.credit.lastChild.textContent = c.text;
+            A(R.credit, { opacity: [0, 1], y: [12, 0] }, { duration: 0.55, ease: OUT });
+        }
+        function ultIn() {
+            // uma placa da cor do personagem atravessa a tela, e o nome do golpe bate com mola
+            now0(R.ult, { opacity: 1 });
+            R.ult.style.visibility = 'visible';
+            const slab = A(R.slab, { x: ['-101%', '0%'] }, { duration: 0.3, ease: IN_OUT });
+            after(slab, () => A(R.slab, { x: ['0%', '101%'] }, { duration: 0.35, ease: IN_OUT, delay: 0.08 }));
+            rise(R.ult.querySelector('.op-ult-kicker'), 0.4, 0.02, { stiffness: 320, damping: 28 });
+            A(chars(R.ult.querySelector('.op-ult-name')), { scale: [2.4, 1], opacity: [0, 1] }, { type: 'spring', stiffness: 480, damping: 22, delay: M.stagger(0.03, { startDelay: 0.45 }) });
+            A(R.ult.querySelector('.op-ult-slash'), { scaleX: [0, 1] }, { duration: 0.5, delay: 0.85, ease: IN_OUT });
+            setTimeout(() => shake(R.stage, 14), 450);
+            flash(0.5);
+        }
+        function ultOut() {
+            const c = A(R.ult, { opacity: [1, 0], scale: [1, 1.06] }, { duration: 0.35, ease: IN });
+            after(c, () => { R.ult.style.visibility = 'hidden'; });
+        }
+        function tfIn() {
+            // a cor da forma se abre do centro em círculo, cobre a tela e revela a forma nova por baixo
+            R.tf.style.visibility = 'visible';
+            now0(R.tf, { opacity: 1 });
+            const iris = A(R.iris, { clipPath: ['circle(0% at 50% 47%)', 'circle(80% at 50% 47%)'], opacity: [1, 1] }, { duration: 0.6, ease: IN_OUT });
+            after(iris, () => A(R.iris, { opacity: [1, 0] }, { duration: 0.7, delay: 0.25, ease: 'easeOut' }));
+            rise(R.tf.querySelector('.op-tf-kicker'), 0.35, 0.02, { stiffness: 300, damping: 28 });
+            rise(R.tf.querySelector('.op-tf-name'), 0.5, 0.045, { stiffness: 340, damping: 20 });
+            A(R.tf.querySelector('.op-tf-rank'), { opacity: [0, 1], y: [16, 0] }, { duration: 0.5, delay: 1, ease: OUT });
+            setTimeout(() => shake(R.stage, 10), 600);
+        }
+        function tfOut() {
+            sink(R.tf.querySelector('.op-tf-name'));
+            sink(R.tf.querySelector('.op-tf-kicker'), 0.006);
+            const c = A(R.tf.querySelector('.op-tf-rank') || R.tf, { opacity: 0 }, { duration: 0.3 });
+            after(c, () => { R.tf.style.visibility = 'hidden'; });
+        }
+        function finalIn() {
+            // o filme desfoca no fundo e o pôster se monta peça por peça
+            A(R.stage, { filter: ['blur(0px) brightness(1)', 'blur(16px) brightness(0.55)'] }, { duration: 0.9, ease: OUT });
+            R.final.style.visibility = 'visible';
+            A(R.final, { opacity: [0, 1] }, { duration: 0.5 });
+            const art = R.final.querySelector('.op-final-art');
+            A(art, { clipPath: ['inset(100% 0% 0% 0% round 18px)', 'inset(0% 0% 0% 0% round 18px)'], y: [40, 0], opacity: [1, 1] }, { duration: 0.9, delay: 0.15, ease: OUT });
+            A(art.querySelector('img'), { scale: [1.3, 1.04] }, { duration: 2.2, delay: 0.15, ease: OUT });
+            rise(R.final.querySelector('.op-final-label'), 0.35, 0.012, { stiffness: 300, damping: 30 });
+            rise(R.final.querySelector('.op-name'), 0.5, 0.035);
+            A(R.final.querySelector('.op-final-rule'), { scaleX: [0, 1] }, { duration: 0.7, delay: 0.95, ease: IN_OUT });
+        }
+        function rankIn() {
+            const rank = R.final.querySelector('.op-rank');
+            A(rank, { scale: [3, 1], opacity: [0, 1] }, { type: 'spring', stiffness: 380, damping: 18 });
+            setTimeout(() => shake(R.final.querySelector('.op-final-info'), 8), 120);
+            flash(0.3, o.finale.rank.color);
+        }
+        function powerIn() {
+            const p = R.final.querySelector('.op-power'), b = p.querySelector('b');
+            A(p, { opacity: [0, 1], y: [10, 0] }, { duration: 0.4, ease: OUT });
+            if (!M) return;
+            const end = () => {
+                b.textContent = o.finale.rank.hidden ? '???' : String(o.finale.power);
+                A(b, { scale: [1.4, 1] }, { type: 'spring', stiffness: 520, damping: 12 });
+            };
+            if (calm) { end(); return; }
+            const c = o.finale.rank.hidden
+                ? track(M.animate(0, 1, { duration: 1.4, onUpdate: () => { b.textContent = String(Math.floor(Math.random() * 900 + 100)); } }))
+                : track(M.animate(0, Number(o.finale.power) || 0, { duration: 1.6, ease: OUT, onUpdate: v => { b.textContent = String(Math.round(v)); } }));
+            after(c, end);
+        }
+        function endIn() {
+            R.end.hidden = false;
+            $('.op-controls [data-op="skip"]').hidden = true;
+            A([...R.end.querySelectorAll('button')], { opacity: [0, 1], y: [18, 0] }, { type: 'spring', stiffness: 300, damping: 24, delay: M.stagger(0.08) });
+            R.end.querySelector('button').focus({ preventScroll: true });
+        }
+
+        function frame(n) {
             if (!active || active.el !== el) return;
-            const t = clock(now);
-            const dt = Math.min(0.1, (now - (frame.prev || now)) / 1000);
-            frame.prev = now;
+            const t = clock(n);
             const isFinal = t >= finalAt;
             const build = isFinal ? null : builds.find(b => t >= b.from && t < b.to);
-            const charge = build ? (t - build.from) / BUILD : 0;
             const inUlt = ultAt !== null && t >= ultAt && t < ultAt + ULT_LEN;
+            inBuild = Boolean(build);
 
-            // ---- abertura em preto: feixe de luz, "apresenta", título ----
-            setClass('is-intro', t < INTRO_END);
-            setClass('is-i1', t >= 0.05 && t < INTRO_END);
-            setClass('is-i2', t >= 0.7 && t < INTRO_END);
-            setClass('is-i3', t >= 1.35 && t < INTRO_END);
-            setClass('is-i4', t >= 2.3 && t < INTRO_END);
-            setClass('is-iout', t >= INTRO_END - 0.35 && t < INTRO_END);
-            if (t >= INTRO_END && !isFinal) once('introOut', () => { flash(0.75); burst = 1; forceKind = calm ? null : 'slam'; });
+            // ---- abertura em preto: linha de luz, "apresenta", título ----
+            if (t >= 0.05) once('intro', intro);
+            if (t >= INTRO_END - 0.4) once('introOut', introOut);
+            if (t >= INTRO_END) once('introGone', () => { R.intro.style.display = 'none'; if (!isFinal) { flash(0.6); forceKind = calm ? null : 'slam'; } });
 
             // ---- faixas de cinema ----
-            setVar('--bar', t < INTRO_END ? BARS.closed : isFinal ? BARS.open : (inUlt || build) ? BARS.wide : BARS.cine);
+            bars(t < INTRO_END ? 'closed' : isFinal ? 'open' : (inUlt || build) ? 'wide' : 'cine');
 
-            // ---- montagem: cortes na batida; na carga, cortes rápidos e planos fechados ----
+            // ---- montagem: cortes na batida; na carga, cortes secos e planos fechados ----
             if (inUlt) {
-                once('ultCut', () => { nextTrans = 'estilhacar'; lastTransT = -9; cut(t, calm ? 'push' : 'face', ULT_LEN); });
+                once('ultCut', () => cut(t, calm ? 'push' : 'face', ULT_LEN, null, 'cut'));
             } else if (t >= INTRO_END && !isFinal) {
-                if (ultAt !== null && t >= ultAt + ULT_LEN) once('afterUlt', () => { nextTrans = transKind; lastTransT = -9; });
                 const len = build ? fastLen : cutLen;
                 const key = (build ? 'b' : 'n') + Math.floor((t - first) / len);
                 // um plano nunca dura menos de 0,35 s (o corte forçado do título não vira um piscar)
@@ -634,121 +598,73 @@
                 }
             }
 
-            // ---- pulso da batida (a imagem "respira" com a música) ----
-            let kick = 0;
-            if (!calm) {
-                const since = t - cutT;
-                kick = since >= 0 ? Math.exp(-since * 7) * 0.8 : 0;
-                if (realBeat && t >= INTRO_END) {
-                    const bt = (t - first) / period;
-                    const fr = bt - Math.floor(bt);
-                    const down = ((Math.floor(bt) % 4) + 4) % 4 === 0;
-                    kick = Math.max(kick, Math.exp(-fr * period * 10) * (down ? 1 : 0.55));
-                }
-                if (build && !realBeat) kick = Math.max(kick, Math.exp(-((t - build.from) % 0.45) * 9) * (0.4 + charge));
+            // ---- batida e carga ----
+            if (realBeat && t >= INTRO_END && !isFinal) {
+                const bi = Math.floor((t - first) / period);
+                if (bi !== lastBeat) { lastBeat = bi; kick(((bi % 4) + 4) % 4 === 0 ? 0.04 : 0.018); }
             }
-            setVar('--kick', kick.toFixed(3));
-            setVar('--charge', charge.toFixed(2));
-
-            // ---- canvas ----
-            ctx.clearRect(0, 0, W, H);
-            drawParts(dt, now / 1000, build && !calm ? charge : 0);
-            const rayPower = calm ? 0 : inUlt ? 1 - 0.55 * ((t - ultAt) / ULT_LEN) : build ? charge * 0.75 : 0;
-            drawRays(now / 1000, rayPower, Boolean(build));
-            drawRings(dt);
+            if (build && !dimOn) { dimOn = true; A(R.dim, { opacity: [0, 0.5] }, { duration: BUILD * 0.9, ease: 'easeIn' }); }
+            if (!build && dimOn) { dimOn = false; A(R.dim, { opacity: 0 }, { duration: 0.25 }); }
 
             // ---- frases ----
             const li = lineTimes.findIndex(l => t >= l.at && t < l.at + LINE_LEN);
             if (li !== lineOn) {
                 lineOn = li;
-                lineEl.classList.remove('is-on', 'is-out');
-                if (li >= 0) {
-                    lineEl.dataset.layout = lineTimes[li].layout;
-                    lineEl.innerHTML = wordsHtml(lineTimes[li].text);
-                    void lineEl.offsetWidth;
-                    lineEl.classList.add('is-on');
-                } else lineEl.textContent = '';
+                if (li >= 0) showLine(lineTimes[li]); else now0(R.line, { opacity: 0 });
             }
-            if (li >= 0 && t > lineTimes[li].at + LINE_LEN - 0.4) lineEl.classList.add('is-out');
+            if (li >= 0 && t > lineTimes[li].at + LINE_LEN - 0.4) once('lineOut' + li, lineOut);
 
             // ---- créditos na faixa de baixo ----
             if (credits.length && t >= INTRO_END + 0.6 && !isFinal) {
-                const ci = Math.floor((t - INTRO_END - 0.6) / CREDIT_LEN) % credits.length;
-                if (ci !== creditOn) {
-                    creditOn = ci;
-                    creditEl.classList.remove('is-on');
-                    creditEl.firstChild.textContent = credits[ci].role;
-                    creditEl.lastChild.textContent = credits[ci].text;
-                    void creditEl.offsetWidth;
-                    creditEl.classList.add('is-on');
-                }
-            } else if (creditOn !== -1) { creditOn = -1; creditEl.classList.remove('is-on'); }
+                const since = t - INTRO_END - 0.6;
+                const ci = Math.floor(since / CREDIT_LEN) % credits.length;
+                const k = Math.floor(since / CREDIT_LEN);
+                if (k !== creditOn) { creditOn = k; showCredit(credits[ci]); }
+                if (since - k * CREDIT_LEN > CREDIT_LEN - 0.45) once('creditOut' + k, () => A(R.credit, { opacity: 0, y: -8 }, { duration: 0.3, ease: IN }));
+            } else if (creditOn !== -1) { creditOn = -1; hide(R.credit); }
 
-            // ---- golpe especial: impact frame, linhas de velocidade, nome gigante ----
-            setClass('is-ult', inUlt);
-            if (inUlt) once('ult', () => { impact(); burst = 1; ring(W / 2, H * 0.46, '#fff'); if (!calm) pulse('is-shake', 520); });
+            // ---- golpe especial ----
+            if (inUlt) once('ult', ultIn);
+            if (ultAt !== null && t >= ultAt + ULT_LEN - 0.35 && !isFinal) once('ultOut', ultOut);
 
             // ---- transformação ----
             if (hasForm && t >= transformAt && !transformed && !isFinal) {
                 becomeForm();
-                burst = 1;
-                forceKind = 'pull';
+                forceKind = calm ? null : 'pull';
+                nextHow = 'cut';
                 lastKey = '';
-                ring(W / 2, H * 0.46, o.form.color || o.color);
-                Codex.transformFx({
-                    name: o.form.name, kicker: o.name, color: o.form.color || o.color, rarity: o.form.rarity || '',
-                    image: formShots[0].src, emoji: o.emoji, rankFrom: o.form.rankFrom, rankTo: o.form.rankTo, quick: true
-                });
+                tfIn();
             }
+            if (hasForm && t >= transformAt + TF_LEN - 0.4 && !isFinal) once('tfOut', tfOut);
 
             // ---- final em pôster: nome, rank e poder ----
-            setClass('is-final', isFinal);
             if (isFinal) {
                 once('final', () => {
                     if (hasForm && !transformed) becomeForm();
-                    flash(0.85);
-                    burst = 1;
-                    lineEl.classList.remove('is-on', 'is-out');
-                    if (trans) trans.stop();
-                    if (finaleShot) cut(t, 'push', 6, finaleShot);
+                    // pulou no meio: tira o que estava na tela
+                    if (R.intro.style.display !== 'none') { R.intro.style.display = 'none'; }
+                    [R.ult, R.tf, R.line, R.slab, R.iris, R.dim].forEach(hide);
+                    flash(0.7);
+                    if (finaleShot) cut(t, 'push', 6, finaleShot, 'fade');
+                    finalIn();
                 });
-                if (t >= finalAt + 1.15) once('rank', () => {
-                    el.classList.add('is-rank');
-                    const b = $('.op-rank b').getBoundingClientRect();
-                    ring(b.left + b.width / 2, b.top + b.height / 2, o.finale.rank.color, Math.max(W, H) * 0.45);
-                    flash(0.35, o.finale.rank.color);
-                    if (!calm) pulse('is-shake', 380);
-                });
-                if (t >= finalAt + 1.6 && !powerAnim) powerAnim = now;
-                if (powerAnim) {
-                    const k = Math.min(1, (now - powerAnim) / 1600);
-                    if (o.finale.rank.hidden) powerEl.textContent = k < 1 ? String(Math.floor(Math.random() * 900 + 100)) : '???';
-                    else powerEl.textContent = String(Math.round(o.finale.power * (1 - Math.pow(1 - k, 3))));
-                }
-                if (t >= finalAt + 2.6) setClass('is-foot', true);
-                if (t >= finalAt + 4.8) once('end', () => {
-                    const end = $('.op-end');
-                    end.hidden = false;
-                    $('.op-controls [data-op="skip"]').hidden = true;
-                    end.querySelector('button').focus({ preventScroll: true });
-                });
+                if (t >= finalAt + 1.15) once('rank', rankIn);
+                if (t >= finalAt + 1.6) once('power', powerIn);
+                if (t >= finalAt + 2.6) once('foot', () => A(R.final.querySelector('.op-final-foot'), { opacity: [0, 1], y: [10, 0] }, { duration: 0.8, ease: OUT }));
+                if (t >= finalAt + 4.8) once('end', endIn);
             }
             requestAnimationFrame(frame);
         }
 
         function reset() {
-            Object.keys(done).forEach(k => delete done[k]);
-            el.classList.remove('is-final', 'is-rank', 'is-ult', 'is-foot');
-            $('.op-end').hidden = true;
-            $('.op-controls [data-op="skip"]').hidden = false;
-            pool = firstPool;
-            imgIdx = -1; kindIdx = 0; lastKey = ''; cutT = -9; forceKind = null;
-            lineOn = -1; creditOn = -1; transformed = false; powerAnim = null; rings = [];
-            shots.forEach(s => { s.className = 'op-shot'; s.innerHTML = ''; });
-            if (trans) trans.stop();
-            nextTrans = null; lastTransT = -9;
+            stopAll();
+            done = {};
+            el.innerHTML = html();
+            grab();
             el.style.setProperty('--op-color', o.color || '#4ecdc4');
-            powerEl.textContent = '0';
+            pool = firstPool;
+            shotIdx = 0; imgIdx = -1; kindIdx = 0; lastKey = ''; cutT = -9; forceKind = null; nextHow = null; cutGen++;
+            lineOn = -1; creditOn = -1; transformed = false; lastBeat = null; dimOn = false; barState = '';
             startPerf = lastPerf = performance.now(); lastT = 0; synced = false; skipAt = null;
         }
 
@@ -757,10 +673,11 @@
             active = null;
             window.removeEventListener('resize', fit);
             window.removeEventListener('keydown', onKey, true);
-            if (trans) trans.destroy();
             document.documentElement.classList.remove('op-open');
-            el.classList.add('is-leaving');
-            setTimeout(() => el.remove(), calm ? 0 : 260);
+            el.style.pointerEvents = 'none';
+            stopAll();
+            const c = M && !calm ? M.animate(el, { opacity: 0 }, { duration: 0.25 }) : null;
+            after(c, () => el.remove());
             if (o.onClose) o.onClose();
             if (o.returnFocus && o.returnFocus.isConnected) o.returnFocus.focus({ preventScroll: true });
         }
@@ -788,8 +705,14 @@
         active = { el, close };
         $('[data-op="skip"]').focus({ preventScroll: true });
         const all = [...baseShots, ...formShots, finaleShot].filter(Boolean).map(s => s.src);
-        preload([...new Set(all)].slice(0, 14), 2200).then(() => {
-            if (active && active.el === el) { startPerf = lastPerf = performance.now(); requestAnimationFrame(frame); }
+        const motion = Codex.loadMotion ? Codex.loadMotion().catch(() => null) : Promise.resolve(window.Motion || null);
+        Promise.all([preload([...new Set(all)].slice(0, 14), 2200), motion]).then(([, m]) => {
+            M = m && m.animate ? m : NO_MOTION;
+            if (active && active.el === el) {
+                if (!calm) M.animate(el, { opacity: [0, 1] }, { duration: 0.35 });
+                startPerf = lastPerf = performance.now();
+                requestAnimationFrame(frame);
+            }
         });
         return active;
     }
