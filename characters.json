@@ -398,8 +398,14 @@
           "magic": 95,
           "stamina": 82
         },
+        "uniqueValues": {
+          "Instabilidade": 92,
+          "Manipulação": 95,
+          "Rastreamento": 97
+        },
         "image": "./images/vespera-mxcdlhmx-f1.jpg",
         "aura": "#0e000b",
+        "rank": "SS",
         "theme": {
           "youtube": "https://www.youtube.com/watch?v=hkij4LvACZ0"
         },
@@ -424,6 +430,8 @@
           }
         ],
         "opening": {
+          "transformAt": 10,
+          "rankAt": 105,
           "lines": [
             "MEDO E TERROR FOI OQ RESTOU",
             "Coitados"
@@ -439,6 +447,11 @@
           "intelligence": 100,
           "magic": 100,
           "stamina": 77
+        },
+        "uniqueValues": {
+          "Instabilidade": 100,
+          "Manipulação": 100,
+          "Rastreamento": 100
         },
         "image": "./images/vespera-mxcdlhmx-f2.jpg",
         "aura": "#0d0021",
@@ -463,6 +476,8 @@
           }
         ],
         "opening": {
+          "transformAt": 10,
+          "rankAt": 105,
           "lines": [
             "Sinta a calamidade"
           ]
@@ -483,6 +498,32 @@
       {
         "src": "./images/vespera-mxcdlhmx-g4.jpg"
       }
-    ]
+    ],
+    "uniqueStats": [
+      {
+        "name": "Instabilidade",
+        "value": 85,
+        "emoji": "🌪️",
+        "category": "Cósmico"
+      },
+      {
+        "name": "Manipulação",
+        "value": 83,
+        "emoji": "🎭",
+        "category": "Mente"
+      },
+      {
+        "name": "Rastreamento",
+        "value": 80,
+        "emoji": "🗺️",
+        "category": "Outros"
+      }
+    ],
+    "profile": {
+      "classe": "Calamidade",
+      "situacao": "Vivo",
+      "alinhamento": "Vilão",
+      "escala": "Galáxia"
+    }
   }
 ]
