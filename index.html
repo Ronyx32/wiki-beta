@@ -441,12 +441,14 @@
             document.getElementById('clearSearch').hidden = !document.getElementById('searchInput').value;
 
             if (filtered.length === 0) {
+                galleryRects = null;
                 grid.style.display = 'none';
                 grid.innerHTML = '';
                 document.getElementById('noResults').style.display = 'block';
                 return;
             }
 
+            galleryBefore();
             grid.style.display = 'grid';
             document.getElementById('noResults').style.display = 'none';
 
@@ -481,6 +483,7 @@
                 </article>
             `).join('');
             setupPopOuts(filtered);
+            galleryAfter();
         }
 
         // 🖼️ Personagem saindo da moldura: só para quem tem o contorno marcado no editor
@@ -503,6 +506,172 @@
                 if (img.complete && img.naturalWidth) go();
                 else img.addEventListener('load', go, { once: true });
             });
+        }
+
+        // 🎞️ Motion (vendor/motion.js): galeria viva, card que vira ficha, atributos com mola e números que explodem.
+        // Sem o Motion (ou com "reduzir movimento") tudo continua funcionando do jeito de antes.
+        const MO = () => (Codex.motionNow ? Codex.motionNow() : null);
+        if (Codex.loadMotion) (window.requestIdleCallback || (f => setTimeout(f, 200)))(() => Codex.loadMotion().then(() => {
+            // a galeria pode ter aparecido antes do Motion chegar: liga a mola do mouse nela
+            const grid = document.getElementById('characterGrid');
+            if (MO() && grid && !grid.classList.contains('is-motion')) wireGallery([...grid.querySelectorAll('.character-card[data-id]')], false);
+        }).catch(() => {}));
+
+        // ✨ Galeria viva -------------------------------------------------------
+        var galleryRects = null;
+        function galleryBefore() {
+            const grid = document.getElementById('characterGrid');
+            galleryRects = null;
+            if (!MO() || grid.style.display === 'none') return;
+            const cards = [...grid.querySelectorAll('.character-card[data-id]')];
+            if (cards.length) galleryRects = new Map(cards.map(c => [c.dataset.id, { el: c, r: c.getBoundingClientRect() }]));
+        }
+        function galleryAfter() {
+            const M = MO();
+            if (!M) { galleryRects = null; return; }
+            const grid = document.getElementById('characterGrid');
+            const before = galleryRects;
+            galleryRects = null;
+            const cards = [...grid.querySelectorAll('.character-card[data-id]')];
+            let k = 0;
+            if (before) {
+                cards.forEach(card => {
+                    card.style.animation = 'none';
+                    const old = before.get(card.dataset.id);
+                    if (old) {
+                        before.delete(card.dataset.id);
+                        const r = card.getBoundingClientRect();
+                        const dx = old.r.left - r.left, dy = old.r.top - r.top;
+                        if (Math.abs(dx) + Math.abs(dy) > 1) M.animate(card, { x: [dx, 0], y: [dy, 0] }, { type: 'spring', stiffness: 260, damping: 26 });
+                    } else {
+                        M.animate(card, { opacity: [0, 1], scale: [0.85, 1] }, { type: 'spring', stiffness: 300, damping: 20, delay: 0.06 + (k++) * 0.04 });
+                    }
+                });
+                // os que saíram do filtro encolhem e somem no lugar onde estavam
+                before.forEach(({ el, r }) => {
+                    if (r.bottom < 0 || r.top > innerHeight) return;
+                    el.style.cssText += `;position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;z-index:5;pointer-events:none;animation:none`;
+                    document.body.appendChild(el);
+                    Promise.resolve(M.animate(el, { opacity: [1, 0], scale: [1, 0.8] }, { duration: 0.28 })).catch(() => {}).then(() => el.remove());
+                });
+            }
+            wireGallery(cards, !before);
+        }
+        let galBatchT = 0, galBatchN = 0;
+        function wireGallery(cards, entrance) {
+            const M = MO();
+            if (!M) return;
+            const grid = document.getElementById('characterGrid');
+            grid.classList.add('is-motion');
+            cards.forEach(card => {
+                if (entrance) {
+                    // entra em cascata quando aparece na tela, e os números sobem contando
+                    card.style.animation = 'none';
+                    card.style.opacity = '0';
+                    M.inView(card, () => {
+                        if (card._shown) return;
+                        card._shown = true;
+                        const now = performance.now();
+                        if (now - galBatchT > 150) { galBatchT = now; galBatchN = 0; }
+                        const d = (galBatchN++) * 0.07;
+                        M.animate(card, { opacity: [0, 1], y: [44, 0], scale: [0.94, 1] }, { type: 'spring', stiffness: 220, damping: 20, delay: d });
+                        card.querySelectorAll('.stat-value').forEach((s, i) => {
+                            const v = Number(s.textContent);
+                            Codex.countUp(s, v, { delay: d + 0.12 + i * 0.05, punch: v >= 90, sparks: v >= 95, color: getComputedStyle(card).getPropertyValue('--rarity-color') });
+                        });
+                    }, { amount: 0.12 });
+                }
+                // sobe com mola ao passar o mouse
+                M.hover(card, el => {
+                    M.animate(el, { y: -8, scale: 1.02 }, { type: 'spring', stiffness: 400, damping: 18 });
+                    return () => M.animate(el, { y: 0, scale: 1 }, { type: 'spring', stiffness: 300, damping: 15 });
+                });
+            });
+        }
+
+        // 🃏 Card que vira ficha -------------------------------------------------
+        // a ficha nasce do card (cresce do lugar dele) e a foto voa do card até o retrato; ao fechar, volta
+        const visibleCard = id => {
+            const card = document.querySelector(`#characterGrid .character-card[data-id="${id}"]`);
+            if (!card) return null;
+            const r = card.getBoundingClientRect();
+            return r.width && r.bottom > 0 && r.top < innerHeight ? card : null;
+        };
+        function flyPhoto(M, src, fromEl, toEl, fromRadius, toRadius, onLand) {
+            const a = fromEl.getBoundingClientRect(), b = toEl.getBoundingClientRect();
+            if (!src || !a.width || !b.width) { onLand(); return; }
+            const g = document.createElement('img');
+            g.className = 'morph-ghost';
+            g.alt = '';
+            g.src = src;
+            g.style.objectPosition = getComputedStyle(fromEl).objectPosition;
+            Object.assign(g.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px', borderRadius: fromRadius });
+            document.body.appendChild(g);
+            const anim = M.animate(g, { left: b.left + 'px', top: b.top + 'px', width: b.width + 'px', height: b.height + 'px', borderRadius: toRadius }, { type: 'spring', stiffness: 220, damping: 25 });
+            Promise.resolve(anim).catch(() => {}).then(() => {
+                onLand();
+                Promise.resolve(M.animate(g, { opacity: 0 }, { duration: 0.18 })).catch(() => {}).then(() => g.remove());
+            });
+        }
+        function morphOpen(id) {
+            const M = MO();
+            const card = M && visibleCard(id);
+            if (!card) return;
+            const content = document.getElementById('modalContent');
+            const portrait = document.getElementById('modalImage');
+            content.style.animation = 'none';
+            const r0 = card.getBoundingClientRect(), r1 = content.getBoundingClientRect();
+            const s = Math.max(0.15, Math.min(1, r0.width / r1.width));
+            M.animate(content, {
+                x: [r0.left + r0.width / 2 - (r1.left + r1.width / 2), 0],
+                y: [r0.top + r0.height / 2 - (r1.top + r1.height / 2), 0],
+                scale: [s, 1], opacity: [0, 1]
+            }, { type: 'spring', stiffness: 230, damping: 25, opacity: { duration: 0.22 } });
+            const from = card.querySelector('.character-image img');
+            const to = portrait.querySelector('img') || portrait;
+            if (from && from.currentSrc) {
+                portrait.style.opacity = '0';
+                card.style.visibility = 'hidden';
+                flyPhoto(M, from.currentSrc, from, portrait, '19px 19px 0 0', getComputedStyle(portrait).borderTopLeftRadius, () => {
+                    portrait.style.opacity = '';
+                    card.style.visibility = '';
+                });
+            }
+        }
+        // devolve true se vai animar (e chama done no fim)
+        function morphClose(done) {
+            const M = MO();
+            const card = M && currentCharacter && visibleCard(currentCharacter.id);
+            if (!card) return false;
+            const modal = document.getElementById('characterModal');
+            const content = document.getElementById('modalContent');
+            const portrait = document.getElementById('modalImage');
+            const r0 = card.getBoundingClientRect(), r1 = content.getBoundingClientRect();
+            const s = Math.max(0.15, Math.min(1, r0.width / r1.width));
+            const pimg = portrait.querySelector('img');
+            const cimg = card.querySelector('.character-image img');
+            if (pimg && cimg && pimg.currentSrc) {
+                card.style.visibility = 'hidden';
+                flyPhoto(M, pimg.currentSrc, portrait, cimg, getComputedStyle(portrait).borderTopLeftRadius, '19px 19px 0 0', () => { card.style.visibility = ''; });
+                portrait.style.opacity = '0';
+            }
+            const a = M.animate(content, {
+                x: r0.left + r0.width / 2 - (r1.left + r1.width / 2),
+                y: r0.top + r0.height / 2 - (r1.top + r1.height / 2),
+                scale: s, opacity: 0
+            }, { duration: 0.32, ease: [0.4, 0, 0.9, 0.6] });
+            M.animate(modal, { opacity: 0 }, { duration: 0.3 });
+            let ended = false;
+            const end = () => {
+                if (ended) return;
+                ended = true;
+                done();
+                ['transform', 'opacity'].forEach(p => { content.style[p] = ''; modal.style[p] = ''; });
+                portrait.style.opacity = '';
+            };
+            Promise.resolve(a).catch(() => {}).then(end);
+            setTimeout(end, 700);
+            return true;
         }
 
         function updateResultsInfo(count, isFiltered) {
@@ -612,7 +781,14 @@
             const rank = Codex.rankOf(view.stats, uniq, view.rank);
             const rankEl = document.getElementById('modalRank');
             rankEl.style.setProperty('--rank-color', rank.color);
-            rankEl.innerHTML = `<b>${rank.rank}</b> Rank · Poder <b>${Codex.powerText(view.stats, uniq, view.rank)}</b>`;
+            const pw = Codex.powerText(view.stats, uniq, view.rank);
+            rankEl.innerHTML = `<b>${rank.rank}</b> Rank · Poder <b class="rank-power">${pw}</b>`;
+            // 🔢 o poder sobe contando (de onde estava, ao transformar) e solta faíscas se for alto
+            if (/^\d+$/.test(pw) && Codex.countUp) {
+                const n = Number(pw);
+                Codex.countUp(rankEl.querySelector('.rank-power'), n, { from: Number(rankEl.dataset.power) || 0, delay: 0.15, sparks: n >= 700, color: rank.color });
+                rankEl.dataset.power = String(n);
+            }
         }
 
         function openCharacter(id) {
@@ -625,6 +801,8 @@
 
             const modal = document.getElementById('characterModal');
             const content = document.getElementById('modalContent');
+            const wasOpen = modal.classList.contains('active');
+            document.getElementById('modalRank').dataset.power = '';
 
             // Se já está numa ficha (clicou numa relação), mantém o foco de volta para o cartão original
             if (!modal.classList.contains('active')) lastFocusedElement = document.activeElement;
@@ -651,6 +829,7 @@
             activateTab('stats');
 
             document.querySelector('#characterModal .close-btn').focus({ preventScroll: true });
+            if (!wasOpen) morphOpen(currentCharacter.id);
             Codex.rarityFx(content, currentView().rarity);
             try { history.replaceState(null, '', `#p/${currentCharacter.id}`); } catch {}
         }
@@ -758,6 +937,14 @@
         }
 
         function tweenRadar(from, to) {
+            const M = MO();
+            const mix = e => { const mid = {}; Object.keys(to).forEach(k => { mid[k] = Math.max(0, (from[k] || 0) + ((to[k] || 0) - (from[k] || 0)) * e); }); return mid; };
+            if (M) {
+                if (tweenRadar.anim) try { tweenRadar.anim.stop(); } catch {}
+                tweenRadar.anim = M.animate(0, 1, { type: 'spring', stiffness: 150, damping: 11, onUpdate: e => drawRadarChart(mix(e)) });
+                Promise.resolve(tweenRadar.anim).catch(() => {}).then(() => drawRadarChart(to));
+                return;
+            }
             const start = performance.now();
             const duration = 700;
             const step = now => {
@@ -1366,9 +1553,17 @@
                 </a>`).join('');
         }
 
+        let closingMorph = false;
         function closeModal() {
             const modal = document.getElementById('characterModal');
+            if (!modal.classList.contains('active') || closingMorph) return;
+            if (morphClose(() => { closingMorph = false; finishCloseModal(); })) { closingMorph = true; return; }
+            finishCloseModal();
+        }
+        function finishCloseModal() {
+            const modal = document.getElementById('characterModal');
             if (!modal.classList.contains('active')) return;
+            document.getElementById('modalContent').style.animation = '';
             modal.classList.remove('active');
             modal.setAttribute('aria-hidden', 'true');
             document.body.classList.remove('modal-open');
@@ -1397,7 +1592,9 @@
 
             if (tabName === 'stats') {
                 requestAnimationFrame(() => {
-                    drawRadarChart();
+                    // 🕸️ com o Motion, o radar abre do centro com elasticidade
+                    if (MO()) { const zero = {}; Object.keys(currentView().stats).forEach(k => { zero[k] = 0; }); tweenRadar(zero, currentView().stats); }
+                    else drawRadarChart();
                     animateStatBars();
                 });
             }
@@ -1417,7 +1614,7 @@
                 return `
                 <div class="stat-detailed">
                     <div class="stat-detailed-label">${STAT_LABELS[key] || key}</div>
-                    <div class="stat-detailed-value">${value}${delta}</div>
+                    <div class="stat-detailed-value"><span class="stat-num">${value}</span>${delta}</div>
                     <div class="stat-bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${value}" aria-label="${escapeHtml(RADAR_LABELS[key] || key)}">
                         <div class="stat-bar-fill" data-value="${Math.max(0, Math.min(100, value))}"></div>
                     </div>
@@ -1485,7 +1682,7 @@
                 return `
                 <div class="stat-detailed">
                     <div class="stat-detailed-label"><span aria-hidden="true">${escapeHtml(emoji)}</span> ${escapeHtml(name)}</div>
-                    <div class="stat-detailed-value">${value}</div>
+                    <div class="stat-detailed-value"><span class="stat-num">${value}</span></div>
                     <div class="stat-bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${value}" aria-label="${escapeHtml(name)}">
                         <div class="stat-bar-fill" data-value="${value}"></div>
                     </div>
@@ -1511,6 +1708,11 @@
                 }).join('');
             }
             requestAnimationFrame(() => requestAnimationFrame(() => {
+                if (MO()) {
+                    Codex.springBars([...grid.querySelectorAll('.stat-bar-fill')]);
+                    grid.querySelectorAll('.stat-num').forEach((n, i) => Codex.countUp(n, Number(n.textContent), { delay: i * 0.04, punch: Number(n.textContent) >= 90 }));
+                    return;
+                }
                 grid.querySelectorAll('.stat-bar-fill').forEach(bar => { bar.style.width = bar.dataset.value + '%'; });
             }));
         }
@@ -1529,6 +1731,16 @@
 
         function animateStatBars(fromStats) {
             const keys = Object.keys(currentView().stats);
+            if (MO()) {
+                // 📊 barras com mola e números contando (de onde estavam, ao transformar)
+                const color = viewColor(currentView());
+                Codex.springBars([...document.querySelectorAll('#statsDetailed .stat-bar-fill')], keys.map(k => fromStats ? fromStats[k] : 0));
+                document.querySelectorAll('#statsDetailed .stat-num').forEach((n, i) => {
+                    const v = Number(n.textContent);
+                    Codex.countUp(n, v, { from: fromStats ? Number(fromStats[keys[i]]) || 0 : 0, delay: i * 0.045, punch: v >= 80, sparks: v >= 90, color });
+                });
+                return;
+            }
             document.querySelectorAll('#statsDetailed .stat-bar-fill').forEach((bar, i) => {
                 bar.style.width = fromStats ? Math.max(0, Math.min(100, fromStats[keys[i]] || 0)) + '%' : '0%';
             });
@@ -2624,6 +2836,7 @@
             console.log('📊 Personagens carregados:', characters.length);
             document.getElementById('heroCount').innerHTML =
                 `<strong>${characters.length}</strong> ${characters.length === 1 ? 'personagem catalogado' : 'personagens catalogados'}`;
+            if (Codex.loadMotion) Codex.loadMotion().then(() => Codex.countUp(document.querySelector('#heroCount strong'), characters.length, { delay: 0.3 })).catch(() => {});
             renderCharacters();
             renderShowcase();
             world = await worldPromise;

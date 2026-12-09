@@ -559,11 +559,26 @@
             raf = requestAnimationFrame(draw);
 
             const timers = [];
+            // 🎞️ com o Motion, o auge vira uma linha do tempo só: dá para pular sem deixar pedaço para trás
+            const mo = motionNow();
+            const anims = [];
+            if (mo) el.classList.add('is-mo');
             const peak = () => {
                 if (peaked) return;
                 peaked = true;
                 el.classList.add('is-peak');
                 shockT = performance.now();
+                if (mo) {
+                    const q = s => el.querySelector(s);
+                    const sp = (t, k, opt) => { if (t && (!Array.isArray(t) || t.length)) anims.push(mo.animate(t, k, opt)); };
+                    sp(q('.tfx-avatar'), { scale: [0.5, 1] }, { type: 'spring', stiffness: 380, damping: 9 });
+                    sp(q('.tfx-ring'), { scale: [0.6, 7], opacity: [1, 0] }, { duration: 0.9, ease: [0.1, 0.7, 0.3, 1] });
+                    sp(q('.tfx-flash'), { opacity: [0.95, 0] }, { duration: 0.55, ease: 'easeOut' });
+                    q('.tfx-title').style.opacity = '1';
+                    sp(q('.tfx-kicker'), { opacity: [0, 1], y: [-14, 0] }, { duration: 0.4, delay: 0.05 });
+                    sp(splitLetters(q('.tfx-name')), { opacity: [0, 1], y: [48, 0], scale: [1.9, 1] }, { type: 'spring', stiffness: 420, damping: 15, delay: mo.stagger(0.035, { startDelay: 0.08 }) });
+                    sp([q('.tfx-rank'), q('.tfx-unlock')].filter(Boolean), { opacity: [0, 1], y: [16, 0] }, { duration: 0.45, delay: mo.stagger(0.12, { startDelay: 0.4 }) });
+                }
                 if (navigator.vibrate) navigator.vibrate(o.quick ? 20 : o.perfect ? [60, 30, 120] : [30, 40, 60]);
                 try { if (o.onPeak) o.onPeak(); } catch (err) { console.error(err); }
             };
@@ -576,6 +591,13 @@
                 resolve();
             };
             const out = delay => timers.push(setTimeout(() => {
+                if (mo) {
+                    // pular/terminar: tudo vai para o quadro final e a tela some junto
+                    anims.forEach(a => { try { a.complete(); } catch {} });
+                    done(mo.animate(el, { opacity: 0 }, { duration: 0.35 })).then(finish);
+                    timers.push(setTimeout(finish, 700));
+                    return;
+                }
                 el.classList.add('is-out');
                 timers.push(setTimeout(finish, 380));
             }, delay));
@@ -1094,6 +1116,78 @@
         return motionPromise;
     }
 
+    // ===== 🎞️ Ajudantes do Motion (usados pelas páginas) =====
+    // Só animam se o Motion já carregou e a pessoa não pediu "reduzir movimento"; senão mostram o valor final.
+    function motionNow() { return !reducedMotion.matches && window.Motion && window.Motion.animate ? window.Motion : null; }
+    const done = a => Promise.resolve(a).catch(() => {});
+
+    // 🔢 número que sobe contando e dá um "soco" no final (com faíscas se for alto)
+    function countUp(el, to, o = {}) {
+        if (!el) return;
+        const target = Number(to);
+        if (!Number.isFinite(target)) return;
+        const M = motionNow();
+        if (el._cxCount) { try { el._cxCount.stop(); } catch {} el._cxCount = null; }
+        const show = v => { el.textContent = String(Math.round(v)); };
+        const from = Number.isFinite(Number(o.from)) ? Number(o.from) : 0;
+        if (!M || from === target) { show(target); return; }
+        el.classList.add('cx-num');
+        show(from);
+        const a = M.animate(from, target, { duration: o.duration || Math.min(1.3, 0.45 + Math.abs(target - from) / 900), delay: o.delay || 0, ease: [0.16, 1, 0.3, 1], onUpdate: show });
+        el._cxCount = a;
+        done(a).then(() => {
+            if (el._cxCount !== a) return;
+            el._cxCount = null;
+            show(target);
+            if (o.punch !== false) M.animate(el, { scale: [1.35, 1] }, { type: 'spring', stiffness: 520, damping: 11 });
+            if (o.sparks) sparkBurst(el, o.color);
+        });
+    }
+
+    // ✨ faíscas saindo de um elemento
+    function sparkBurst(el, color, n = 12) {
+        const M = motionNow();
+        if (!M || !el) return;
+        const r = el.getBoundingClientRect();
+        if (!r.width) return;
+        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        for (let i = 0; i < n; i++) {
+            const s = document.createElement('span');
+            s.className = 'cx-spark';
+            s.style.left = cx + 'px';
+            s.style.top = cy + 'px';
+            if (color) s.style.setProperty('--spark', color);
+            document.body.appendChild(s);
+            const a = Math.random() * Math.PI * 2, d = 24 + Math.random() * 48;
+            done(M.animate(s, { x: [0, Math.cos(a) * d], y: [0, Math.sin(a) * d - 12], scale: [1, 0], opacity: [1, 0] }, { duration: 0.5 + Math.random() * 0.35, ease: [0.2, 0.8, 0.3, 1] })).then(() => s.remove());
+        }
+    }
+
+    // ✂️ quebra um texto em letras (cada palavra fica inteira na linha); o texto real continua para leitores de tela
+    function splitLetters(el) {
+        if (!el) return [];
+        if (!el.dataset.split) {
+            const text = el.textContent;
+            el.dataset.split = '1';
+            el.innerHTML = `<span class="sr-only">${escapeHtml(text)}</span>` + text.split(/(\s+)/).map(w => /^\s+$/.test(w) ? ' '
+                : w ? `<span class="cx-w" aria-hidden="true">${[...w].map(c => `<span class="cx-ch">${escapeHtml(c)}</span>`).join('')}</span>` : '').join('');
+        }
+        return [...el.querySelectorAll('.cx-ch')];
+    }
+
+    // 📊 barras que enchem com mola (passam do ponto e voltam); from = valores de antes (0 a 100)
+    function springBars(bars, from = []) {
+        const M = motionNow();
+        bars.forEach((bar, i) => {
+            const v = Math.max(0, Math.min(100, Number(bar.dataset.value) || 0));
+            if (!M) { bar.style.width = v + '%'; return; }
+            bar.classList.add('cx-spring-bar');
+            bar.style.width = v + '%';
+            const f = v ? Math.max(0, Math.min(1.6, (Number(from[i]) || 0) / v)) : 1;
+            M.animate(bar, { scaleX: [f, 1] }, { type: 'spring', stiffness: 170, damping: 10, delay: i * 0.045 });
+        });
+    }
+
     window.Codex = {
         RARITIES, RARITY_ORDER, WORLD_TYPES, STATS, RANKS, SPECIAL_RANKS, CARD_BACKS,
         reducedMotion,
@@ -1101,7 +1195,7 @@
         emptyWorld, normalizeWorld, loadJSON, loadWorld,
         typeOf, findEntity, characterLinks, charactersLinkedTo,
         entityUrl, characterUrl,
-        renderNav, rarityFx, transformFx, skyTint, loadMotion, OCULAR_PATTERNS, ocularPattern, ocularIcon, heatWarp, prepareShock, shockwave, warpOk,
+        renderNav, rarityFx, transformFx, skyTint, loadMotion, motionNow, countUp, sparkBurst, splitLetters, springBars, OCULAR_PATTERNS, ocularPattern, ocularIcon, heatWarp, prepareShock, shockwave, warpOk,
         powerOf, rankOf, rankByKey, powerText, uniqueStatsFor, mainAbility, thumbFor, hdFor, tinyFor, focusXY, focusOf, photoZoom
     };
 
