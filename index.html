@@ -987,7 +987,7 @@
                 if (!st || st.tl || !st.wrap) return;
                 const { wrap, cx, cy, box } = st;
                 const corners = [...wrap.querySelectorAll('.chg-corner')];
-                const seq = [[wrap.querySelector('.chg-dim'), { opacity: [0, 0.9] }, { duration: 1, at: 0, ease: 'easeIn' }]];
+                const seq = [[wrap.querySelector('.chg-dim'), { opacity: [0, 0.9] }, { duration: 1, at: 0, ease: 'linear' }]];
                 // a mira: cada canto sai do canto da tela e fecha no canto do retrato
                 const ends = [[box.left - 14, box.top - 14], [box.right - 12, box.top - 14], [box.left - 14, box.bottom - 12], [box.right - 12, box.bottom - 12]];
                 const starts = [[14, 14], [innerWidth - 40, 14], [14, innerHeight - 40], [innerWidth - 40, innerHeight - 40]];
