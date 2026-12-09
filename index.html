@@ -529,15 +529,18 @@
 
         // ✨ Retrato vivo (portrait-fx.js): partículas, energia, olhos, vento, profundidade e névoa
         let portraitFx = null, portraitTilt = null, auraFx = null, heatFx = null;
-        function stopPortraitFx() {
+        // keepGL: troca de forma/personagem reaproveita a aura e o calor (WebGL) em vez de recriar
+        function stopPortraitFx(keepGL) {
             if (portraitFx) portraitFx.stop();
             if (portraitTilt) portraitTilt.stop();
+            portraitFx = portraitTilt = null;
+            if (keepGL) return;
             if (auraFx) auraFx.stop();
             if (heatFx) heatFx.stop();
-            portraitFx = portraitTilt = auraFx = heatFx = null;
+            auraFx = heatFx = null;
         }
         function startPortraitFx(view) {
-            stopPortraitFx();
+            stopPortraitFx(true);
             if (!Codex.livePortrait) return;
             const host = document.getElementById('modalImage');
             // 🪟 retrato inclina em 3D com o mouse ou o celular (todos os personagens com imagem)
@@ -556,14 +559,17 @@
                 beat: view.theme && Number(view.theme.bpm) > 0 ? themeBeat : null
             });
             // 🔥 aura em WebGL atrás do retrato, no jeito do elemento
-            if (Codex.auraGL) auraFx = Codex.auraGL(host, { color: viewColor(view), element: view.element, beat: view.theme && Number(view.theme.bpm) > 0 ? themeBeat : null });
-            // 🔥 calor: o retrato ondula ao carregar e ao transformar
-            if (Codex.heatWarp) heatFx = Codex.heatWarp(host, view.element);
+            const beat = view.theme && Number(view.theme.bpm) > 0 ? themeBeat : null;
+            if (auraFx && auraFx.retint) auraFx.retint(viewColor(view), view.element, beat);
+            else if (Codex.auraGL) auraFx = Codex.auraGL(host, { color: viewColor(view), element: view.element, beat });
+            // 🔥 calor (WebGL): o retrato ondula ao carregar e ao transformar
+            if (heatFx && heatFx.retint) heatFx.retint(view.element, viewColor(view));
+            else if (Codex.heatGL) heatFx = Codex.heatGL(host, view.element, viewColor(view));
         }
 
         function applyHeader(view) {
             const content = document.getElementById('modalContent');
-            if (Codex.skyTint) Codex.skyTint(viewColor(view)); // ðŸŒŒ o cÃ©u do site ganha a cor do personagem
+            if (Codex.skyTint) Codex.skyTint(viewColor(view)); // 🌌 o céu do site ganha a cor do personagem
             // 🎬 numa forma, o botão toca a abertura da própria forma
             const opBtn = document.getElementById('openingBtn');
             if (opBtn) {
@@ -677,11 +683,30 @@
                 currentFormIndex = index;
                 compareStats = prevView.stats;
                 const view = currentView();
+                const who = currentCharacter;
                 applyHeader(view);
                 renderFormsBar();
+                if (animate) {
+                    // o resto da ficha (atributos, habilidades, música, galeria) é refeito em pedaços,
+                    // enquanto o efeito de transformação ainda cobre a tela
+                    const steps = [renderStats, renderAbilities, () => syncFormMedia(prevView, view), () => finish(view)];
+                    const next = () => {
+                        if (currentCharacter !== who || currentFormIndex !== index) return;
+                        steps.shift()();
+                        if (steps.length) setTimeout(next, 40);
+                    };
+                    setTimeout(next, 120);
+                    if (portraitFx) portraitFx.burst();
+                    if (auraFx) auraFx.burst();
+                    if (heatFx) heatFx.burst();
+                    return;
+                }
                 renderStats();
                 renderAbilities();
                 syncFormMedia(prevView, view);
+                finish(view);
+            };
+            const finish = view => {
                 const content = document.getElementById('modalContent');
                 const statsVisible = document.getElementById('statsTab').classList.contains('active');
                 if (animate && !Codex.reducedMotion.matches) {
@@ -690,9 +715,6 @@
                     void avatar.offsetWidth;
                     avatar.classList.add('is-transforming');
                     setTimeout(() => avatar.classList.remove('is-transforming'), 950);
-                    if (portraitFx) portraitFx.burst();
-                    if (auraFx) auraFx.burst();
-                    if (heatFx) heatFx.burst();
                     Codex.rarityFx(content, view.rarity);
                     if (statsVisible) { animateStatBars(prevView.stats); tweenRadar(prevView.stats, view.stats); }
                 } else if (statsVisible) {
@@ -813,19 +835,25 @@
                 wrap.style.setProperty('--chg', color);
                 wrap.style.setProperty('--cx', st.cx + 'px');
                 wrap.style.setProperty('--cy', st.cy + 'px');
-                wrap.innerHTML = `<div class="chg-dim"></div><canvas class="chg-canvas"></canvas><svg class="chg-cracks" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${cracks(W, H)}</svg><p class="chg-perfect">⚡ PERFEITO</p>`;
+                // rachaduras: brilho feito com um traço largo por baixo (sem filtro drop-shadow, que era caro)
+                const crackPaths = cracks(W, H);
+                wrap.innerHTML = `<div class="chg-dim"></div><canvas class="chg-canvas"></canvas><svg class="chg-cracks" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><g class="chg-crack-glow">${crackPaths}</g><g class="chg-crack-core">${crackPaths}</g></svg><p class="chg-perfect">⚡ PERFEITO</p>`;
                 document.body.appendChild(wrap);
                 const cv = wrap.querySelector('canvas');
-                cv.width = W * dpr; cv.height = H * dpr;
+                // faíscas não precisam de nitidez: 1 pixel por pixel de tela (4x menos trabalho no celular)
+                cv.width = W; cv.height = H;
                 st.ctx = cv.getContext('2d');
-                st.ctx.scale(dpr, dpr);
                 st.svg = wrap.querySelector('svg');
+                st.dim = wrap.querySelector('.chg-dim');
+                st.head = document.querySelector('#modalContent .modal-header');
+                if (st.head) st.head.style.willChange = 'transform';
+                st.frame = 0; st.crack = -1; st.dimV = -1;
             }
             function drawSparks(k, full, now) {
                 const { ctx, W, H } = st;
                 const dt = Math.min(50, now - st.last) / 16.7;
                 st.last = now;
-                const n = Math.random() < k * 1.6 ? Math.ceil(k * 3 + (full ? 3 : 0)) : 0;
+                const n = st.sparks.length > 140 ? 0 : Math.random() < k * 1.6 ? Math.ceil(k * 3 + (full ? 3 : 0)) : 0;
                 for (let i = 0; i < n; i++) {
                     const rock = Math.random() < 0.35;
                     st.sparks.push({
@@ -865,11 +893,15 @@
             function update(k, full, now) {
                 if (!st) return;
                 const content = document.getElementById('modalContent');
-                content.style.setProperty('--charge', k.toFixed(3));
                 if (auraFx) auraFx.charge(k + (full ? 0.3 : 0), st.color);
-                if (heatFx) heatFx.set(k > 0.15 ? k * 0.9 + (full ? 0.4 : 0) : 0, `brightness(${(1 + k * 0.3).toFixed(2)}) saturate(${(1 + k * 0.5).toFixed(2)})`);
-                content.classList.toggle('is-charge-2', k > 0.3);
-                content.classList.toggle('is-charge-3', k > 0.7);
+                if (heatFx) heatFx.set(k > 0.15 ? k * 0.9 + (full ? 0.4 : 0) : 0);
+                // classes só mudam quando passam do ponto (mexer nelas a cada quadro refaz o estilo da ficha toda)
+                const lvl = k > 0.7 ? 3 : k > 0.3 ? 2 : 1;
+                if (lvl !== st.lvl) {
+                    st.lvl = lvl;
+                    content.classList.toggle('is-charge-2', lvl >= 2);
+                    content.classList.toggle('is-charge-3', lvl >= 3);
+                }
                 // 🔉 silêncio antes da tempestade: a música abaixa
                 if (st.vol0 !== null && now - st.volAt > 120) {
                     st.volAt = now;
@@ -882,12 +914,15 @@
                     // 👁️ os olhos mostram o olho da próxima forma
                     if (st.spoiler && !st.spoiled) { st.spoiled = true; renderEyeSpots(currentView(), st.spoiler); }
                 }
-                const head = document.querySelector('#modalContent .modal-header');
+                // tremor a 30 por segundo (fica mais "pesado" e custa metade)
+                st.frame++;
                 const amp = k < 0.3 ? k * 2 : k < 0.7 ? 0.6 + (k - 0.3) * 8 : 3.8 + (k - 0.7) * 14 + (full ? 3 : 0);
-                if (head) head.style.translate = `${((Math.random() - 0.5) * amp).toFixed(1)}px ${((Math.random() - 0.5) * amp).toFixed(1)}px`;
-                st.wrap.style.setProperty('--k', k.toFixed(3));
-                st.svg.style.strokeDashoffset = (1 - Math.max(0, (k - 0.68) / 0.32)).toFixed(3);
-                st.wrap.classList.toggle('is-full', full);
+                if (st.head && st.frame % 2 === 0) st.head.style.transform = `translate3d(${((Math.random() - 0.5) * amp).toFixed(1)}px, ${((Math.random() - 0.5) * amp).toFixed(1)}px, 0)`;
+                const dimV = Math.round(k * 90) / 100;
+                if (dimV !== st.dimV) { st.dimV = dimV; st.dim.style.opacity = dimV; }
+                const crack = Math.round((1 - Math.max(0, (k - 0.68) / 0.32)) * 50) / 50;
+                if (crack !== st.crack) { st.crack = crack; st.svg.style.strokeDashoffset = crack; }
+                if (st.full !== full) { st.full = full; st.wrap.classList.toggle('is-full', full); }
                 drawSparks(k, full, now);
             }
             function stop(kind) {
@@ -898,7 +933,7 @@
                 content.classList.remove('is-charging', 'is-charge-2', 'is-charge-3');
                 content.style.removeProperty('--charge');
                 const head = document.querySelector('#modalContent .modal-header');
-                if (head) head.style.translate = '';
+                if (head) { head.style.transform = ''; head.style.willChange = ''; }
                 if (auraFx) auraFx.charge(0);
                 if (heatFx) heatFx.set(0);
                 if (s.vol0 !== null) { try { activeThemePlayer().setVolume(s.vol0); } catch {} }
@@ -1119,7 +1154,7 @@
         }
         document.getElementById('ocularBtn').addEventListener('click', playOcular);
 
-        // ðŸŒŒ passar o mouse (ou focar) num personagem da galeria tinge o cÃ©u com a cor dele
+        // 🌌 passar o mouse (ou focar) num personagem da galeria tinge o céu com a cor dele
         (() => {
             const grid = document.getElementById('characterGrid');
             if (!grid || !Codex.skyTint) return;

@@ -493,9 +493,9 @@
             // Partículas: convergem até o auge e explodem para fora depois
             const canvas = el.querySelector('canvas');
             const ctx = canvas.getContext('2d');
-            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
             const W = window.innerWidth, H = window.innerHeight;
-            canvas.width = W * dpr; canvas.height = H * dpr;
+            canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
             ctx.scale(dpr, dpr);
             const cx = W / 2, cy = H * 0.42;
             const far = Math.hypot(W, H) * 0.6;
@@ -508,9 +508,10 @@
                 const a = Math.random() * Math.PI * 2, v = 3 + Math.random() * 9;
                 return { x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0, max: 40 + Math.random() * 40, size: 1 + Math.random() * 2.6, c: cols[Math.floor(Math.random() * 3)] };
             });
-            // 🌊 onda de choque: o mapa é preparado logo no começo (fora do auge, para não travar)
-            let shock = null;
-            if (!o.quick) setTimeout(() => { shock = prepareShock(W, H, cx, cy); }, 30);
+            // 🌊 onda de choque: anéis desenhados no próprio canvas, com as cores separadas
+            // (vermelho por fora, ciano por dentro). Antes era um filtro SVG que travava ~200 ms.
+            let shockT = 0;
+            const shockMax = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) * 1.1;
             const t0 = performance.now();
             let peaked = false, ended = false, raf = 0;
             const draw = now => {
@@ -528,6 +529,23 @@
                         ctx.beginPath(); ctx.arc(x, y, p.size, 0, 7); ctx.fill();
                     });
                 } else {
+                    if (shockT && !o.quick) {
+                        const p = (now - shockT) / (o.perfect ? 760 : 620);
+                        if (p < 1) {
+                            const R = (1 - Math.pow(1 - p, 3)) * shockMax;
+                            const lw = (1 - p) * (o.perfect ? 34 : 24);
+                            ctx.globalAlpha = 1 - p;
+                            [['#ff2d55', lw * 0.55], ['#2de1ff', -lw * 0.55], ['#ffffff', 0]].forEach(([c, off], i) => {
+                                ctx.strokeStyle = c;
+                                ctx.lineWidth = i === 2 ? lw * 0.45 : lw * 0.8;
+                                ctx.beginPath(); ctx.arc(cx, cy, Math.max(1, R + off), 0, 7); ctx.stroke();
+                            });
+                            ctx.globalAlpha = (1 - p) * 0.35;
+                            ctx.strokeStyle = o.color;
+                            ctx.lineWidth = lw * 4;
+                            ctx.beginPath(); ctx.arc(cx, cy, Math.max(1, R * 0.82), 0, 7); ctx.stroke();
+                        }
+                    }
                     burst.forEach(p => {
                         if (p.life > p.max) return;
                         p.life++; p.x += p.vx; p.y += p.vy; p.vx *= 0.97; p.vy *= 0.97;
@@ -545,7 +563,7 @@
                 if (peaked) return;
                 peaked = true;
                 el.classList.add('is-peak');
-                if (shock) shockwave(el, shock, o.perfect ? 1.5 : 1);
+                shockT = performance.now();
                 if (navigator.vibrate) navigator.vibrate(o.quick ? 20 : o.perfect ? [60, 30, 120] : [30, 40, 60]);
                 try { if (o.onPeak) o.onPeak(); } catch (err) { console.error(err); }
             };
@@ -782,8 +800,8 @@
     // névoa colorida que respira devagar e, de vez em quando, uma estrela cadente.
     // As estrelas são as mesmas em todas as páginas, então a troca de página não "pisca".
     // Com "reduzir movimento" o céu é desenhado uma vez só, parado.
-    // ðŸŒŒ VersÃ£o 3D (WebGL): vocÃª voa devagar por um campo de estrelas de verdade (as perto passam mais rÃ¡pido),
-    // a rolagem e o mouse/celular mexem a cÃ¢mera, e a nebulosa Ã© fumaÃ§a viva que pode ganhar a cor do personagem.
+    // 🌌 Versão 3D (WebGL): você voa devagar por um campo de estrelas de verdade (as perto passam mais rápido),
+    // a rolagem e o mouse/celular mexem a câmera, e a nebulosa é fumaça viva que pode ganhar a cor do personagem.
     const skyTintState = { target: null, set: null };
     function skyTint(color) {
         skyTintState.target = color || null;
@@ -813,7 +831,7 @@
         const quad = gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER, quad);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-        // as estrelas sÃ£o as mesmas em todas as pÃ¡ginas (mesma semente)
+        // as estrelas são as mesmas em todas as páginas (mesma semente)
         let seed = 20261206;
         const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
         const COUNT = window.innerWidth < 700 ? 420 : 900;

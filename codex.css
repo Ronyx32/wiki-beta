@@ -3430,9 +3430,11 @@ html.op-open { overflow: hidden; }
 /* ⚡ Carregar a transformação (segurar o botão) */
 #ocularBtn[hidden] { display: none; }
 .chg { position: fixed; inset: 0; z-index: 1160; pointer-events: none; --k: 0; }
-.chg-dim { position: absolute; inset: 0; background: radial-gradient(circle at var(--cx) var(--cy), transparent 0 90px, rgba(2, 2, 10, 0.92) 48%); opacity: calc(var(--k) * 0.9); }
+.chg-dim { position: absolute; inset: 0; background: radial-gradient(circle at var(--cx) var(--cy), transparent 0 90px, rgba(2, 2, 10, 0.92) 48%); opacity: 0; will-change: opacity; }
 .chg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.chg-cracks { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; filter: drop-shadow(0 0 3px var(--chg)) drop-shadow(0 0 9px var(--chg)); }
+.chg-cracks { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.chg-crack-core { stroke: #fff; stroke-width: 2.2; }
+.chg-crack-glow { stroke: var(--chg); stroke-width: 9; stroke-opacity: 0.45; }
 .chg.is-full .chg-cracks { animation: chgFlick 0.09s steps(2) infinite; }
 .chg.is-full::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 3px #ffe27a, inset 0 0 90px 14px rgba(255, 196, 0, 0.55); animation: chgFull 0.3s ease-out both; }
 .chg.is-release .chg-dim, .chg.is-release .chg-canvas, .chg.is-fizzle .chg-dim, .chg.is-fizzle .chg-canvas, .chg.is-gone > * { opacity: 0; transition: opacity 0.35s; }
@@ -3444,14 +3446,15 @@ html.op-open { overflow: hidden; }
 .chg.is-perfect::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at var(--cx) var(--cy), rgba(255, 244, 194, 0.95), rgba(255, 179, 0, 0.5) 35%, transparent 70%); animation: chgGold 0.6s ease-out forwards; }
 @keyframes chgPerfect { 0% { opacity: 0; transform: scale(2.4); } 18% { opacity: 1; transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: scale(1.06); } }
 @keyframes chgGold { from { opacity: 1; } to { opacity: 0; } }
-@keyframes chgShatter { 0% { opacity: 1; stroke-width: 2.2; } 30% { opacity: 1; stroke-width: 5; } 100% { opacity: 0; stroke-width: 1; } }
+@keyframes chgShatter { 0% { opacity: 1; transform: scale(1); } 30% { opacity: 1; transform: scale(1.015); } 100% { opacity: 0; transform: scale(1.04); } }
 @keyframes chgFlick { 50% { opacity: 0.55; } }
 @keyframes chgFull { from { opacity: 0; } to { opacity: 1; } }
 @keyframes chgPuff { from { opacity: 1; transform: scale(0.4); } to { opacity: 0; transform: scale(1.8); } }
-.modal-content.is-charging .modal-character-image {
-    box-shadow: 0 0 0 calc(1px + var(--charge, 0) * 3px) color-mix(in srgb, var(--chg, var(--rarity-color)) 70%, #fff), 0 0 calc(20px + var(--charge, 0) * 90px) calc(var(--charge, 0) * 22px) var(--chg, var(--rarity-color));
-    filter: brightness(calc(1 + var(--charge, 0) * 0.3)) saturate(calc(1 + var(--charge, 0) * 0.5));
-}
+/* brilho em degraus (a aura em WebGL faz o crescimento contínuo) */
+.modal-content.is-charging .modal-character-image { box-shadow: 0 0 0 2px color-mix(in srgb, var(--chg, var(--rarity-color)) 70%, #fff), 0 0 34px 4px var(--chg, var(--rarity-color)); transition: box-shadow 0.25s; }
+.modal-content.is-charge-3 .modal-character-image { box-shadow: 0 0 0 4px color-mix(in srgb, var(--chg, var(--rarity-color)) 60%, #fff), 0 0 80px 16px var(--chg, var(--rarity-color)); }
+.heat-gl { position: absolute; z-index: 1; pointer-events: none; display: none; }
+.heat-gl.is-on { display: block; }
 .modal-content.is-charge-2 #modalRank, .modal-content.is-charge-2 .stat-detailed-value { display: inline-block; animation: holdShake 0.1s linear infinite; }
 .modal-content.is-charge-3 .stat-bar-fill { filter: brightness(1.5) drop-shadow(0 0 6px var(--chg, var(--rarity-color))); }
 .transform-btn.is-full { background: linear-gradient(90deg, #ffe27a, #ffb300); color: #1a1200; box-shadow: 0 0 0 3px #fff4c2, 0 0 36px #ffb300; animation: holdShake 0.06s linear infinite; }

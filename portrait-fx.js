@@ -1035,8 +1035,33 @@
         const n = parseInt(m[1], 16);
         return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255];
     }
+    // Monta um programa WebGL sem travar a página: com KHR_parallel_shader_compile o navegador compila
+    // em outra linha de execução e a gente só confere quando ficou pronto (antes travava ~50-100 ms).
+    function glProgram(gl, vsSrc, fsSrc, tag) {
+        const ext = gl.getExtension('KHR_parallel_shader_compile');
+        const mk = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+        const vs = mk(gl.VERTEX_SHADER, vsSrc), fs = mk(gl.FRAGMENT_SHADER, fsSrc);
+        const prog = gl.createProgram();
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
+        gl.linkProgram(prog);
+        let state = 0; // 0 compilando · 1 pronto · -1 falhou
+        return {
+            prog,
+            ready() {
+                if (state) return state > 0;
+                if (ext && !gl.getProgramParameter(prog, ext.COMPLETION_STATUS_KHR)) return false;
+                if (gl.getProgramParameter(prog, gl.LINK_STATUS)) { state = 1; return true; }
+                console.warn(tag + ':', gl.getShaderInfoLog(vs) || '', gl.getShaderInfoLog(fs) || '', gl.getProgramInfoLog(prog) || '');
+                state = -1;
+                return false;
+            },
+            failed() { return state < 0; }
+        };
+    }
+
     function auraGL(host, opts = {}) {
-        const stub = { charge() {}, burst() {}, stop() {} };
+        const stub = { charge() {}, burst() {}, stop() {}, retint() {} };
         if (!host || !host.parentElement || reduced()) return stub;
         const cv = document.createElement('canvas');
         cv.className = 'aura-gl';
@@ -1044,32 +1069,22 @@
         let gl = null;
         try { gl = cv.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false, powerPreference: 'low-power' }); } catch {}
         if (!gl) return stub;
-        const sh = (type, src) => {
-            const s = gl.createShader(type);
-            gl.shaderSource(s, src);
-            gl.compileShader(s);
-            if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { console.warn('aura:', gl.getShaderInfoLog(s)); return null; }
-            return s;
-        };
-        const vs = sh(gl.VERTEX_SHADER, AURA_VS), fs = sh(gl.FRAGMENT_SHADER, AURA_FS);
-        if (!vs || !fs) return stub;
-        const prog = gl.createProgram();
-        gl.attachShader(prog, vs);
-        gl.attachShader(prog, fs);
-        gl.linkProgram(prog);
-        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return stub;
-        gl.useProgram(prog);
-        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-        const loc = gl.getAttribLocation(prog, 'a');
-        gl.enableVertexAttribArray(loc);
-        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-        const U = n => gl.getUniformLocation(prog, n);
-        const u = { res: U('uRes'), rect: U('uRect'), rad: U('uRadius'), time: U('uTime'), col: U('uColor'), pow: U('uPower'), kind: U('uKind'), scale: U('uScale') };
-        gl.uniform1f(u.kind, AURA_KIND[opts.element] || 0);
-        const base = hexRgb(opts.color);
-        const st = { raf: 0, stopped: false, t0: performance.now(), charge: 0, color2: base, burstT: -99, visible: true };
+        const P = glProgram(gl, AURA_VS, AURA_FS, 'aura');
+        let u = null, base = hexRgb(opts.color), kind = AURA_KIND[opts.element] || 0, beat = opts.beat || null;
+        const st = { raf: 0, stopped: false, t0: performance.now(), charge: 0, color2: base, burstT: -99, visible: true, size: null };
         host.parentElement.insertBefore(cv, host);
+        function init() {
+            gl.useProgram(P.prog);
+            gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+            const loc = gl.getAttribLocation(P.prog, 'a');
+            gl.enableVertexAttribArray(loc);
+            gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+            const U = n => gl.getUniformLocation(P.prog, n);
+            u = { res: U('uRes'), rect: U('uRect'), rad: U('uRadius'), time: U('uTime'), col: U('uColor'), pow: U('uPower'), kind: U('uKind'), scale: U('uScale') };
+            gl.uniform1f(u.kind, kind);
+            layout();
+        }
 
         function layout() {
             const w = host.offsetWidth, h = host.offsetHeight;
@@ -1081,8 +1096,9 @@
             cv.style.top = (host.offsetTop - top) + 'px';
             cv.style.width = W + 'px';
             cv.style.height = H + 'px';
-            cv.width = Math.round(W * s);
-            cv.height = Math.round(H * s);
+            const cw = Math.round(W * s), ch = Math.round(H * s);
+            if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+            if (!u) return;
             gl.viewport(0, 0, cv.width, cv.height);
             gl.uniform1f(u.scale, s);
             gl.uniform2f(u.res, W, H);
@@ -1099,11 +1115,16 @@
         function frame(now) {
             if (st.stopped) return;
             st.raf = requestAnimationFrame(frame);
+            if (!u) {
+                if (P.ready()) init();
+                else if (P.failed()) { api.stop(); }
+                return;
+            }
             if (!st.visible || document.hidden) return;
             const t = ((now - st.t0) / 1000) % 1000;
             let pw = 0.42 + 0.06 * Math.sin(t * 1.7);
-            if (opts.beat) {
-                const b = opts.beat();
+            if (beat) {
+                const b = beat();
                 if (b !== null && b !== undefined) pw += 0.22 * Math.pow(1 - (b - Math.floor(b)), 3);
             }
             pw += st.charge * 1.5;
@@ -1119,11 +1140,22 @@
         }
         st.raf = requestAnimationFrame(frame);
 
-        return {
+        const api = {
             // k: 0 a ~1,3 (carga do botão) · color: cor da próxima forma
             charge(k, color) { st.charge = Math.max(0, k || 0); if (color) st.color2 = hexRgb(color); },
             burst() { st.burstT = (performance.now() - st.t0) / 1000; },
+            // troca de forma/personagem: reaproveita o mesmo WebGL (nada de compilar de novo)
+            retint(color, element, beatFn) {
+                base = hexRgb(color);
+                st.color2 = base;
+                kind = AURA_KIND[element] || 0;
+                beat = beatFn || null;
+                if (u) gl.uniform1f(u.kind, kind);
+                if (cv.parentNode !== host.parentElement || cv.nextSibling !== host) host.parentElement.insertBefore(cv, host);
+                layout();
+            },
             stop() {
+                if (st.stopped) return;
                 st.stopped = true;
                 cancelAnimationFrame(st.raf);
                 if (ro) ro.disconnect();
@@ -1133,7 +1165,106 @@
                 cv.remove();
             }
         };
+        return api;
     }
 
-    Object.assign(Codex, { ELEMENTS, Mask, livePortrait, energyMap, popOut, tilt3d, segment, auraGL });
+    // 🔥 Calor no retrato em WebGL (antes era filtro SVG, que travava o celular):
+    // só desenha enquanto está carregando ou no estouro da transformação; parado, não gasta nada.
+    const HEAT_VS = 'attribute vec2 a; varying vec2 vUv; void main() { vUv = vec2(a.x * 0.5 + 0.5, 0.5 - a.y * 0.5); gl_Position = vec4(a, 0.0, 1.0); }';
+    const HEAT_FS = "precision mediump float;\nvarying vec2 vUv;\nuniform sampler2D uImg;\nuniform vec4 uCrop;\nuniform vec2 uFreq;\nuniform float uTime, uPow, uSpeed;\nuniform vec3 uColor;\nfloat hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\nfloat noise(vec2 p) {\n    vec2 i = floor(p), f = fract(p);\n    vec2 w = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), w.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), w.x), w.y);\n}\nvoid main() {\n    vec2 q = vUv * uFreq + vec2(0.0, uTime * uSpeed);\n    vec2 d = vec2(noise(q) - 0.5, noise(q * 1.7 + vec2(5.2, 1.3)) - 0.5) * uPow * 0.045;\n    vec2 uv = clamp(vUv + d, 0.001, 0.999);\n    vec2 base = uCrop.xy + uv * uCrop.zw;\n    float ca = uPow * 0.006 * uCrop.z;\n    vec3 c = vec3(texture2D(uImg, base + vec2(ca, 0.0)).r, texture2D(uImg, base).g, texture2D(uImg, base - vec2(ca, 0.0)).b);\n    float l = dot(c, vec3(0.299, 0.587, 0.114));\n    float k = min(1.0, uPow);\n    c = mix(vec3(l), c, 1.0 + k * 0.45) * (1.0 + k * 0.28);\n    float rim = smoothstep(0.35, 0.75, length((vUv - 0.5) * vec2(1.0, 0.8)));\n    c += uColor * rim * k * 0.35;\n    gl_FragColor = vec4(c, 1.0);\n}";
+    // [frequência x, frequência y, velocidade, força]
+    const HEAT_STYLE = { gelo: [26, 26, 0.6, 0.5], sombra: [3, 5, 0.5, 1.5], fogo: [6, 12, 1.8, 1.25], raio: [12, 18, 2.4, 1], cosmos: [4, 6, 0.4, 1], natureza: [5, 8, 0.8, 0.9] };
+    function heatGL(host, element, color) {
+        const stub = { set() {}, burst() {}, stop() {}, retint() {} };
+        if (!host || reduced()) return stub;
+        const cv = document.createElement('canvas');
+        cv.className = 'heat-gl';
+        cv.setAttribute('aria-hidden', 'true');
+        let gl = null;
+        try { gl = cv.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false, powerPreference: 'low-power' }); } catch {}
+        if (!gl) return stub;
+        const P = glProgram(gl, HEAT_VS, HEAT_FS, 'calor');
+        let u = null, style = HEAT_STYLE[element] || [8, 12, 1.2, 1], tint = hexRgb(color);
+        let power = 0, burstAt = -1e9, raf = 0, stopped = false, texSrc = '', t0 = performance.now(), tex = null;
+        function init() {
+            gl.useProgram(P.prog);
+            gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+            const loc = gl.getAttribLocation(P.prog, 'a');
+            gl.enableVertexAttribArray(loc);
+            gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+            const U = n => gl.getUniformLocation(P.prog, n);
+            u = { crop: U('uCrop'), freq: U('uFreq'), time: U('uTime'), pow: U('uPow'), speed: U('uSpeed'), color: U('uColor') };
+            gl.uniform1i(U('uImg'), 0);
+            tex = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        }
+        // a foto atual do retrato (o retrato é refeito a cada forma, então procura de novo)
+        function prepare() {
+            const img = host.querySelector('.portrait-open img');
+            if (!img || !img.complete || !img.naturalWidth) return false;
+            const btn = img.closest('.portrait-open');
+            if (cv.previousSibling !== btn) btn.after(cv);
+            const W = img.clientWidth, H = img.clientHeight;
+            if (!W || !H) return false;
+            const s = Math.min(1.5, window.devicePixelRatio || 1);
+            const cw = Math.round(W * s), ch = Math.round(H * s);
+            if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; gl.viewport(0, 0, cw, ch); }
+            cv.style.left = img.offsetLeft + 'px';
+            cv.style.top = img.offsetTop + 'px';
+            cv.style.width = W + 'px';
+            cv.style.height = H + 'px';
+            if (texSrc !== img.currentSrc) {
+                try { gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); } catch { return false; }
+                texSrc = img.currentSrc;
+            }
+            // recorte igual ao object-fit: cover + object-position da foto
+            const iw = img.naturalWidth, ih = img.naturalHeight, k = Math.max(W / iw, H / ih), vw = W / k, vh = H / k;
+            const pos = getComputedStyle(img).objectPosition.split(' ').map(x => x.endsWith('%') ? parseFloat(x) / 100 : 0.5);
+            gl.uniform4f(u.crop, (iw - vw) * (pos[0] ?? 0.5) / iw, (ih - vh) * (pos[1] ?? 0.5) / ih, vw / iw, vh / ih);
+            return true;
+        }
+        function tick(now) {
+            raf = 0;
+            if (stopped) return;
+            if (!u) {
+                if (P.ready()) init();
+                else if (P.failed()) return;
+                else { raf = requestAnimationFrame(tick); return; }
+            }
+            const bt = (now - burstAt) / 1000;
+            const p = Math.max(power, bt >= 0 && bt < 1.1 ? 1.6 * Math.pow(1 - bt / 1.1, 2) : 0);
+            if (p <= 0.01 || !prepare()) { cv.classList.remove('is-on'); cv.style.opacity = ''; return; }
+            cv.classList.add('is-on');
+            cv.style.opacity = Math.min(1, p * 3).toFixed(2);
+            gl.uniform2f(u.freq, style[0], style[1]);
+            gl.uniform1f(u.speed, style[2]);
+            gl.uniform1f(u.pow, p * style[3]);
+            gl.uniform1f(u.time, ((now - t0) / 1000) % 1000);
+            gl.uniform3f(u.color, tint[0], tint[1], tint[2]);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            raf = requestAnimationFrame(tick);
+        }
+        const kick = () => { if (!raf && !stopped) raf = requestAnimationFrame(tick); };
+        kick(); // já começa a compilar, para estar pronto quando segurar o botão
+        return {
+            // p: 0 a ~1,3 (carga)
+            set(p) { power = Math.max(0, p || 0); if (power > 0.01) kick(); },
+            burst() { burstAt = performance.now(); kick(); },
+            retint(el, col) { style = HEAT_STYLE[el] || [8, 12, 1.2, 1]; tint = hexRgb(col); texSrc = ''; },
+            stop() {
+                stopped = true;
+                if (raf) cancelAnimationFrame(raf);
+                const ext = gl.getExtension('WEBGL_lose_context');
+                if (ext) ext.loseContext();
+                cv.remove();
+            }
+        };
+    }
+
+    Object.assign(Codex, { ELEMENTS, Mask, livePortrait, energyMap, popOut, tilt3d, segment, auraGL, heatGL });
 })();
