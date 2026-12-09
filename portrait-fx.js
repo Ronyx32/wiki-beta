@@ -1250,14 +1250,28 @@
             raf = requestAnimationFrame(tick);
         }
         const kick = () => { if (!raf && !stopped) raf = requestAnimationFrame(tick); };
-        kick(); // já começa a compilar, para estar pronto quando segurar o botão
+        // sobe a foto para a placa de vídeo com a página parada, para o primeiro "segurar" não engasgar
+        let warmT = 0;
+        function warm() {
+            clearTimeout(warmT);
+            let tries = 0;
+            const go = () => {
+                if (stopped) return;
+                if (!u) { if (P.ready()) init(); else if (!P.failed() && ++tries < 30) warmT = setTimeout(go, 300); return; }
+                if (prepare()) return;
+                if (++tries < 30) warmT = setTimeout(go, 400);
+            };
+            warmT = setTimeout(() => (window.requestIdleCallback || (f => f()))(go, { timeout: 1500 }), 250);
+        }
+        warm();
         return {
             // p: 0 a ~1,3 (carga)
             set(p) { power = Math.max(0, p || 0); if (power > 0.01) kick(); },
             burst() { burstAt = performance.now(); kick(); },
-            retint(el, col) { style = HEAT_STYLE[el] || [8, 12, 1.2, 1]; tint = hexRgb(col); texSrc = ''; },
+            retint(el, col) { style = HEAT_STYLE[el] || [8, 12, 1.2, 1]; tint = hexRgb(col); texSrc = ''; warm(); },
             stop() {
                 stopped = true;
+                clearTimeout(warmT);
                 if (raf) cancelAnimationFrame(raf);
                 const ext = gl.getExtension('WEBGL_lose_context');
                 if (ext) ext.loseContext();
