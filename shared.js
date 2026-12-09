@@ -481,7 +481,7 @@ uniform sampler2D uImg;
 uniform vec4 uRect;
 uniform vec3 uCol;
 uniform vec2 uC;
-uniform float uLines, uInner, uInk, uSpin, uShock, uShockA, uImpact, uInvert, uZoom, uChroma, uIris, uFlash, uDim, uImgA, uAlpha;
+uniform float uLines, uInner, uInk, uSpin, uShock, uShockA, uImpact, uInvert, uZoom, uChroma, uIris, uFlash, uDim, uImgA, uAlpha, uThr;
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
@@ -525,7 +525,8 @@ void main() {
     float ia = o.a;
     if (uImpact > 0.001) {
         float l = dot(o.rgb, vec3(0.299, 0.587, 0.114)) / max(o.a, 0.001);
-        float m = ia > 0.01 ? mix(smoothstep(0.34, 0.44, l), 1.0 - smoothstep(0.34, 0.44, l), inv) : 0.0;
+        float b = smoothstep(uThr - 0.035, uThr + 0.035, l);
+        float m = ia > 0.01 ? mix(b, 1.0 - b, inv) : 0.0;
         vec3 mono = mix(vec3(0.02), mix(vec3(1.0), uCol, 0.15), m);
         o = mix(o, vec4(mono, 1.0), uImpact);
     }
@@ -599,7 +600,7 @@ void main() {
         gl.enableVertexAttribArray(aLoc);
         gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0);
         const U = {};
-        ['uRes', 'uT', 'uImg', 'uRect', 'uCol', 'uC', 'uLines', 'uInner', 'uInk', 'uSpin', 'uShock', 'uShockA', 'uImpact', 'uInvert', 'uZoom', 'uChroma', 'uIris', 'uFlash', 'uDim', 'uImgA', 'uAlpha']
+        ['uRes', 'uT', 'uImg', 'uRect', 'uCol', 'uC', 'uLines', 'uInner', 'uInk', 'uSpin', 'uShock', 'uShockA', 'uImpact', 'uInvert', 'uZoom', 'uChroma', 'uIris', 'uFlash', 'uDim', 'uImgA', 'uAlpha', 'uThr']
             .forEach(n => { U[n] = gl.getUniformLocation(prog, n); });
         gl.uniform1i(U.uImg, 0);
         // textura vazia até alguma imagem chegar
@@ -625,7 +626,19 @@ void main() {
                         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
                         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
                         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-                        res({ t, w: img.naturalWidth, h: img.naturalHeight });
+                        // o corte do preto e branco segue a própria imagem (arte escura ou clara dá o mesmo tanto de branco)
+                        let thr = 0.4;
+                        try {
+                            const c = document.createElement('canvas');
+                            c.width = c.height = 48;
+                            const g = c.getContext('2d', { willReadFrequently: true });
+                            g.drawImage(img, 0, 0, 48, 48);
+                            const d = g.getImageData(0, 0, 48, 48).data, L = [];
+                            for (let i = 0; i < d.length; i += 4) L.push((d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) / 255);
+                            L.sort((x, y) => x - y);
+                            thr = Math.min(0.85, Math.max(0.06, L[Math.floor(L.length * 0.6)]));
+                        } catch {}
+                        res({ t, w: img.naturalWidth, h: img.naturalHeight, thr });
                     } catch { res(null); } // imagem de outro site sem permissão: segue sem ela
                 };
                 img.onerror = () => res(null);
@@ -664,7 +677,7 @@ void main() {
             gl.uniform1f(U.uLines, u.lines); gl.uniform1f(U.uInner, u.inner); gl.uniform1f(U.uInk, u.ink); gl.uniform1f(U.uSpin, u.spin);
             gl.uniform1f(U.uShock, u.shock); gl.uniform1f(U.uShockA, u.shockA); gl.uniform1f(U.uImpact, u.impact); gl.uniform1f(U.uInvert, u.invert);
             gl.uniform1f(U.uZoom, u.zoom); gl.uniform1f(U.uChroma, u.chroma); gl.uniform1f(U.uIris, u.iris); gl.uniform1f(U.uFlash, u.flash);
-            gl.uniform1f(U.uDim, u.dim); gl.uniform1f(U.uImgA, cur ? u.img : 0); gl.uniform1f(U.uAlpha, Math.min(1, Math.max(0, u.alpha)));
+            gl.uniform1f(U.uDim, u.dim); gl.uniform1f(U.uImgA, cur ? u.img : 0); gl.uniform1f(U.uAlpha, Math.min(1, Math.max(0, u.alpha))); gl.uniform1f(U.uThr, cur ? cur.thr : 0.4);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
         }
         raf = requestAnimationFrame(draw);
