@@ -1542,6 +1542,33 @@
                         <p class="field-hint" style="margin: 0 0 14px;">Na ficha aparece o botão <b>👁️ Despertar olho</b>: a câmera vai até o olho, ele se abre, o padrão se desenha e gira. Se você marcou os olhos no retrato (ferramenta 👁️ Olhos da foto), dá pra tocar direto no olho, e depois do despertar ele fica aceso com o padrão. Cada forma pode ter um olho mais evoluído (na etapa das formas).</p>
                         <div id="ocularBase"></div>
                     </div>
+                    <div class="panel unique-panel">
+                        <h3 class="unique-title">🌑 Domínio <span class="opt">(opcional)</span></h3>
+                        <p class="field-hint" style="margin: 0 0 14px;">Na ficha aparece o botão <b>🌑 Expandir domínio</b>: a ficha é sugada para um redemoinho, o mundo do personagem se abre na tela inteira, o nome e a regra aparecem, e a ficha volta flutuando dentro do domínio até você desfazer.</p>
+                        <div class="two-cols">
+                            <div class="field-block">
+                                <label class="field-label" for="dm-name">Nome do domínio</label>
+                                <input type="text" id="dm-name" data-domain="name" maxlength="50" autocomplete="off" placeholder="Ex.: Santuário do Medo Eterno">
+                            </div>
+                            <div class="field-block">
+                                <label class="field-label" for="dm-kind">Mundo</label>
+                                <select id="dm-kind" data-domain="kind">
+                                    <option value="">Automático (pelo elemento)</option>
+                                    <option value="abismo">🌑 Abismo — redemoinho escuro</option>
+                                    <option value="cosmos">🌌 Cosmos — galáxia e estrelas</option>
+                                    <option value="inferno">🔥 Inferno — chamas e brasas</option>
+                                    <option value="nevasca">❄️ Nevasca — neve e névoa fria</option>
+                                    <option value="tempestade">⚡ Tempestade — nuvens e raios</option>
+                                    <option value="floresta">🍃 Floresta — névoa verde e esporos</option>
+                                    <option value="vazio">⬜ Vazio — branco infinito</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="field-block">
+                            <label class="field-label" for="dm-rule">Regra do domínio <span class="opt">(opcional)</span></label>
+                            <input type="text" id="dm-rule" data-domain="rule" maxlength="110" autocomplete="off" placeholder="Ex.: Aqui dentro, todo medo se torna real">
+                        </div>
+                    </div>
                 </section>
 
                 <!-- 9. Revisar -->
@@ -2050,7 +2077,7 @@
         }
 
         function characterToState(ch) {
-            const known = ['id', 'name', 'rarity', 'image', 'imageFocus', 'element', 'eyes', 'ocular', 'windMask', 'cutMask', 'emoji', 'stats', 'uniqueStats', 'rank', 'opening', 'profile', 'story', 'relationships', 'abilities', 'theme', 'gallery', 'forms', 'place', 'faction', 'items', 'shortName', 'cardBack'];
+            const known = ['id', 'name', 'rarity', 'image', 'imageFocus', 'element', 'eyes', 'ocular', 'domain', 'windMask', 'cutMask', 'emoji', 'stats', 'uniqueStats', 'rank', 'opening', 'profile', 'story', 'relationships', 'abilities', 'theme', 'gallery', 'forms', 'place', 'faction', 'items', 'shortName', 'cardBack'];
             const extra = Object.fromEntries(Object.entries(ch).filter(([k]) => !known.includes(k)));
             return {
                 id: ch.id,
@@ -2126,6 +2153,7 @@
                 },
                 opening: openingToState(ch.opening),
                 ocular: ocularToState(ch.ocular),
+                domain: { name: (ch.domain && ch.domain.name) || '', rule: (ch.domain && ch.domain.rule) || '', kind: (ch.domain && ch.domain.kind) || '' },
                 extra
             };
         }
@@ -2178,6 +2206,9 @@
                 theme: themeFromState(s.theme),
                 opening: openingFromState(s.opening),
                 ocular: ocularFromState(s.ocular),
+                domain: s.domain && (s.domain.name || '').trim()
+                    ? Object.assign({ name: s.domain.name.trim() }, (s.domain.rule || '').trim() ? { rule: s.domain.rule.trim() } : {}, s.domain.kind ? { kind: s.domain.kind } : {})
+                    : undefined,
                 forms: (s.forms || []).filter(f => f.name.trim()).length
                     ? s.forms.filter(f => f.name.trim()).map(f => {
                         const out = { name: f.name.trim() };
@@ -2931,6 +2962,10 @@
             renderBeatBox();
             renderOpening();
             renderOcularBase();
+            const dm = state.domain || { name: '', rule: '', kind: '' };
+            $('#dm-name').value = dm.name || '';
+            $('#dm-rule').value = dm.rule || '';
+            $('#dm-kind').value = dm.kind || '';
         }
 
         function renderThemeFeedback() {
@@ -5080,6 +5115,9 @@
                     if (num && num !== t) num.value = v;
                     if (range) range.style.setProperty('--fill', v + '%');
                 }
+            } else if (t.dataset.domain !== undefined) {
+                if (!state.domain || typeof state.domain !== 'object') state.domain = { name: '', rule: '', kind: '' };
+                state.domain[t.dataset.domain] = t.value;
             } else if (t.dataset.oc !== undefined) {
                 const tgt = t.dataset.oc === 'base' ? state : state.forms[Number(t.dataset.oc)];
                 if (!tgt.ocular || typeof tgt.ocular !== 'object') tgt.ocular = blankOcular();

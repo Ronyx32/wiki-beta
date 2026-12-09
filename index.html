@@ -138,6 +138,7 @@
                     <div class="card-actions">
                         <button type="button" class="btn btn-sm" id="openingBtn"><span aria-hidden="true">🎬</span> Abertura</button>
                         <button type="button" class="btn btn-sm" id="ocularBtn" hidden><span aria-hidden="true">👁️</span> Despertar olho</button>
+                        <button type="button" class="btn btn-sm" id="domainBtn" hidden><span aria-hidden="true">🌑</span> Expandir domínio</button>
                         <a class="btn btn-sm" id="cardLink" href="cartas.html"><span aria-hidden="true">🃏</span> Ver carta holográfica</a>
                     </div>
                     </div>
@@ -282,6 +283,8 @@
                 newAbilities: form && Array.isArray(form.abilities) ? form.abilities.filter(a => a && a.name) : [],
                 // 👁️ olho desperto: o da forma, ou o da base
                 ocular: pickOcular(form && form.ocular) || pickOcular(base.ocular),
+                // 🌑 domínio (da ficha)
+                domain: base.domain && typeof base.domain === 'object' && String(base.domain.name || '').trim() ? base.domain : null,
                 gallery: form && Array.isArray(form.gallery) && form.gallery.length ? { image: form.image || base.image, gallery: form.gallery } : null
             };
         }
@@ -567,6 +570,8 @@
                 opBtn.title = view.formName ? `Abertura de ${view.formName}` : '';
             }
             content.style.setProperty('--rarity-color', viewColor(view));
+            const dmBtn = document.getElementById('domainBtn');
+            if (dmBtn) dmBtn.hidden = !view.domain;
             const ocBtn = document.getElementById('ocularBtn');
             if (ocBtn) {
                 ocBtn.hidden = !view.ocular;
@@ -606,6 +611,7 @@
         function openCharacter(id) {
             const next = characters.find(c => c.id === id);
             if (!next) return;
+            closeDomain(true);
             currentCharacter = next;
             currentFormIndex = 0;
             compareStats = null;
@@ -1111,6 +1117,159 @@
             at(T + 5600, finish);
         }
         document.getElementById('ocularBtn').addEventListener('click', playOcular);
+
+        // 🌑 Expansão de domínio ------------------------------------------------
+        // A ficha é sugada para um redemoinho (filtro SVG), o mundo do personagem se abre do centro (WebGL)
+        // e a ficha volta flutuando dentro dele. Fica ativo até desfazer ou fechar a ficha.
+        const DOMAIN_KINDS = ['abismo', 'cosmos', 'inferno', 'nevasca', 'tempestade', 'floresta', 'vazio'];
+        const DOMAIN_BY_ELEMENT = { sombra: 'abismo', cosmos: 'cosmos', fogo: 'inferno', gelo: 'nevasca', raio: 'tempestade', natureza: 'floresta' };
+        const DOMAIN_FS = "precision mediump float;\nuniform vec2 uRes;\nuniform float uTime, uOpen, uKind;\nuniform vec3 uColor;\nfloat hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\nfloat noise(vec2 p) {\n    vec2 i = floor(p), f = fract(p);\n    vec2 w = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), w.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), w.x), w.y);\n}\nfloat fbm(vec2 p) {\n    float v = 0.0, a = 0.5;\n    for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.02 + vec2(3.1, 1.7); a *= 0.5; }\n    return v;\n}\nvoid main() {\n    vec2 uv = gl_FragCoord.xy / uRes;\n    vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;\n    float r = length(p), a = atan(p.y, p.x), t = uTime, k = uKind;\n    vec3 col = vec3(0.0);\n    if (k < 0.5) {\n        // abismo: redemoinho escuro com filamentos da cor do personagem\n        float sw = a + 0.35 * 2.0 / (r + 0.15) + t * 0.25;\n        float n = fbm(vec2(cos(sw), sin(sw)) * 2.0 + vec2(r * 3.0 - t * 0.4, 0.0));\n        float fil = pow(1.0 - abs(n * 2.0 - 1.0), 6.0);\n        col = vec3(0.01, 0.0, 0.02) + uColor * fil * (0.25 + 0.75 * smoothstep(1.2, 0.1, r));\n        col += uColor * 0.25 * smoothstep(0.5, 0.0, r) * (0.6 + 0.4 * sin(t * 2.0));\n        col *= smoothstep(0.02, 0.14, r);\n    } else if (k < 1.5) {\n        // cosmos: nebulosa, braços de galáxia e estrelas\n        float sw = a + r * 3.0 - t * 0.15;\n        float neb = fbm(p * 2.2 + vec2(t * 0.03, 0.0));\n        float arms = pow(0.5 + 0.5 * cos(sw * 2.0), 3.0) * smoothstep(1.0, 0.0, r);\n        col = mix(vec3(0.02, 0.01, 0.06), uColor, neb * 0.7) * (0.4 + neb) + vec3(0.9, 0.8, 1.0) * arms * 0.5 + uColor.zxy * 0.2 * fbm(p * 4.0 - t * 0.05);\n        vec2 cell = floor(gl_FragCoord.xy / 2.0);\n        col += step(0.996, hash(cell)) * (0.5 + 0.5 * sin(t * 2.0 + hash(cell + 3.0) * 30.0));\n        col += vec3(1.0, 0.95, 0.85) * smoothstep(0.12, 0.0, r);\n    } else if (k < 2.5) {\n        // inferno: chamas subindo do chão e brasas\n        float n = fbm(vec2(uv.x * 6.0, uv.y * 3.0 - t * 1.2));\n        float flame = clamp((1.0 - uv.y) * 1.3 - n * 0.7, 0.0, 1.0);\n        col = mix(vec3(0.05, 0.0, 0.0), mix(vec3(1.0, 0.35, 0.05), uColor, 0.3), flame) + vec3(1.0, 0.8, 0.4) * pow(flame, 4.0);\n        col += vec3(1.0, 0.6, 0.2) * step(0.995, hash(floor(vec2(gl_FragCoord.x / 8.0, gl_FragCoord.y / 8.0 - t * 10.0))));\n    } else if (k < 3.5) {\n        // nevasca: névoa fria e neve em 3 camadas\n        col = mix(vec3(0.02, 0.05, 0.1), mix(uColor, vec3(0.7, 0.9, 1.0), 0.5), 0.35 + 0.35 * fbm(uv * 3.0 + vec2(t * 0.1, -t * 0.05)));\n        for (int i = 0; i < 3; i++) {\n            float fi = float(i);\n            vec2 sp = gl_FragCoord.xy / (10.0 + fi * 8.0) + vec2(t * (1.0 + fi), t * (3.0 + fi * 2.0));\n            col += step(0.985, hash(floor(sp))) * (0.5 + fi * 0.2);\n        }\n    } else if (k < 4.5) {\n        // tempestade: nuvens, clarões e raios\n        float cl = fbm(uv * vec2(3.0, 2.0) + vec2(t * 0.08, 0.0));\n        col = vec3(0.03, 0.03, 0.07) + uColor * 0.15 * cl + vec3(0.15) * cl;\n        float slot = floor(t * 3.0);\n        float flash = step(0.9, hash(vec2(slot, 1.0))) * (1.0 - fract(t * 3.0));\n        col += uColor * flash * 0.45;\n        float bx = 0.5 + (hash(vec2(slot, 2.0)) - 0.5) * 0.8 + (noise(vec2(uv.y * 12.0, slot)) - 0.5) * 0.08;\n        col += mix(uColor, vec3(1.0), 0.7) * smoothstep(0.006, 0.0, abs(uv.x - bx)) * flash * step(0.25, uv.y) * 3.0;\n    } else if (k < 5.5) {\n        // floresta: névoa verde em camadas e esporos flutuando\n        col = mix(vec3(0.01, 0.04, 0.02), mix(vec3(0.2, 0.7, 0.3), uColor, 0.4), fbm(uv * vec2(4.0, 2.0) + vec2(0.0, -t * 0.05)) * 0.8);\n        col += vec3(0.6, 0.9, 0.6) * smoothstep(0.55, 0.0, uv.y) * 0.3 * fbm(uv * 8.0 + t * 0.1);\n        col += vec3(0.8, 1.0, 0.6) * step(0.993, hash(floor(gl_FragCoord.xy / 14.0 + vec2(sin(t * 0.5) * 2.0, t * 1.5)))) * 0.8;\n    } else {\n        // vazio: branco infinito com um chão em grade que some no horizonte\n        col = vec3(0.92, 0.93, 0.96);\n        if (p.y < 0.0) {\n            float z = 0.25 / -p.y;\n            vec2 g = abs(fract(vec2(p.x * z, z + t * 0.5)) - 0.5);\n            col = mix(col, uColor * 0.6, smoothstep(0.03 * z, 0.0, min(g.x, g.y)) * smoothstep(8.0, 1.0, z));\n        }\n        col = mix(col, vec3(1.0), smoothstep(0.3, 0.0, abs(p.y)) * 0.5);\n    }\n    // o domínio se abre do centro, com uma borda de luz\n    float R = uOpen * 1.7;\n    float inside = smoothstep(R, R - 0.06, r);\n    float edge = smoothstep(0.08, 0.0, abs(r - R)) * step(0.001, uOpen) * step(uOpen, 0.999);\n    gl_FragColor = vec4(col * inside + mix(uColor, vec3(1.0), 0.5) * edge * 2.0, max(inside, edge));\n}";
+        var domain = null; // var: closeDomain pode rodar antes desta linha
+
+        function domainGL(canvas, kind, color) {
+            const gl = canvas.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false });
+            if (!gl) return null;
+            const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : (console.warn('domínio:', gl.getShaderInfoLog(s)), null); };
+            const vs = sh(gl.VERTEX_SHADER, 'attribute vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }'), fs = sh(gl.FRAGMENT_SHADER, DOMAIN_FS);
+            if (!vs || !fs) return null;
+            const prog = gl.createProgram();
+            gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+            if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+            gl.useProgram(prog);
+            gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+            const loc = gl.getAttribLocation(prog, 'a');
+            gl.enableVertexAttribArray(loc);
+            gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+            const U = n => gl.getUniformLocation(prog, n);
+            const u = { res: U('uRes'), time: U('uTime'), open: U('uOpen'), kind: U('uKind'), col: U('uColor') };
+            const hex = /^#?([0-9a-f]{6})$/i.exec(String(color || '').trim());
+            const n = hex ? parseInt(hex[1], 16) : 0x9b5cff;
+            gl.uniform3f(u.col, (n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255);
+            gl.uniform1f(u.kind, Math.max(0, DOMAIN_KINDS.indexOf(kind)));
+            const size = () => {
+                const W = innerWidth, H = innerHeight;
+                const s = Math.min(1, Math.sqrt(320000 / (W * H))) * Math.min(1.5, window.devicePixelRatio || 1);
+                canvas.width = Math.round(W * s); canvas.height = Math.round(H * s);
+                gl.viewport(0, 0, canvas.width, canvas.height);
+                gl.uniform2f(u.res, canvas.width, canvas.height);
+            };
+            size();
+            return {
+                size,
+                draw(t, open) {
+                    gl.uniform1f(u.time, t % 1000);
+                    gl.uniform1f(u.open, open);
+                    gl.clearColor(0, 0, 0, 0);
+                    gl.clear(gl.COLOR_BUFFER_BIT);
+                    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+                },
+                lose() { const e = gl.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); }
+            };
+        }
+
+        function closeDomain(instant) {
+            if (!domain) return;
+            const d = domain;
+            domain = null;
+            d.timers.forEach(clearTimeout);
+            const modal = document.getElementById('characterModal');
+            const content = document.getElementById('modalContent');
+            const btn = document.getElementById('domainBtn');
+            if (btn) btn.lastChild.textContent = ' Expandir domínio';
+            const end = () => {
+                d.stopped = true;
+                cancelAnimationFrame(d.raf);
+                window.removeEventListener('resize', d.onResize);
+                if (d.gl) d.gl.lose();
+                d.wrap.remove();
+                modal.classList.remove('is-domain');
+                content.classList.remove('dom-sucked', 'dom-warp');
+                content.style.filter = '';
+            };
+            if (instant || Codex.reducedMotion.matches) { end(); return; }
+            d.closing = performance.now();
+            d.wrap.classList.add('is-closing');
+            d.timers.push(setTimeout(end, 750));
+        }
+
+        function expandDomain() {
+            if (!currentCharacter || transforming) return;
+            if (domain) { closeDomain(false); return; }
+            const view = currentView();
+            const dm = view.domain;
+            if (!dm) return;
+            const color = viewColor(view);
+            const kind = DOMAIN_KINDS.includes(dm.kind) ? dm.kind : (DOMAIN_BY_ELEMENT[view.element] || 'abismo');
+            const reduce = Codex.reducedMotion.matches;
+            const modal = document.getElementById('characterModal');
+            const content = document.getElementById('modalContent');
+            const name = String(dm.name || '').trim();
+            const rule = String(dm.rule || '').trim();
+            const wrap = document.createElement('div');
+            wrap.className = `dom dom-${kind}`;
+            wrap.style.setProperty('--dom', color);
+            wrap.innerHTML = `<canvas class="dom-canvas" aria-hidden="true"></canvas>
+                <div class="dom-title" role="status" aria-live="polite">
+                    <p class="dom-kicker">Expansão de domínio</p>
+                    <h2 class="dom-name">${[...name].map((c, i) => `<span style="--i:${i}">${c === ' ' ? '&nbsp;' : escapeHtml(c)}</span>`).join('')}</h2>
+                    ${rule ? `<p class="dom-rule">${escapeHtml(rule)}</p>` : ''}
+                </div>
+                <p class="dom-banner" aria-hidden="true"><b>🌑 ${escapeHtml(name)}</b>${rule ? ' — ' + escapeHtml(rule) : ''}</p>`;
+            modal.insertBefore(wrap, modal.firstChild);
+            const canvas = wrap.querySelector('canvas');
+            const g = domainGL(canvas, kind, color);
+            const d = domain = { wrap, gl: g, raf: 0, t0: performance.now(), openAt: performance.now() + (reduce ? 0 : 550), closing: 0, stopped: false, timers: [], onResize: () => g && g.size() };
+            window.addEventListener('resize', d.onResize);
+            modal.classList.add('is-domain');
+            const btn = document.getElementById('domainBtn');
+            if (btn) btn.lastChild.textContent = ' Desfazer domínio';
+            const frame = now => {
+                if (d.stopped) return;
+                d.raf = requestAnimationFrame(frame);
+                if (document.hidden || !g) return;
+                let open = Math.min(1, Math.max(0, (now - d.openAt) / 900));
+                open = 1 - Math.pow(1 - open, 3);
+                if (d.closing) open = Math.max(0, 1 - (now - d.closing) / 700);
+                g.draw((now - d.t0) / 1000, reduce ? 1 : open);
+            };
+            d.raf = requestAnimationFrame(frame);
+            if (!g) wrap.classList.add('no-gl');
+            if (reduce) { wrap.classList.add('is-on', 'is-settled'); return; }
+            // ritual: a ficha treme, é sugada pelo redemoinho, o nome aparece e ela volta flutuando
+            const heat = Codex.warpOk;
+            const warpOn = s => {
+                if (!heat) return;
+                const dmap = document.getElementById('cxHeatD'), turb = document.getElementById('cxHeatN');
+                if (!dmap) return;
+                turb.setAttribute('baseFrequency', '0.008 0.012');
+                dmap.setAttribute('scale', String(s));
+                content.style.filter = s ? 'url(#cxHeat)' : '';
+            };
+            if (heat && Codex.heatWarp) Codex.heatWarp(document.createElement('div'), '').stop(); // garante os filtros na página
+            const at = (ms, fn) => d.timers.push(setTimeout(fn, ms));
+            wrap.classList.add('is-on');
+            content.classList.add('dom-shake');
+            at(450, () => { content.classList.remove('dom-shake'); content.classList.add('dom-sucked'); });
+            let s0 = performance.now();
+            const ramp = (from, to, ms) => {
+                s0 = performance.now();
+                const step = now => {
+                    if (domain !== d) return;
+                    const p = Math.min(1, (now - s0) / ms);
+                    warpOn(Math.round(from + (to - from) * p));
+                    if (p < 1) requestAnimationFrame(step);
+                };
+                requestAnimationFrame(step);
+            };
+            at(450, () => ramp(0, 120, 800));
+            at(1250, () => wrap.classList.add('is-title'));
+            if (navigator.vibrate) at(1250, () => navigator.vibrate([40, 40, 90]));
+            at(3300, () => { content.classList.remove('dom-sucked'); ramp(120, 0, 700); });
+            at(3400, () => wrap.classList.add('is-settled'));
+            at(4100, () => warpOn(0));
+        }
+        document.getElementById('domainBtn').addEventListener('click', expandDomain);
         document.getElementById('modalImage').addEventListener('click', e => {
             if (!e.target.closest('.eye-spot')) return;
             e.preventDefault();
@@ -1153,6 +1312,7 @@
             document.getElementById('lightbox').hidden = true;
             stopTheme();
             stopPortraitFx();
+            closeDomain(true);
             document.getElementById('modalContent').classList.remove('fx-pulse', 'fx-glitch');
             try { history.replaceState(null, '', location.pathname + location.search); } catch {}
             if (lastFocusedElement && document.contains(lastFocusedElement)) {
