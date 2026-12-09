@@ -1353,6 +1353,32 @@ void main() {
     // 🎞️ Motion (motion.dev, licença MIT, versão 15.0.2): animações com física de mola, sequências e rolagem.
     // O arquivo fica em vendor/motion.js e só é baixado quando alguma página pedir: Codex.loadMotion().then(M => M.animate(...))
     let motionPromise = null;
+    // ===== 📦 Scripts sob demanda =====
+    // Os efeitos do retrato e a abertura só são baixados na primeira vez que alguém precisa deles.
+    const scriptLoads = new Map();
+    function loadScript(src) {
+        if (!scriptLoads.has(src)) {
+            scriptLoads.set(src, new Promise((resolve, reject) => {
+                const s = document.createElement('script');
+                s.src = src;
+                s.async = true;
+                s.onload = () => resolve();
+                s.onerror = () => { scriptLoads.delete(src); s.remove(); reject(new Error(src + ' não carregou')); };
+                document.head.appendChild(s);
+            }));
+        }
+        return scriptLoads.get(src);
+    }
+    // Elementos (a ficha usa já na primeira tela, então ficam aqui e não nos efeitos do retrato)
+    const ELEMENTS = [
+        { key: 'gelo', label: 'Gelo', icon: '❄️' },
+        { key: 'fogo', label: 'Fogo', icon: '🔥' },
+        { key: 'raio', label: 'Raio', icon: '⚡' },
+        { key: 'sombra', label: 'Sombra', icon: '🌑' },
+        { key: 'cosmos', label: 'Cosmos', icon: '🌌' },
+        { key: 'natureza', label: 'Natureza', icon: '🍃' }
+    ];
+
     function loadMotion() {
         if (window.Motion && window.Motion.animate) return Promise.resolve(window.Motion);
         if (!motionPromise) {
@@ -1447,7 +1473,7 @@ void main() {
         emptyWorld, normalizeWorld, loadJSON, loadWorld,
         typeOf, findEntity, characterLinks, charactersLinkedTo,
         entityUrl, characterUrl,
-        renderNav, rarityFx, transformFx, impactGL, skyTint, loadMotion, motionNow, countUp, sparkBurst, splitLetters, springBars, OCULAR_PATTERNS, ocularPattern, ocularIcon, heatWarp, prepareShock, shockwave, warpOk,
+        renderNav, rarityFx, transformFx, impactGL, loadScript, ELEMENTS, skyTint, loadMotion, motionNow, countUp, sparkBurst, splitLetters, springBars, OCULAR_PATTERNS, ocularPattern, ocularIcon, heatWarp, prepareShock, shockwave, warpOk,
         powerOf, rankOf, rankByKey, powerText, uniqueStatsFor, mainAbility, thumbFor, hdFor, tinyFor, focusXY, focusOf, photoZoom
     };
 

@@ -230,8 +230,7 @@
     </div>
 
     <script src="shared.js"></script>
-    <script src="portrait-fx.js"></script>
-    <script src="abertura.js"></script>
+    <!-- portrait-fx.js e abertura.js chegam sob demanda (Codex.loadScript) -->
     <script>
         // ========================================
         // 🎮 PERSONAGENS
@@ -490,7 +489,11 @@
         function setupPopOuts(list) {
             const grid = document.getElementById('characterGrid');
             grid.classList.remove('has-pops');
-            if (!Codex.popOut) return;
+            if (!Codex.popOut) {
+                // 📦 os efeitos do retrato só vêm se alguém da lista sai da moldura
+                if (list.some(c => c.image && c.cutMask)) Codex.loadScript('portrait-fx.js').then(() => { if (Codex.popOut) setupPopOuts(list); }).catch(() => {});
+                return;
+            }
             list.forEach(char => {
                 if (!char.image || !char.cutMask) return;
                 const card = grid.querySelector(`.character-card[data-id="${char.id}"]`);
@@ -710,7 +713,15 @@
         }
         function startPortraitFx(view) {
             stopPortraitFx(true);
-            if (!Codex.livePortrait) return;
+            if (!Codex.livePortrait) {
+                // 📦 os efeitos do retrato chegam na primeira ficha aberta
+                const ch = currentCharacter;
+                Codex.loadScript('portrait-fx.js').then(() => {
+                    const modal = document.getElementById('characterModal');
+                    if (Codex.livePortrait && currentCharacter === ch && modal.classList.contains('active')) startPortraitFx(currentView());
+                }).catch(() => {});
+                return;
+            }
             const host = document.getElementById('modalImage');
             // 🪟 retrato inclina em 3D com o mouse ou o celular (todos os personagens com imagem)
             if (view.image && Codex.tilt3d) portraitTilt = Codex.tilt3d(host);
@@ -2636,7 +2647,12 @@
         // (música, fotos, estilo, frases e rank próprios), que começa na forma
         // anterior e tem como clímax a transformação nesta forma.
         async function playOpening() {
-            if (!currentCharacter || !Codex.Opening || transforming) return;
+            if (!currentCharacter || transforming) return;
+            if (!Codex.Opening) {
+                // 📦 a abertura só é baixada quando alguém pede
+                try { await Codex.loadScript('abertura.js'); } catch { return; }
+                if (!Codex.Opening || !currentCharacter) return;
+            }
             const btn = document.getElementById('openingBtn');
             const ch = currentCharacter;
             const forms = activeForms(ch);
@@ -2739,6 +2755,9 @@
             });
         }
         document.getElementById('openingBtn').addEventListener('click', playOpening);
+        // passar o mouse ou encostar no botão já vai buscando a abertura
+        ['pointerenter', 'focus', 'touchstart'].forEach(type => document.getElementById('openingBtn')
+            .addEventListener(type, () => Codex.loadScript('abertura.js').catch(() => {}), { once: true, passive: true }));
 
         function stopTheme() {
             clearTimeout(theme.autoplayCheck);

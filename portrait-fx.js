@@ -13,14 +13,7 @@
     const rand = (a, b) => a + Math.random() * (b - a);
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-    const ELEMENTS = [
-        { key: 'gelo', label: 'Gelo', icon: '❄️' },
-        { key: 'fogo', label: 'Fogo', icon: '🔥' },
-        { key: 'raio', label: 'Raio', icon: '⚡' },
-        { key: 'sombra', label: 'Sombra', icon: '🌑' },
-        { key: 'cosmos', label: 'Cosmos', icon: '🌌' },
-        { key: 'natureza', label: 'Natureza', icon: '🍃' }
-    ];
+    const ELEMENTS = Codex.ELEMENTS; // a lista mora no shared.js
 
     function makeCanvas(w, h) {
         const c = document.createElement('canvas');
