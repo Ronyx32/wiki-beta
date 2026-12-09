@@ -3516,7 +3516,7 @@ html.op-open { overflow: hidden; }
 @keyframes ocFlash { 0% { opacity: 0.95; } 100% { opacity: 0; } }
 @keyframes ocFlash2 { 0% { opacity: 0.6; } 100% { opacity: 0; } }
 @media (max-width: 600px) {
-    .oc-stage { width: 122vw; }
+    .oc-stage { width: 122vw; margin-inline: -11vw; }
     .oc-title { bottom: 11vh; }
 }
 @media (prefers-reduced-motion: reduce) {
