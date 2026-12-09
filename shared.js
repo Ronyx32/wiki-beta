@@ -462,123 +462,71 @@
     ];
 
     // ===== ⚡ Sequência de transformação (ficha, cartas e prévia do editor) =====
-    // Tela escurece, a energia converge, flash + onda de choque e o nome da forma aparece grande.
+    // Tudo animado pelo Motion: anéis finos se fecham no personagem enquanto carrega; no auge, a cor da forma
+    // se abre em círculo, um anel corre para fora e o nome sobe letra por letra de dentro de uma máscara.
     // onPeak() roda no auge (é quando a ficha troca por baixo). Toque pula a cena.
     function transformFx(opts) {
         const o = Object.assign({ name: '', kicker: 'Transformação', color: '#4ecdc4', rarity: '', image: '', emoji: '',
             rankFrom: '', rankTo: '', unlocked: [], quick: false, onPeak: null, charge: undefined, perfect: false }, opts || {});
-        if (reducedMotion.matches) { if (o.onPeak) o.onPeak(); return Promise.resolve(); }
-        return new Promise(resolve => {
+        const skipAll = () => { if (o.onPeak) o.onPeak(); return Promise.resolve(); };
+        if (reducedMotion.matches) return skipAll();
+        return loadMotion().then(M => new Promise(resolve => {
             // carga já feita no botão (segurar) = só um respiro antes do auge
             const charge = o.quick ? 0 : (Number.isFinite(o.charge) ? o.charge : 1000);
             const hold = o.quick ? 750 : 1500;
+            const OUT = [0.16, 1, 0.3, 1], IN_OUT = [0.76, 0, 0.24, 1], IN = [0.7, 0, 0.84, 0];
             const el = document.createElement('div');
             el.className = `tfx${o.quick ? ' is-quick' : ''}${o.rarity ? ' tfx-' + o.rarity : ''}${o.perfect ? ' is-perfect' : ''}`;
             el.style.setProperty('--tfx', o.color);
             el.setAttribute('role', 'status');
             el.setAttribute('aria-live', 'polite');
+            const masked = text => String(text || '').trim().split(/\s+/).filter(Boolean).map(w =>
+                `<span class="tfx-word">${[...w].map(c => `<span class="tfx-mask"><span class="tfx-ch">${escapeHtml(c)}</span></span>`).join('')}</span>`).join(' ');
             const rank = o.rankFrom && o.rankTo && o.rankFrom !== o.rankTo
                 ? `<p class="tfx-rank">Rank <b>${escapeHtml(o.rankFrom)}</b> → <b>${escapeHtml(o.rankTo)}</b></p>` : '';
             const unlock = o.unlocked && o.unlocked.length
                 ? `<p class="tfx-unlock">🔓 Nova habilidade: ${o.unlocked.map(escapeHtml).join(' · ')}</p>` : '';
             el.innerHTML = `
-                <canvas class="tfx-canvas" aria-hidden="true"></canvas>
+                <div class="tfx-iris" aria-hidden="true"></div>
+                ${[0, 1, 2].map(() => '<span class="tfx-ring" aria-hidden="true"></span>').join('')}
+                <span class="tfx-wave" aria-hidden="true"></span>
                 <div class="tfx-core" aria-hidden="true"><span class="tfx-avatar">${o.image ? `<img src="${escapeHtml(o.image)}" alt="">` : `<span>${escapeHtml(o.emoji || '⚡')}</span>`}</span></div>
-                <div class="tfx-ring" aria-hidden="true"></div>
-                <div class="tfx-flash" aria-hidden="true"></div>
-                <div class="tfx-title"><p class="tfx-kicker">${escapeHtml(o.perfect ? '⚡ Liberação perfeita' : o.kicker)}</p><h2 class="tfx-name">${escapeHtml(o.name)}</h2>${rank}${unlock}</div>
+                <div class="tfx-title"><p class="tfx-kicker">${masked(o.perfect ? '⚡ Liberação perfeita' : o.kicker)}</p><h2 class="tfx-name" aria-label="${escapeHtml(o.name)}">${masked(o.name)}</h2>${rank}${unlock}</div>
                 <p class="tfx-skip" aria-hidden="true">toque para pular</p>`;
             document.body.appendChild(el);
-
-            // Partículas: convergem até o auge e explodem para fora depois
-            const canvas = el.querySelector('canvas');
-            const ctx = canvas.getContext('2d');
-            const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-            const W = window.innerWidth, H = window.innerHeight;
-            canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-            ctx.scale(dpr, dpr);
-            const cx = W / 2, cy = H * 0.42;
-            const far = Math.hypot(W, H) * 0.6;
-            const cols = [o.color, '#ffffff', o.color];
-            const inward = Array.from({ length: o.quick ? 0 : 110 }, () => {
-                const a = Math.random() * Math.PI * 2;
-                return { a, r0: far * (0.6 + Math.random() * 0.5), delay: Math.random() * 0.45, size: 1 + Math.random() * 2.2, c: cols[Math.floor(Math.random() * 3)] };
-            });
-            const burst = Array.from({ length: 80 }, () => {
-                const a = Math.random() * Math.PI * 2, v = 3 + Math.random() * 9;
-                return { x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0, max: 40 + Math.random() * 40, size: 1 + Math.random() * 2.6, c: cols[Math.floor(Math.random() * 3)] };
-            });
-            // 🌊 onda de choque: anéis desenhados no próprio canvas, com as cores separadas
-            // (vermelho por fora, ciano por dentro). Antes era um filtro SVG que travava ~200 ms.
-            let shockT = 0;
-            const shockMax = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) * 1.1;
-            const t0 = performance.now();
-            let peaked = false, ended = false, raf = 0;
-            const draw = now => {
-                const t = now - t0;
-                ctx.clearRect(0, 0, W, H);
-                ctx.globalCompositeOperation = 'lighter';
-                if (!peaked) {
-                    inward.forEach(p => {
-                        const k = Math.max(0, Math.min(1, (t / charge - p.delay) / (1 - p.delay)));
-                        const e = k * k;
-                        const r = p.r0 * (1 - e);
-                        const x = cx + Math.cos(p.a + e * 1.2) * r, y = cy + Math.sin(p.a + e * 1.2) * r;
-                        ctx.globalAlpha = 0.25 + k * 0.75;
-                        ctx.fillStyle = p.c;
-                        ctx.beginPath(); ctx.arc(x, y, p.size, 0, 7); ctx.fill();
-                    });
-                } else {
-                    if (shockT && !o.quick) {
-                        const p = (now - shockT) / (o.perfect ? 760 : 620);
-                        if (p < 1) {
-                            const R = (1 - Math.pow(1 - p, 3)) * shockMax;
-                            const lw = (1 - p) * (o.perfect ? 34 : 24);
-                            ctx.globalAlpha = 1 - p;
-                            [['#ff2d55', lw * 0.55], ['#2de1ff', -lw * 0.55], ['#ffffff', 0]].forEach(([c, off], i) => {
-                                ctx.strokeStyle = c;
-                                ctx.lineWidth = i === 2 ? lw * 0.45 : lw * 0.8;
-                                ctx.beginPath(); ctx.arc(cx, cy, Math.max(1, R + off), 0, 7); ctx.stroke();
-                            });
-                            ctx.globalAlpha = (1 - p) * 0.35;
-                            ctx.strokeStyle = o.color;
-                            ctx.lineWidth = lw * 4;
-                            ctx.beginPath(); ctx.arc(cx, cy, Math.max(1, R * 0.82), 0, 7); ctx.stroke();
-                        }
-                    }
-                    burst.forEach(p => {
-                        if (p.life > p.max) return;
-                        p.life++; p.x += p.vx; p.y += p.vy; p.vx *= 0.97; p.vy *= 0.97;
-                        ctx.globalAlpha = 1 - p.life / p.max;
-                        ctx.fillStyle = p.c;
-                        ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, 7); ctx.fill();
-                    });
-                }
-                if (!ended) raf = requestAnimationFrame(draw);
-            };
-            raf = requestAnimationFrame(draw);
-
-            const timers = [];
-            // 🎞️ com o Motion, o auge vira uma linha do tempo só: dá para pular sem deixar pedaço para trás
-            const mo = motionNow();
+            const q = s => el.querySelector(s), qa = s => [...el.querySelectorAll(s)];
             const anims = [];
-            if (mo) el.classList.add('is-mo');
+            const A = (t, kf, opt) => { if (!t || (Array.isArray(t) && !t.length)) return null; const a = M.animate(t, kf, opt); anims.push(a); return a; };
+            const avatar = q('.tfx-avatar'), rings = qa('.tfx-ring');
+            A(el, { opacity: [0, 1] }, { duration: 0.25 });
+
+            // carga: o personagem encolhe e treme, e anéis finos se fecham nele, cada vez mais rápido
+            let charging = [];
+            if (charge > 0) {
+                const secs = charge / 1000;
+                A(avatar, { scale: [0.92, 0.78] }, { duration: secs, ease: 'easeIn' });
+                charging.push(A(q('.tfx-core'), { x: [0, -2, 3, -3, 4, -4, 5, -5, 0], rotate: [0, -1, 1, -2, 2, -2, 3, -3, 0] }, { duration: secs, ease: 'linear' }));
+                rings.forEach((r, i) => charging.push(A(r, { scale: [3.2, 0.9], opacity: [0, 0.9, 0] }, { duration: Math.max(0.3, secs / 2.2), delay: i * Math.max(0.1, secs / 7), repeat: Infinity, ease: 'easeIn' })));
+            }
+
+            let peaked = false, ended = false;
+            const timers = [];
             const peak = () => {
                 if (peaked) return;
                 peaked = true;
-                el.classList.add('is-peak');
-                shockT = performance.now();
-                if (mo) {
-                    const q = s => el.querySelector(s);
-                    const sp = (t, k, opt) => { if (t && (!Array.isArray(t) || t.length)) anims.push(mo.animate(t, k, opt)); };
-                    sp(q('.tfx-avatar'), { scale: [0.5, 1] }, { type: 'spring', stiffness: 380, damping: 9 });
-                    sp(q('.tfx-ring'), { scale: [0.6, 7], opacity: [1, 0] }, { duration: 0.9, ease: [0.1, 0.7, 0.3, 1] });
-                    sp(q('.tfx-flash'), { opacity: [0.95, 0] }, { duration: 0.55, ease: 'easeOut' });
-                    q('.tfx-title').style.opacity = '1';
-                    sp(q('.tfx-kicker'), { opacity: [0, 1], y: [-14, 0] }, { duration: 0.4, delay: 0.05 });
-                    sp(splitLetters(q('.tfx-name')), { opacity: [0, 1], y: [48, 0], scale: [1.9, 1] }, { type: 'spring', stiffness: 420, damping: 15, delay: mo.stagger(0.035, { startDelay: 0.08 }) });
-                    sp([q('.tfx-rank'), q('.tfx-unlock')].filter(Boolean), { opacity: [0, 1], y: [16, 0] }, { duration: 0.45, delay: mo.stagger(0.12, { startDelay: 0.4 }) });
-                }
+                charging.forEach(a => { try { a && a.stop(); } catch {} });
+                A(rings, { opacity: 0 }, { duration: 0.15 });
+                // a cor da forma se abre do centro e some, revelando o nome
+                const iris = A(q('.tfx-iris'), { clipPath: ['circle(0% at 50% 42%)', 'circle(150% at 50% 42%)'], opacity: [1, 1] }, { duration: o.quick ? 0.35 : 0.5, ease: IN_OUT });
+                Promise.resolve(iris).catch(() => {}).then(() => { if (!ended) A(q('.tfx-iris'), { opacity: [1, 0] }, { duration: 0.55, ease: 'easeOut' }); });
+                A(q('.tfx-wave'), { scale: [0.6, 9], opacity: [1, 0] }, { duration: 0.9, delay: 0.12, ease: OUT });
+                A(avatar, { scale: [0.55, 1] }, { type: 'spring', stiffness: 360, damping: 13, delay: 0.1 });
+                A(q('.tfx-core'), { x: [0, -10, 9, -6, 4, 0], rotate: 0 }, { duration: 0.4, delay: 0.12, ease: 'linear' });
+                q('.tfx-title').style.opacity = '1';
+                A(qa('.tfx-kicker .tfx-ch'), { y: ['110%', '0%'], opacity: [0, 1] }, { type: 'spring', stiffness: 320, damping: 28, delay: M.stagger(0.018, { startDelay: 0.25 }) });
+                const name = A(qa('.tfx-name .tfx-ch'), { y: ['110%', '0%'], opacity: [0, 1] }, { type: 'spring', stiffness: 300, damping: 20, delay: M.stagger(0.04, { startDelay: 0.32 }) });
+                Promise.resolve(name).catch(() => {}).then(() => q('.tfx-title').classList.add('is-open'));
+                A([q('.tfx-rank'), q('.tfx-unlock')].filter(Boolean), { opacity: [0, 1], y: [18, 0] }, { type: 'spring', stiffness: 260, damping: 24, delay: M.stagger(0.12, { startDelay: 0.6 }) });
                 if (navigator.vibrate) navigator.vibrate(o.quick ? 20 : o.perfect ? [60, 30, 120] : [30, 40, 60]);
                 try { if (o.onPeak) o.onPeak(); } catch (err) { console.error(err); }
             };
@@ -586,20 +534,20 @@
                 if (ended) return;
                 ended = true;
                 timers.forEach(clearTimeout);
-                cancelAnimationFrame(raf);
+                anims.forEach(a => { try { a && a.stop(); } catch {} });
                 el.remove();
                 resolve();
             };
+            let leaving = false;
             const out = delay => timers.push(setTimeout(() => {
-                if (mo) {
-                    // pular/terminar: tudo vai para o quadro final e a tela some junto
-                    anims.forEach(a => { try { a.complete(); } catch {} });
-                    done(mo.animate(el, { opacity: 0 }, { duration: 0.35 })).then(finish);
-                    timers.push(setTimeout(finish, 700));
-                    return;
-                }
-                el.classList.add('is-out');
-                timers.push(setTimeout(finish, 380));
+                if (leaving) return;
+                leaving = true;
+                // o nome sai por cima e a tela some junto
+                q('.tfx-title').classList.remove('is-open');
+                A(qa('.tfx-name .tfx-ch'), { y: ['0%', '-110%'], opacity: 0 }, { duration: 0.28, ease: IN, delay: M.stagger(0.012) });
+                const gone = A(el, { opacity: 0 }, { duration: 0.32, delay: 0.1 });
+                Promise.resolve(gone).catch(() => {}).then(finish);
+                timers.push(setTimeout(finish, 800));
             }, delay));
             timers.push(setTimeout(peak, charge));
             out(charge + hold);
@@ -609,7 +557,7 @@
                 peak();
                 out(250);
             });
-        });
+        }), skipAll);
     }
 
     // ===== 🌊 Deformações com filtros SVG: calor no retrato e onda de choque =====

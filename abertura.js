@@ -299,9 +299,19 @@
         const chars = root => (root ? [...root.querySelectorAll('.op-ch')] : []);
         const stopAll = () => { live.forEach(c => { try { c.stop(); } catch {} }); live.clear(); };
         // letras sobem da máscara, com mola
-        const rise = (root, delay = 0, each = 0.035, spring = { stiffness: 260, damping: 22 }) =>
-            A(chars(root), { y: ['110%', '0%'], opacity: [0, 1] }, { type: 'spring', ...spring, delay: M.stagger(each, { startDelay: delay }) });
-        const sink = (root, each = 0.012) => A(chars(root), { y: ['0%', '-110%'], opacity: 0 }, { duration: 0.32, ease: IN, delay: M.stagger(each) });
+        // (a máscara abre quando as letras chegam, para o brilho não ficar cortado, e fecha de novo para elas saírem)
+        const rise = (root, delay = 0, each = 0.035, spring = { stiffness: 260, damping: 22 }) => {
+            if (!root) return null;
+            root.classList.remove('op-unmask');
+            const c = A(chars(root), { y: ['110%', '0%'], opacity: [0, 1] }, { type: 'spring', ...spring, delay: M.stagger(each, { startDelay: delay }) });
+            after(c, () => root.classList.add('op-unmask'));
+            return c;
+        };
+        const sink = (root, each = 0.012) => {
+            if (!root) return null;
+            root.classList.remove('op-unmask');
+            return A(chars(root), { y: ['0%', '-110%'], opacity: 0 }, { duration: 0.32, ease: IN, delay: M.stagger(each) });
+        };
 
         // ---------- câmera e cortes ----------
         let shotIdx = 0, kindIdx = 0, imgIdx = -1, pool = firstPool, lastKey = '', cutT = -9, forceKind = null, cutGen = 0, nextHow = null;
@@ -496,9 +506,12 @@
             R.line.innerHTML = (l.layout === 'left' || l.layout === 'right' ? '<span class="op-line-bar"></span>' : '') + wordsHtml(l.text);
             now0(R.line, { opacity: 1 });
             A(R.line.querySelector('.op-line-bar'), { scaleX: [0, 1] }, { duration: 0.5, ease: IN_OUT });
-            A([...R.line.querySelectorAll('.op-wd')], { y: ['110%', '0%'], opacity: [0, 1] }, { type: 'spring', stiffness: 240, damping: 24, delay: M.stagger(0.07) });
+            R.line.classList.remove('op-unmask');
+            const c = A([...R.line.querySelectorAll('.op-wd')], { y: ['110%', '0%'], opacity: [0, 1] }, { type: 'spring', stiffness: 240, damping: 24, delay: M.stagger(0.07) });
+            after(c, () => R.line.classList.add('op-unmask'));
         }
         function lineOut() {
+            R.line.classList.remove('op-unmask');
             A([...R.line.querySelectorAll('.op-wd')], { y: ['0%', '-110%'], opacity: 0 }, { duration: 0.32, ease: IN, delay: M.stagger(0.03) });
             A(R.line.querySelector('.op-line-bar'), { scaleX: 0 }, { duration: 0.3, ease: IN });
         }
