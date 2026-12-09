@@ -3535,20 +3535,21 @@ html.op-open { overflow: hidden; }
 .dom.no-gl { background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--dom) 45%, #000), #020106 70%); opacity: 0; transition: opacity 0.8s; }
 .dom.no-gl.is-on { opacity: 1; }
 .modal.is-domain { background: rgba(3, 5, 18, 0.25); backdrop-filter: none; -webkit-backdrop-filter: none; }
-.modal.is-domain .modal-content { z-index: 1; transition: scale 0.9s cubic-bezier(0.6, 0, 0.3, 1), rotate 0.9s cubic-bezier(0.6, 0, 0.3, 1), opacity 0.7s, box-shadow 0.6s; box-shadow: 0 25px 80px rgba(0, 0, 0, 0.7), 0 0 80px color-mix(in srgb, var(--dom, var(--rarity-color)) 55%, transparent); }
+.modal.is-domain .modal-content { z-index: 1; background: linear-gradient(160deg, rgba(30, 30, 63, 0.74) 0%, rgba(24, 26, 58, 0.7) 100%); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); transition: scale 0.9s cubic-bezier(0.6, 0, 0.3, 1), rotate 0.9s cubic-bezier(0.6, 0, 0.3, 1), opacity 0.7s, box-shadow 0.6s; box-shadow: 0 25px 80px rgba(0, 0, 0, 0.7), 0 0 80px color-mix(in srgb, var(--dom, var(--rarity-color)) 55%, transparent); }
 .modal-content.dom-shake { animation: holdShake 0.08s linear infinite; }
 .modal-content.dom-sucked { scale: 0.35; rotate: -28deg; opacity: 0.12; }
 .dom-title { position: fixed; left: 0; right: 0; top: 50%; translate: 0 -50%; z-index: 3; text-align: center; padding: 0 16px; opacity: 0; transition: opacity 0.5s; }
-.dom.is-title .dom-title { opacity: 1; }
-.dom.is-settled .dom-title { opacity: 0; }
+.dom-top { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
+.dom-top.is-title .dom-title { opacity: 1; }
+.dom-top.is-settled .dom-title { opacity: 0; }
 .dom-kicker { margin: 0 0 10px; font: 700 0.85rem/1 'Sora', sans-serif; letter-spacing: 0.55em; text-transform: uppercase; color: color-mix(in srgb, var(--dom) 40%, #fff); }
 .dom-name { margin: 0; font: 700 clamp(2.2rem, 7.5vw, 5.4rem)/1.05 'Cinzel', serif; color: #fff; text-shadow: 0 0 22px var(--dom), 0 0 60px var(--dom), 0 4px 0 rgba(0, 0, 0, 0.5); }
 .dom-name span { display: inline-block; opacity: 0; }
-.dom.is-title .dom-name span { animation: ocCh 0.55s calc(0.1s + var(--i) * 0.05s) cubic-bezier(0.2, 0.9, 0.2, 1) forwards; }
+.dom-top.is-title .dom-name span { animation: ocCh 0.55s calc(0.1s + var(--i) * 0.05s) cubic-bezier(0.2, 0.9, 0.2, 1) forwards; }
 .dom-rule { margin: 16px auto 0; max-width: 620px; font-size: 1.05rem; color: rgba(255, 255, 255, 0.88); font-style: italic; opacity: 0; }
-.dom.is-title .dom-rule { animation: ocUp 0.6s 1s ease-out forwards; }
+.dom-top.is-title .dom-rule { animation: ocUp 0.6s 1s ease-out forwards; }
 .dom-vazio .dom-name, .dom-vazio .dom-rule { color: #14121c; text-shadow: 0 0 18px #fff; }
 .dom-banner { position: fixed; left: 50%; bottom: 10px; translate: -50% 0; z-index: 2; max-width: calc(100vw - 24px); margin: 0; padding: 6px 14px; border-radius: 999px; background: rgba(3, 4, 14, 0.7); border: 1px solid color-mix(in srgb, var(--dom) 60%, transparent); color: rgba(255, 255, 255, 0.85); font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity 0.6s; }
-.dom.is-settled .dom-banner { opacity: 1; }
-.dom.is-closing .dom-banner, .dom.is-closing .dom-title { opacity: 0; }
+.dom-top.is-settled .dom-banner { opacity: 1; }
+.dom-top.is-closing .dom-banner, .dom-top.is-closing .dom-title { opacity: 0; }
 @media (max-width: 600px) { .dom-banner { bottom: 6px; font-size: 0.72rem; } }

@@ -1183,6 +1183,7 @@
                 window.removeEventListener('resize', d.onResize);
                 if (d.gl) d.gl.lose();
                 d.wrap.remove();
+                d.top.remove();
                 modal.classList.remove('is-domain');
                 content.classList.remove('dom-sucked', 'dom-warp');
                 content.style.filter = '';
@@ -1190,6 +1191,7 @@
             if (instant || Codex.reducedMotion.matches) { end(); return; }
             d.closing = performance.now();
             d.wrap.classList.add('is-closing');
+            d.top.classList.add('is-closing');
             d.timers.push(setTimeout(end, 750));
         }
 
@@ -1209,7 +1211,12 @@
             const wrap = document.createElement('div');
             wrap.className = `dom dom-${kind}`;
             wrap.style.setProperty('--dom', color);
-            wrap.innerHTML = `<canvas class="dom-canvas" aria-hidden="true"></canvas>
+            wrap.innerHTML = '<canvas class="dom-canvas" aria-hidden="true"></canvas>';
+            // nome, regra e faixa ficam numa camada por cima da ficha
+            const top = document.createElement('div');
+            top.className = `dom-top dom-${kind}`;
+            top.style.setProperty('--dom', color);
+            top.innerHTML = `
                 <div class="dom-title" role="status" aria-live="polite">
                     <p class="dom-kicker">Expansão de domínio</p>
                     <h2 class="dom-name">${[...name].map((c, i) => `<span style="--i:${i}">${c === ' ' ? '&nbsp;' : escapeHtml(c)}</span>`).join('')}</h2>
@@ -1217,9 +1224,11 @@
                 </div>
                 <p class="dom-banner" aria-hidden="true"><b>🌑 ${escapeHtml(name)}</b>${rule ? ' — ' + escapeHtml(rule) : ''}</p>`;
             modal.insertBefore(wrap, modal.firstChild);
+            modal.appendChild(top);
+            const cls = c => { wrap.classList.add(c); top.classList.add(c); };
             const canvas = wrap.querySelector('canvas');
             const g = domainGL(canvas, kind, color);
-            const d = domain = { wrap, gl: g, raf: 0, t0: performance.now(), openAt: performance.now() + (reduce ? 0 : 550), closing: 0, stopped: false, timers: [], onResize: () => g && g.size() };
+            const d = domain = { wrap, top, gl: g, raf: 0, t0: performance.now(), openAt: performance.now() + (reduce ? 0 : 550), closing: 0, stopped: false, timers: [], onResize: () => g && g.size() };
             window.addEventListener('resize', d.onResize);
             modal.classList.add('is-domain');
             const btn = document.getElementById('domainBtn');
@@ -1235,7 +1244,7 @@
             };
             d.raf = requestAnimationFrame(frame);
             if (!g) wrap.classList.add('no-gl');
-            if (reduce) { wrap.classList.add('is-on', 'is-settled'); return; }
+            if (reduce) { cls('is-on'); cls('is-settled'); return; }
             // ritual: a ficha treme, é sugada pelo redemoinho, o nome aparece e ela volta flutuando
             const heat = Codex.warpOk;
             const warpOn = s => {
@@ -1248,7 +1257,7 @@
             };
             if (heat && Codex.heatWarp) Codex.heatWarp(document.createElement('div'), '').stop(); // garante os filtros na página
             const at = (ms, fn) => d.timers.push(setTimeout(fn, ms));
-            wrap.classList.add('is-on');
+            cls('is-on');
             content.classList.add('dom-shake');
             at(450, () => { content.classList.remove('dom-shake'); content.classList.add('dom-sucked'); });
             let s0 = performance.now();
@@ -1263,10 +1272,10 @@
                 requestAnimationFrame(step);
             };
             at(450, () => ramp(0, 120, 800));
-            at(1250, () => wrap.classList.add('is-title'));
+            at(1250, () => cls('is-title'));
             if (navigator.vibrate) at(1250, () => navigator.vibrate([40, 40, 90]));
             at(3300, () => { content.classList.remove('dom-sucked'); ramp(120, 0, 700); });
-            at(3400, () => wrap.classList.add('is-settled'));
+            at(3400, () => cls('is-settled'));
             at(4100, () => warpOn(0));
         }
         document.getElementById('domainBtn').addEventListener('click', expandDomain);
