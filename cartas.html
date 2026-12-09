@@ -399,8 +399,151 @@
         const viewer = document.getElementById('viewer');
         let drag = null;
 
+        // 🃏 Carta 3D em WebGL (carta ampliada): a frente e o verso desenhados pelo mesmo código do "Baixar carta"
+        // viram a pele de uma carta com espessura, luz e brilho holográfico que muda com o ângulo.
+        // A carta em HTML continua por baixo (invisível) recebendo os toques; sem WebGL ela aparece normal.
+        const CARD_VS = "attribute vec3 aPos;\nattribute vec3 aN;\nattribute vec2 aUv;\nattribute float aFace;\nuniform mat4 uP, uM;\nvarying vec2 vUv;\nvarying vec3 vN;\nvarying vec3 vPos;\nvarying float vFace;\nvoid main() {\n    vec4 p = uM * vec4(aPos, 1.0);\n    vPos = p.xyz;\n    vN = (uM * vec4(aN, 0.0)).xyz;\n    vUv = aUv;\n    vFace = aFace;\n    gl_Position = uP * p;\n}";
+        const CARD_FS = "precision mediump float;\nvarying vec2 vUv;\nvarying vec3 vN;\nvarying vec3 vPos;\nvarying float vFace;\nuniform sampler2D uFront, uBack;\nuniform vec3 uEdge;\nuniform float uHolo, uTime;\nvec3 hue(float h) { return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); }\nvoid main() {\n    vec3 N = normalize(vN);\n    vec3 V = normalize(-vPos);\n    vec3 L = normalize(vec3(-0.5, 0.7, 1.0));\n    vec3 H = normalize(L + V);\n    float spec = pow(max(dot(N, H), 0.0), 48.0);\n    float diff = 0.8 + 0.2 * max(dot(N, L), 0.0);\n    if (vFace < 1.5) {\n        vec4 tex = vFace < 0.5 ? texture2D(uFront, vUv) : texture2D(uBack, vUv);\n        if (tex.a < 0.4) discard;\n        float tiltv = N.x * 1.3 - N.y * 1.1;\n        vec3 rainbow = hue(fract(vUv.x * 0.7 + vUv.y * 0.9 + tiltv + uTime * 0.02));\n        float band = smoothstep(0.22, 0.0, abs(fract(vUv.x * 0.8 + vUv.y * 0.6 + tiltv * 1.4) - 0.5));\n        float lum = dot(tex.rgb, vec3(0.299, 0.587, 0.114));\n        float foil = uHolo * (0.25 + 0.75 * band) * (0.35 + 0.65 * smoothstep(0.25, 0.85, lum));\n        vec3 c = tex.rgb * diff + rainbow * foil * 0.5 + spec * 0.45 + band * 0.1 * uHolo;\n        gl_FragColor = vec4(c, 1.0);\n    } else {\n        vec3 c = uEdge * (0.45 + 0.55 * max(dot(N, L), 0.0)) + spec * 0.9 + vec3(0.08);\n        gl_FragColor = vec4(c, 1.0);\n    }\n}";
+        let card3d = null;
+        function unmountCard3D() { if (card3d) { card3d.stop(); card3d = null; } }
+        async function mountCard3D(big, card, special) {
+            unmountCard3D();
+            if (Codex.reducedMotion.matches || !big) return;
+            const token = { dead: false, stop() { this.dead = true; } };
+            card3d = token;
+            const front = document.createElement('canvas'), back = document.createElement('canvas');
+            front.width = back.width = 750;
+            front.height = back.height = 1050;
+            try {
+                try { await document.fonts.ready; } catch {}
+                await drawFront(front.getContext('2d'), card, 0, special);
+                await drawBack(back.getContext('2d'), card, 0);
+            } catch { return; }
+            if (token.dead || card3d !== token || !big.isConnected) return;
+            let g = null;
+            try { g = card3dGL(big, front, back, Codex.rarity(card.rarity).color, special || card.rarity === 'calamidades' || card.rarity === 'lendario'); } catch (err) { console.warn(err); }
+            if (!g) return;
+            if (token.dead || card3d !== token) { g.stop(); return; }
+            card3d = g;
+        }
+        function card3dGL(big, frontCv, backCv, edgeHex, strong) {
+            const slot = document.getElementById('viewerSlot');
+            const cv = document.createElement('canvas');
+            cv.className = 'tcg-gl';
+            cv.setAttribute('aria-hidden', 'true');
+            const gl = cv.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true });
+            if (!gl) return null;
+            const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { console.warn('carta 3D:', gl.getShaderInfoLog(s)); return null; } return s; };
+            const vs = sh(gl.VERTEX_SHADER, CARD_VS), fs = sh(gl.FRAGMENT_SHADER, CARD_FS);
+            if (!vs || !fs) return null;
+            const prog = gl.createProgram();
+            gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+            if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+            gl.useProgram(prog);
+            // geometria: frente, verso e as 4 bordas (espessura)
+            const hw = 0.5, hh = 0.7, ht = 0.014, cr = 0.04;
+            const v = [];
+            const quad = (a, b, c, d, n, face, uvs) => {
+                [[a, uvs[0]], [b, uvs[1]], [c, uvs[2]], [a, uvs[0]], [c, uvs[2]], [d, uvs[3]]].forEach(([p, uv]) => v.push(p[0], p[1], p[2], n[0], n[1], n[2], uv[0], uv[1], face));
+            };
+            const u0 = [[0, 0], [0, 0], [0, 0], [0, 0]];
+            quad([-hw, hh, ht], [-hw, -hh, ht], [hw, -hh, ht], [hw, hh, ht], [0, 0, 1], 0, [[0, 0], [0, 1], [1, 1], [1, 0]]);
+            quad([hw, hh, -ht], [hw, -hh, -ht], [-hw, -hh, -ht], [-hw, hh, -ht], [0, 0, -1], 1, [[0, 0], [0, 1], [1, 1], [1, 0]]);
+            quad([-hw + cr, hh, -ht], [-hw + cr, hh, ht], [hw - cr, hh, ht], [hw - cr, hh, -ht], [0, 1, 0], 2, u0);
+            quad([-hw + cr, -hh, ht], [-hw + cr, -hh, -ht], [hw - cr, -hh, -ht], [hw - cr, -hh, ht], [0, -1, 0], 2, u0);
+            quad([hw, hh - cr, ht], [hw, -hh + cr, ht], [hw, -hh + cr, -ht], [hw, hh - cr, -ht], [1, 0, 0], 2, u0);
+            quad([-hw, hh - cr, -ht], [-hw, -hh + cr, -ht], [-hw, -hh + cr, ht], [-hw, hh - cr, ht], [-1, 0, 0], 2, u0);
+            gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+            const attr = (name, size, off) => { const l = gl.getAttribLocation(prog, name); if (l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 36, off * 4); };
+            attr('aPos', 3, 0); attr('aN', 3, 3); attr('aUv', 2, 6); attr('aFace', 1, 8);
+            const tex = (unit, source) => {
+                const t = gl.createTexture();
+                gl.activeTexture(gl.TEXTURE0 + unit);
+                gl.bindTexture(gl.TEXTURE_2D, t);
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            };
+            tex(0, frontCv);
+            tex(1, backCv);
+            const U = n => gl.getUniformLocation(prog, n);
+            gl.uniform1i(U('uFront'), 0);
+            gl.uniform1i(U('uBack'), 1);
+            const m = /^#?([0-9a-f]{6})$/i.exec(String(edgeHex || ''));
+            const n = m ? parseInt(m[1], 16) : 0xb0b0c0;
+            gl.uniform3f(U('uEdge'), (n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255);
+            gl.uniform1f(U('uHolo'), strong ? 1 : 0.55);
+            const uP = U('uP'), uM = U('uM'), uT = U('uTime');
+            gl.enable(gl.DEPTH_TEST);
+            slot.appendChild(cv);
+
+            const D = 4;
+            const mul = (a, b) => { const o = new Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; };
+            const rotX = a => { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]; };
+            const rotY = a => { const c = Math.cos(a), s = Math.sin(a); return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]; };
+            const trans = z => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, z, 1];
+            const layout = () => {
+                const r = big.getBoundingClientRect(), s = slot.getBoundingClientRect();
+                if (!r.width) return;
+                const W = r.width * 1.7, H = r.height * 1.35;
+                const dpr = Math.min(2, window.devicePixelRatio || 1);
+                cv.style.width = W + 'px';
+                cv.style.height = H + 'px';
+                cv.style.left = (r.left - s.left + r.width / 2 - W / 2) + 'px';
+                cv.style.top = (r.top - s.top + r.height / 2 - H / 2) + 'px';
+                cv.width = Math.round(W * dpr);
+                cv.height = Math.round(H * dpr);
+                gl.viewport(0, 0, cv.width, cv.height);
+                // a carta 3D fica do mesmo tamanho da carta em HTML
+                const t = (D / hh) * (r.height / H);
+                const asp = W / H, near = 0.1, far = 20;
+                gl.uniformMatrix4fv(uP, false, new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0]));
+            };
+            layout();
+            const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(layout) : null;
+            if (ro) { ro.observe(big); ro.observe(slot); }
+            window.addEventListener('resize', layout);
+            const st = { rx: 0, ry: 0, flip: big.classList.contains('is-flipped') ? Math.PI : 0, raf: 0, dead: false, t0: performance.now(), shown: false };
+            const deg = name => (parseFloat(big.style.getPropertyValue(name)) || 0) * Math.PI / 180;
+            const frame = now => {
+                if (st.dead) return;
+                st.raf = requestAnimationFrame(frame);
+                if (!big.isConnected) return;
+                const t = (now - st.t0) / 1000;
+                st.rx += (-deg('--rx') - st.rx) * 0.2;
+                st.ry += (deg('--ry') + Math.sin(t * 0.6) * 0.035 - st.ry) * 0.2;
+                const flipTo = big.classList.contains('is-flipped') ? Math.PI : 0;
+                st.flip += (flipTo - st.flip) * 0.13;
+                let jx = 0;
+                if (big.classList.contains('is-evolving')) jx = (Math.random() - 0.5) * 0.06;
+                gl.uniformMatrix4fv(uM, false, new Float32Array(mul(trans(-D), mul(rotX(st.rx + jx), rotY(st.ry + st.flip)))));
+                gl.uniform1f(uT, t);
+                gl.clearColor(0, 0, 0, 0);
+                gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+                gl.drawArrays(gl.TRIANGLES, 0, v.length / 9);
+                if (!st.shown) { st.shown = true; big.classList.add('is-gl'); }
+            };
+            st.raf = requestAnimationFrame(frame);
+            return {
+                stop() {
+                    st.dead = true;
+                    cancelAnimationFrame(st.raf);
+                    if (ro) ro.disconnect();
+                    window.removeEventListener('resize', layout);
+                    big.classList.remove('is-gl');
+                    const e = gl.getExtension('WEBGL_lose_context');
+                    if (e) e.loseContext();
+                    cv.remove();
+                }
+            };
+        }
+
         function openViewer(index, direction, evolved) {
             if (index < 0 || !shown[index]) return;
+            unmountCard3D();
             if (viewer.hidden) lastFocus = document.activeElement;
             current = index;
             const card = shown[index];
@@ -427,11 +570,13 @@
                 document.getElementById('flipBtn').focus({ preventScroll: true });
             }
             Codex.rarityFx(big.querySelector('.tcg-front'), card.rarity);
+            mountCard3D(big, card, currentSpecial);
             try { history.replaceState(null, '', `#c/${card.key}`); } catch {}
         }
 
         function closeViewer() {
             stopGyro();
+            unmountCard3D();
             viewer.hidden = true;
             document.body.classList.remove('modal-open');
             try { history.replaceState(null, '', location.pathname); } catch {}

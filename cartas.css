@@ -715,3 +715,8 @@
 @media (prefers-reduced-motion: reduce) {
     .viewer-stage .tcg.is-evolving .tcg-inner, .viewer-stage .tcg.evolve-in { animation: none !important; }
 }
+
+/* 🃏 Carta 3D em WebGL (carta ampliada) */
+#viewerSlot { position: relative; }
+.tcg-gl { position: absolute; z-index: 2; pointer-events: none; }
+.viewer-stage .tcg.is-gl .tcg-inner { visibility: hidden; }
