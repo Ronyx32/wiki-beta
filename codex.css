@@ -2509,9 +2509,9 @@ footer.site-footer {
 .modal-character-image.is-transforming { animation: avatarCharge 0.9s var(--ease); }
 @keyframes avatarCharge {
     0% { transform: scale(1); }
-    25% { transform: scale(0.88) rotate(-4deg); filter: brightness(2); }
-    55% { transform: scale(1.12) rotate(3deg); filter: brightness(1.6); }
-    100% { transform: scale(1); filter: none; }
+    25% { transform: scale(0.88) rotate(-4deg); }
+    55% { transform: scale(1.12) rotate(3deg); }
+    100% { transform: scale(1); }
 }
 
 /* ========================================
@@ -2775,9 +2775,9 @@ footer.site-footer {
     100% { transform: scale(0.8); filter: brightness(2.4); }
 }
 @keyframes tfxPop { 0% { transform: scale(0.6); filter: brightness(3); } 100% { transform: scale(1); filter: none; } }
-@keyframes tfxRing { 0% { opacity: 1; transform: scale(0.6); } 100% { opacity: 0; transform: scale(7); border-width: 1px; } }
+@keyframes tfxRing { 0% { opacity: 1; transform: scale(0.6); } 100% { opacity: 0; transform: scale(7); } }
 @keyframes tfxFlash { 0% { opacity: 0.95; } 100% { opacity: 0; } }
-@keyframes tfxTitle { 0% { opacity: 0; transform: scale(1.7); letter-spacing: 0.2em; } 100% { opacity: 1; transform: none; } }
+@keyframes tfxTitle { 0% { opacity: 0; transform: scale(1.7); } 100% { opacity: 1; transform: none; } }
 
 /* Segurar para transformar: o anel de energia enche no botão */
 .transform-btn {
