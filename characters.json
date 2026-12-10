@@ -531,5 +531,113 @@
       "alinhamento": "Vilão",
       "escala": "Galáxia"
     }
+  },
+  {
+    "id": 6,
+    "name": "Cold (criança)",
+    "rarity": "raro",
+    "image": "./images/cold-crianca-mxgxflcw.jpg",
+    "imageFocus": "38% 80%",
+    "element": "gelo",
+    "emoji": "👤",
+    "stats": {
+      "power": 10,
+      "defense": 9,
+      "speed": 21,
+      "intelligence": 50,
+      "magic": 60,
+      "stamina": 14
+    },
+    "profile": {
+      "classe": "Principe",
+      "especie": "Humano alterado",
+      "idade": "12",
+      "origem": "Terra",
+      "situacao": "Vivo",
+      "alinhamento": "Herói",
+      "escala": "Pessoa"
+    },
+    "story": "<h3>Origem</h3>",
+    "relationships": [],
+    "abilities": [],
+    "theme": {
+      "youtube": "https://www.youtube.com/watch?v=EDNtmyTavkA"
+    },
+    "opening": {
+      "style": "heroi"
+    },
+    "domain": {
+      "name": "Gelo",
+      "kind": "nevasca"
+    },
+    "forms": [
+      {
+        "name": "Ressonância da marca",
+        "rarity": "mitico",
+        "stats": {
+          "power": 20,
+          "defense": 20,
+          "speed": 23,
+          "intelligence": 60,
+          "magic": 70,
+          "stamina": 20
+        },
+        "image": "./images/cold-crianca-mxgxflcw-f1.jpg",
+        "aura": "#52d6fc",
+        "theme": {
+          "youtube": "https://www.youtube.com/watch?v=Lsv4wg9YU8Y"
+        },
+        "gallery": [
+          {
+            "src": "./images/cold-crianca-mxgxflcw-f1-g1.jpg"
+          },
+          {
+            "src": "./images/cold-crianca-mxgxflcw-f1-g2.jpg"
+          },
+          {
+            "src": "./images/cold-crianca-mxgxflcw-f1-g3.jpg"
+          },
+          {
+            "src": "./images/cold-crianca-mxgxflcw-f1-g4.jpg"
+          },
+          {
+            "src": "./images/cold-crianca-mxgxflcw-f1-g5.jpg"
+          },
+          {
+            "src": "./images/cold-crianca-mxgxflcw-f1-g6.jpg"
+          }
+        ],
+        "opening": {
+          "style": "heroi",
+          "transformAt": 10,
+          "rankAt": 40
+        }
+      }
+    ],
+    "shortName": "Cold",
+    "cardBack": "gelo",
+    "gallery": [
+      {
+        "src": "./images/cold-crianca-mxgxflcw-g1.jpg"
+      },
+      {
+        "src": "./images/cold-crianca-mxgxflcw-g2.jpg"
+      },
+      {
+        "src": "./images/cold-crianca-mxgxflcw-g3.jpg"
+      },
+      {
+        "src": "./images/cold-crianca-mxgxflcw-g4.jpg"
+      },
+      {
+        "src": "./images/cold-crianca-mxgxflcw-g5.jpg"
+      },
+      {
+        "src": "./images/cold-crianca-mxgxflcw-g6.jpg"
+      },
+      {
+        "src": "./images/cold-crianca-mxgxflcw-g7.jpg"
+      }
+    ]
   }
 ]
