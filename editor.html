@@ -1343,7 +1343,7 @@
                 </div>
                 <div class="panel">
                     <h2 class="panel-title">Capítulos</h2>
-                    <p class="panel-sub">Cada linha do texto vira um parágrafo. Use <b>**negrito**</b>, <i>*itálico*</i> e <b>***</b> sozinho numa linha para uma pausa de cena. Ponha imagens entre os textos: "no meio do texto" ou "página inteira", como uma ilustração de livro.</p>
+                    <p class="panel-sub">Cada linha do texto vira um parágrafo. Use <b>**negrito**</b>, <i>*itálico*</i> e <b>***</b> sozinho numa linha para uma pausa de cena. Ponha imagens entre os textos e escolha onde ficam: no meio, à esquerda ou à direita com o texto em volta, grande, página inteira ou página dupla (a imagem ocupa o livro aberto).</p>
                     <div class="bk-chapters" id="bkChapters" aria-live="polite"></div>
                     <button type="button" class="add-btn" data-bk-act="ch-add">＋ Novo capítulo</button>
                 </div>
@@ -6604,7 +6604,7 @@
                 chapters: (Array.isArray(b.chapters) ? b.chapters : []).map(c => ({
                     title: str(c && c.title),
                     blocks: (Array.isArray(c && c.blocks) ? c.blocks : []).map(x => x && x.type === 'image'
-                        ? { type: 'image', src: str(x.src), caption: str(x.caption), size: x.size === 'page' ? 'page' : 'normal', pending: x.pending || null }
+                        ? { type: 'image', src: str(x.src), caption: str(x.caption), size: ['normal', 'left', 'right', 'wide', 'page', 'spread'].includes(x.size) ? x.size : 'normal', pending: x.pending || null }
                         : { type: 'text', text: str(x && x.text) })
                 }))
             };
@@ -6695,8 +6695,8 @@
                                 <div class="bk-img-fields">
                                     <input type="text" id="bkcap-${ci}-${bi}" data-bk-ch="${ci}" data-bk-bl="${bi}" data-field="caption" value="${escapeHtml(b.caption)}" maxlength="140" placeholder="Legenda (opcional)" aria-label="Legenda da imagem">
                                     <select data-bk-ch="${ci}" data-bk-bl="${bi}" data-field="size" aria-label="Tamanho da imagem">
-                                        <option value="normal" ${b.size !== 'page' ? 'selected' : ''}>No meio do texto</option>
-                                        <option value="page" ${b.size === 'page' ? 'selected' : ''}>Página inteira</option>
+                                        ${[['normal', '⬛ No meio do texto (centralizada)'], ['left', '◧ À esquerda, com o texto ao lado'], ['right', '◨ À direita, com o texto ao lado'], ['wide', '▬ Grande, na largura toda'], ['page', '📄 Página inteira'], ['spread', '📖 Página dupla (as duas páginas abertas)']]
+                                            .map(([v, t]) => `<option value="${v}" ${b.size === v ? 'selected' : ''}>${t}</option>`).join('')}
                                     </select>
                                     ${b.pending ? '<span class="bk-new">Nova · vai junto quando salvar</span>' : ''}
                                 </div></div>${tools}</div>`;

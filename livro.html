@@ -156,9 +156,43 @@
         .bk-hint { margin-top: 10px; font-size: 0.82rem; color: var(--text-3); text-align: center; transition: opacity 0.6s; }
         .book-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-2); font: 600 1rem var(--font-display); }
         .measure { position: absolute; left: -9999px; top: 0; width: 400px; height: 600px; visibility: hidden; pointer-events: none; }
-        @media (max-width: 520px) {
+        /* dobra no canto */
+        .fold-front { position: absolute; top: 0; width: 400px; height: 600px; z-index: 4; }
+        .fold-svg { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }
+        .fold-cast { z-index: 5; }
+        .fold-shade { z-index: 7; }
+        .fold-flapwrap { position: absolute; inset: 0; z-index: 6; pointer-events: none; filter: drop-shadow(0 0 9px rgba(0, 0, 0, 0.38)); }
+        .fold-flap { position: absolute; top: 0; left: 0; width: 400px; height: 600px; transform-origin: 0 0; }
+
+        /* imagens ao lado do texto e página dupla */
+        figure.fig.fl { float: left; margin: 4px 14px 6px 0; }
+        figure.fig.fr { float: right; margin: 4px 0 6px 14px; }
+        figure.fig.fl figcaption, figure.fig.fr figcaption { font-size: 12.5px; max-width: 150px; }
+        .pg-spread { background: #1a1410; }
+        .pg-spread::before { opacity: 0.45; }
+        .pg-spread > img { position: absolute; top: 0; width: 800px; height: 600px; object-fit: cover; z-index: 1; }
+        .pg-spread.right > img { left: -400px; }
+        .pg-spread.left > img { left: 0; }
+        .pg-spread .sp-cap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; padding: 40px 26px 18px; text-align: right; font: italic 15px/1.35 'EB Garamond', serif; color: #f6ecd4; background: linear-gradient(transparent, rgba(0, 0, 0, 0.6)); }
+
+        /* opções */
+        .book-bar { position: relative; }
+        .bk-btn[aria-expanded="true"] { background: var(--surface-3); border-color: rgba(220, 180, 100, 0.7); }
+        .bk-opts { position: absolute; bottom: calc(100% + 12px); left: 50%; translate: -50% 0; z-index: 40; width: min(360px, calc(100vw - 24px)); padding: 14px 14px 16px; border-radius: 18px; background: rgba(18, 16, 40, 0.96); border: 1px solid rgba(220, 180, 100, 0.35); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+        .bk-opts[hidden] { display: none; }
+        .bk-opt-title { margin: 10px 0 6px; font: 700 0.78rem var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; color: #e3bd6c; }
+        .bk-opt-title:first-child { margin-top: 0; }
+        .bk-seg { display: flex; gap: 6px; flex-wrap: wrap; }
+        .bk-seg button { flex: 1 1 auto; min-height: 42px; padding: 6px 10px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text-2); font: 600 0.85rem var(--font-display); cursor: pointer; }
+        .bk-seg button[aria-pressed="true"] { color: #1b1206; background: linear-gradient(180deg, #f3d58a, #c9963f); border-color: #f3d58a; }
+        @media (max-width: 560px) {
+            .book-main { padding-top: 8px; }
+            .book-bar { width: 100%; max-width: 440px; margin-top: 18px; gap: 8px; justify-content: space-between; }
             .bk-wide-text { display: none; }
-            .bk-info { min-width: 0; flex-basis: 100%; order: -1; }
+            .bk-info { min-width: 0; flex-basis: 100%; order: -1; margin-bottom: 2px; }
+            .bk-btn { height: 50px; min-width: 50px; }
+            .bk-arrow { min-width: 72px; height: 56px; font-size: 2.1rem; }
+            .bk-hint { font-size: 0.78rem; margin-top: 8px; }
         }
     </style>
 </head>
@@ -184,12 +218,31 @@
             <button type="button" class="bk-btn bk-arrow" id="prevBtn" aria-label="Página anterior">‹</button>
             <button type="button" class="bk-btn" id="tocBtn"><span aria-hidden="true">☰</span><span class="bk-wide-text">&nbsp;Sumário</span></button>
             <span class="bk-info" id="pageInfo" aria-live="polite"></span>
-            <button type="button" class="bk-btn" id="soundBtn" aria-pressed="true" aria-label="Som da folha">🔊</button>
+            <button type="button" class="bk-btn" id="optsBtn" aria-expanded="false" aria-controls="opts" aria-label="Opções da virada de página">⚙️</button>
             <a class="bk-btn" href="editor.html#livro" title="Escrever no livro" aria-label="Escrever no livro">✒️</a>
             <button type="button" class="bk-btn bk-arrow" id="nextBtn" aria-label="Próxima página">›</button>
+            <div class="bk-opts" id="opts" role="group" aria-label="Opções do livro" hidden>
+                <p class="bk-opt-title">Virada da página</p>
+                <div class="bk-seg" data-opt="style">
+                    <button type="button" data-v="dobra">📄 Dobra no canto</button>
+                    <button type="button" data-v="curva">🌀 Curva 3D</button>
+                    <button type="button" data-v="simples">➡️ Simples</button>
+                </div>
+                <p class="bk-opt-title">Velocidade</p>
+                <div class="bk-seg" data-opt="speed">
+                    <button type="button" data-v="lenta">Lenta</button>
+                    <button type="button" data-v="normal">Normal</button>
+                    <button type="button" data-v="rapida">Rápida</button>
+                </div>
+                <p class="bk-opt-title">Som do papel</p>
+                <div class="bk-seg" data-opt="sound">
+                    <button type="button" data-v="1">🔊 Ligado</button>
+                    <button type="button" data-v="0">🔇 Desligado</button>
+                </div>
+            </div>
         </div>
         <div class="bk-progress" aria-hidden="true"><i id="progress"></i></div>
-        <p class="bk-hint" id="hint">Arraste a ponta da folha ou toque nas laterais para virar</p>
+        <p class="bk-hint" id="hint">Puxe o canto da folha, toque nas laterais ou use as setas</p>
     </main>
 
     <div class="measure" aria-hidden="true">
@@ -209,7 +262,11 @@
         const reduced = Codex.reducedMotion;
         let BOOK = null, P = [], seq = [], chapterIdx = [], contentStart = 0;
         let mode = 'spread', pos = 0, busy = null, queued = 0, scale = 1;
-        let soundOn = localStorage.getItem('codex.livro.som') !== '0';
+        const OPT_KEY = 'codex.livro.opts';
+        let opts = { style: 'dobra', speed: 'normal', sound: localStorage.getItem('codex.livro.som') !== '0' };
+        try { Object.assign(opts, JSON.parse(localStorage.getItem(OPT_KEY) || '{}')); } catch {}
+        const SPEED = { lenta: 1.6, normal: 1, rapida: 0.55 };
+        const IMG_SIZES = ['normal', 'left', 'right', 'wide', 'page', 'spread'];
         const imgInfo = new Map();
 
         // ---------- dados ----------
@@ -225,7 +282,7 @@
                 chapters: (Array.isArray(b.chapters) ? b.chapters : []).map(c => ({
                     title: str(c && c.title).trim(),
                     blocks: (Array.isArray(c && c.blocks) ? c.blocks : []).map(x => x && x.type === 'image'
-                        ? { type: 'image', src: safeSrc(str(x.src).trim()), caption: str(x.caption).trim(), size: x.size === 'page' ? 'page' : 'normal' }
+                        ? { type: 'image', src: safeSrc(str(x.src).trim()), caption: str(x.caption).trim(), size: IMG_SIZES.includes(x.size) ? x.size : 'normal' }
                         : { type: 'text', text: str(x && x.text) })
                         .filter(x => x.type === 'image' ? x.src : x.text.trim())
                 })).filter(c => c.title || c.blocks.length)
@@ -275,8 +332,8 @@
             if (h > maxH) { h = maxH; w = h * info.w / info.h; }
             return { w: Math.round(w), h: Math.round(h) };
         }
-        function figHTML(bl, info, maxH) {
-            const s = fitSize(info, 314, maxH);
+        function figHTML(bl, info, maxH, maxW = 314) {
+            const s = fitSize(info, maxW, maxH);
             return `<img src="${esc(bl.src)}" alt="${esc(bl.caption)}" style="width:${s.w}px;height:${s.h}px">${bl.caption ? `<figcaption>${esc(bl.caption)}</figcaption>` : ''}`;
         }
         const openingHTML = (ch, ci) => `<header class="ch-open"><div class="ch-num">Capítulo ${roman(ci + 1)}</div><h2 class="ch-title">${esc(ch.title || 'Sem título')}</h2><div class="ch-orn">❦</div></header>`;
@@ -325,22 +382,31 @@
                             out.push({ kind: 'plate', ch: ci, src: bl.src, caption: bl.caption, info });
                             continue;
                         }
-                        let maxH = 250;
+                        if (bl.size === 'spread') {
+                            // página dupla: começa sempre numa página da esquerda
+                            if (count || opening) flush();
+                            if (out.length % 2 === 0) out.push({ kind: 'blank', ch: ci });
+                            out.push({ kind: 'spreadL', ch: ci, src: bl.src, caption: bl.caption, info }, { kind: 'spreadR', ch: ci, src: bl.src, caption: bl.caption, info });
+                            continue;
+                        }
+                        const side = bl.size === 'left' || bl.size === 'right';
+                        const maxW = side ? 140 : 314, H0 = side ? 200 : bl.size === 'wide' ? 380 : 250, minH = side ? 90 : 150;
+                        let maxH = H0;
                         const fig = document.createElement('figure');
-                        fig.className = 'fig';
-                        const draw = () => { fig.innerHTML = figHTML(bl, info, maxH); };
+                        fig.className = 'fig' + (bl.size === 'left' ? ' fl' : bl.size === 'right' ? ' fr' : '');
+                        const draw = () => { fig.innerHTML = figHTML(bl, info, maxH, maxW); };
                         draw();
                         mp.appendChild(fig);
                         if (!fits()) {
                             const over = mp.scrollHeight - mp.clientHeight;
-                            const h = fitSize(info, 314, maxH).h;
-                            if (h - over >= 150) { maxH = h - over - 2; draw(); }
+                            const h = fitSize(info, maxW, maxH).h;
+                            if (h - over >= minH) { maxH = h - over - 2; draw(); }
                             if (!fits()) {
                                 fig.remove();
                                 if (count || opening) flush();
-                                maxH = 250; draw();
+                                maxH = H0; draw();
                                 mp.appendChild(fig);
-                                if (!fits()) { maxH = Math.max(60, fitSize(info, 314, maxH).h - (mp.scrollHeight - mp.clientHeight) - 2); draw(); }
+                                if (!fits()) { maxH = Math.max(60, fitSize(info, maxW, maxH).h - (mp.scrollHeight - mp.clientHeight) - 2); draw(); }
                             }
                         }
                         count++;
@@ -380,7 +446,7 @@
             if (P.length % 2) P.push({ kind: 'blank' });
             P.push({ kind: 'endpaper' }, { kind: 'back' });
             chapterIdx = chStart.map(c => c + contentStart);
-            seq = P.map((p, i) => i).filter(i => P[i].kind !== 'blank' && P[i].kind !== 'endpaper');
+            seq = P.map((p, i) => i).filter(i => !['blank', 'endpaper', 'spreadR'].includes(P[i].kind));
         }
 
         // ---------- páginas ----------
@@ -426,6 +492,15 @@
                 case 'plate': {
                     const s = fitSize(p.info, 330, p.caption ? 480 : 520);
                     return `<div class="${cls} pg-plate"><figure class="plate"><img src="${esc(p.src)}" alt="${esc(p.caption)}" style="width:${s.w}px;height:${s.h}px">${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ''}</figure>${foot}</div>`;
+                }
+                case 'spreadL':
+                case 'spreadR': {
+                    if (mode === 'single') {
+                        const s = fitSize(p.info, 330, p.caption ? 480 : 520);
+                        return `<div class="${cls} pg-plate"><figure class="plate"><img src="${esc(p.src)}" alt="${esc(p.caption)}" style="width:${s.w}px;height:${s.h}px">${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ''}</figure></div>`;
+                    }
+                    const sd = p.kind === 'spreadL' ? 'left' : 'right';
+                    return `<div class="page ${sd} pg-spread"><img src="${esc(p.src)}" alt="${sd === 'left' ? esc(p.caption) : ''}">${sd === 'right' && p.caption ? `<p class="sp-cap">${esc(p.caption)}</p>` : ''}</div>`;
                 }
                 case 'fin':
                     return `<div class="${cls}"><div class="fin"><div class="fin-orn">❦</div><p class="fin-t">Continua…</p><a href="editor.html#livro">✒️ Escrever o próximo capítulo</a></div></div>`;
@@ -517,7 +592,9 @@
         function fit() {
             if (!P.length) return;
             const availW = Math.max(280, stage.clientWidth - 8);
-            const used = $('siteNav').offsetHeight + $('bar').offsetHeight + 90;
+            const links = document.querySelector('.site-nav-links');
+            const fixedNav = links && getComputedStyle(links).position === 'fixed' ? links.offsetHeight + 26 : 0;
+            const used = $('siteNav').offsetHeight + $('bar').offsetHeight + 74 + fixedNav;
             const availH = Math.max(340, window.innerHeight - used);
             const newMode = availW >= 640 && availW > availH * 1.05 ? 'spread' : 'single';
             if (newMode !== mode && !busy) {
@@ -559,7 +636,149 @@
             return { leaf, strips };
         }
         const TRI = N * (N - 1) / 2;
-        function beginFlip(dir, to) {
+        // páginas da virada: [frente, verso] e o que fica embaixo
+        function flipPages(dir, to) {
+            const from = pos;
+            let front, back, hard;
+            if (mode === 'spread') {
+                if (dir > 0) { front = rightOf(from); back = leftOf(to); }
+                else { front = rightOf(to); back = leftOf(from); }
+                hard = isHard(front) || isHard(back);
+            } else {
+                front = dir > 0 ? seq[from] : seq[to];
+                back = -1;
+                hard = isHard(front);
+            }
+            return { front, back, hard };
+        }
+        function beginFlip(dir, to, corner) {
+            const { hard } = flipPages(dir, to);
+            if (!hard && opts.style === 'dobra') return beginFold(dir, to, corner || 'b');
+            return begin3D(dir, to, hard ? 0 : opts.style === 'curva' ? 58 : 0);
+        }
+
+        // ---------- dobra no canto: a folha é refletida numa linha de dobra que segue o dedo ----------
+        const SVGNS = 'http://www.w3.org/2000/svg';
+        const mk = (tag, cls) => { const e = document.createElement(tag); e.className = cls; return e; };
+        const polyStr = (pts, dx) => pts.map(p => `${(p.x + dx).toFixed(2)},${p.y.toFixed(2)}`).join(' ');
+        const clipStr = (pts, fx) => pts.length > 2 ? 'polygon(' + pts.map(p => `${fx(p).toFixed(2)}px ${p.y.toFixed(2)}px`).join(',') + ')' : 'polygon(0 0, 0 0, 0 0)';
+        function clipPoly(poly, f) {
+            const out = [];
+            for (let i = 0; i < poly.length; i++) {
+                const a = poly[i], b = poly[(i + 1) % poly.length], fa = f(a), fb = f(b);
+                if (fa >= 0) out.push(a);
+                if ((fa >= 0) !== (fb >= 0)) { const t = fa / (fa - fb); out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }); }
+            }
+            return out;
+        }
+        const RECT = [{ x: 0, y: 0 }, { x: PW, y: 0 }, { x: PW, y: PH }, { x: 0, y: PH }];
+        function foldGeom(C, M) {
+            // o papel continua preso na lombada: o canto não pode ir mais longe que a borda permite
+            const Sb = { x: 0, y: C.y }, So = { x: 0, y: PH - C.y }, diag = Math.hypot(PW, PH);
+            let dx = M.x - Sb.x, dy = M.y - Sb.y, d = Math.hypot(dx, dy);
+            if (d > PW) M = { x: Sb.x + dx * PW / d, y: Sb.y + dy * PW / d };
+            dx = M.x - So.x; dy = M.y - So.y; d = Math.hypot(dx, dy);
+            if (d > diag) M = { x: So.x + dx * diag / d, y: So.y + dy * diag / d };
+            const vx = M.x - C.x, vy = M.y - C.y, len = Math.hypot(vx, vy);
+            if (len < 0.5) return null;
+            const n = { x: vx / len, y: vy / len }, F = { x: (C.x + M.x) / 2, y: (C.y + M.y) / 2 };
+            const side = p => (p.x - F.x) * n.x + (p.y - F.y) * n.y;
+            const fold = clipPoly(RECT, p => -side(p));
+            const refl = p => { const s = 2 * side(p); return { x: p.x - s * n.x, y: p.y - s * n.y }; };
+            return { M, n, F, len, kept: clipPoly(RECT, side), fold, flap: fold.map(refl) };
+        }
+        function setGrad(g, x1, y1, x2, y2) {
+            g.setAttribute('x1', x1); g.setAttribute('y1', y1); g.setAttribute('x2', x2); g.setAttribute('y2', y2);
+        }
+        function beginFold(dir, to, corner) {
+            const from = pos;
+            const pg = flipPages(dir, to);
+            let front = pageHTML(pg.front, 'right'), back = pg.back >= 0 ? pageHTML(pg.back, 'left') : '';
+            if (mode === 'spread') {
+                if (dir > 0) setSlot(slotR, rightOf(to), 'right'); else setSlot(slotL, leftOf(to), 'left');
+            } else if (dir > 0) setSlot(slotR, seq[to], 'right');
+            if (!front) front = '<div class="page right pg-blank"></div>';
+            if (!back) back = versoHTML;
+            const spine = mode === 'spread' ? PW : 0;
+            const frontEl = mk('div', 'fold-front');
+            frontEl.style.left = spine + 'px';
+            frontEl.innerHTML = front;
+            const svg = (cls, grad) => {
+                const s = document.createElementNS(SVGNS, 'svg');
+                s.setAttribute('class', 'fold-svg ' + cls);
+                s.setAttribute('width', mode === 'spread' ? 2 * PW : PW);
+                s.setAttribute('height', PH);
+                s.innerHTML = `<defs><linearGradient id="g-${cls}" gradientUnits="userSpaceOnUse">${grad}</linearGradient></defs><polygon fill="url(#g-${cls})" points=""/>`;
+                return s;
+            };
+            const castSvg = svg('fold-cast', '<stop offset="0" stop-color="#000" stop-opacity="0.45"/><stop offset="0.35" stop-color="#000" stop-opacity="0.16"/><stop offset="1" stop-color="#000" stop-opacity="0"/>');
+            const shadeSvg = svg('fold-shade', '<stop offset="0" stop-color="#2a1500" stop-opacity="0.34"/><stop offset="0.09" stop-color="#2a1500" stop-opacity="0.08"/><stop offset="0.36" stop-color="#fff8e6" stop-opacity="0.26"/><stop offset="0.7" stop-color="#fff8e6" stop-opacity="0.05"/><stop offset="1" stop-color="#2a1500" stop-opacity="0.14"/>');
+            const flapWrap = mk('div', 'fold-flapwrap'), flap = mk('div', 'fold-flap');
+            flap.innerHTML = back;
+            flapWrap.appendChild(flap);
+            book.append(frontEl, castSvg, flapWrap, shadeSvg);
+            const castPoly = castSvg.querySelector('polygon'), castGrad = castSvg.querySelector('linearGradient');
+            const shadePoly = shadeSvg.querySelector('polygon'), shadeGrad = shadeSvg.querySelector('linearGradient');
+            const cy = corner === 't' ? 0 : PH;
+            const C = { x: PW, y: cy }, E = { x: -PW, y: cy };
+            setShift(shiftFor(to), true);
+            const ctrl = {
+                fold: true, dir, C, E, M: dir > 0 ? C : E, p: dir > 0 ? 0 : 1,
+                setM(M) {
+                    const g = foldGeom(C, M);
+                    if (!g) {
+                        frontEl.style.clipPath = 'none';
+                        flapWrap.style.visibility = 'hidden';
+                        castPoly.setAttribute('points', ''); shadePoly.setAttribute('points', '');
+                        ctrl.M = C; ctrl.p = 0;
+                        return;
+                    }
+                    ctrl.M = g.M;
+                    ctrl.p = Math.min(1, Math.max(0, (PW - g.M.x) / (2 * PW)));
+                    frontEl.style.clipPath = clipStr(g.kept, p => p.x);
+                    flapWrap.style.visibility = '';
+                    const { n, F } = g, k = 2 * (F.x * n.x + F.y * n.y);
+                    const a = -(1 - 2 * n.x * n.x), b = 2 * n.x * n.y, c = -2 * n.x * n.y, d = 1 - 2 * n.y * n.y;
+                    const e = (1 - 2 * n.x * n.x) * PW + k * n.x + spine, f = -2 * n.x * n.y * PW + k * n.y;
+                    flap.style.transform = `matrix(${a},${b},${c},${d},${e},${f})`;
+                    flap.style.clipPath = clipStr(g.fold, p => PW - p.x);
+                    const gl = Math.max(1, g.len / 2);
+                    shadePoly.setAttribute('points', polyStr(g.flap, spine));
+                    setGrad(shadeGrad, F.x + spine, F.y, F.x + spine + n.x * gl, F.y + n.y * gl);
+                    const cl = Math.min(70, 14 + g.len * 0.28);
+                    castPoly.setAttribute('points', polyStr(g.fold, spine));
+                    setGrad(castGrad, F.x + spine, F.y, F.x + spine - n.x * cl, F.y - n.y * cl);
+                },
+                set(p) {
+                    // clique: o canto sobe num arco e cruza a página
+                    const L = PH * 0.17 * Math.sin(Math.PI * p);
+                    ctrl.setM({ x: PW - 2 * PW * p, y: corner === 't' ? L : PH - L });
+                    ctrl.p = p;
+                },
+                end(done) {
+                    if (done) {
+                        pos = to;
+                        if (mode === 'spread') {
+                            if (dir > 0) setSlot(slotL, leftOf(to), 'left'); else setSlot(slotR, rightOf(to), 'right');
+                        } else setSlot(slotR, seq[to], 'right');
+                    } else {
+                        if (mode === 'spread') {
+                            if (dir > 0) setSlot(slotR, rightOf(from), 'right'); else setSlot(slotL, leftOf(from), 'left');
+                        } else setSlot(slotR, seq[from], 'right');
+                        setShift(shiftFor(from), true);
+                    }
+                    frontEl.remove(); castSvg.remove(); flapWrap.remove(); shadeSvg.remove();
+                    busy = null;
+                    edges();
+                    updateUI();
+                }
+            };
+            busy = ctrl;
+            ctrl.setM(ctrl.M);
+            return ctrl;
+        }
+
+        function begin3D(dir, to, bendAmt) {
             const from = pos;
             let front, back, hard;
             if (mode === 'spread') {
@@ -575,7 +794,7 @@
             const { leaf, strips } = buildLeaf(front, back);
             book.appendChild(leaf);
             setShift(shiftFor(to), true);
-            const bend = (hard ? 0 : 58) * (dir > 0 ? -1 : 1);
+            const bend = bendAmt * (dir > 0 ? -1 : 1);
             const T = new Array(N), sh = new Array(N + 1);
             const ctrl = {
                 p: dir > 0 ? 0 : 1,
@@ -649,8 +868,27 @@
             };
             requestAnimationFrame(step);
         }
+        function animateM(ctrl, M0, M1, dur, done) {
+            const t0 = performance.now();
+            const out = t => 1 - Math.pow(1 - t, 3);
+            const lift = Math.abs(M1.x - M0.x) > PW * 0.6 ? PH * 0.12 : 0;
+            const step = now => {
+                const t = Math.min(1, (now - t0) / dur), k = out(t);
+                const l = lift * Math.sin(Math.PI * k);
+                ctrl.setM({ x: M0.x + (M1.x - M0.x) * k, y: M0.y + (M1.y - M0.y) * k + (ctrl.C.y ? -l : l) });
+                if (t < 1) requestAnimationFrame(step); else done();
+            };
+            requestAnimationFrame(step);
+        }
+        function killPeek() {
+            if (!peek) return;
+            const c = peek.ctrl;
+            peek = null;
+            c.end(false);
+        }
         function go(dir, toPos) {
             if (!P.length) return;
+            killPeek();
             if (busy) { if (toPos === undefined) queued = dir; return; }
             const to = toPos !== undefined ? toPos : pos + dir;
             if (to < 0 || to > maxPos() || to === pos) return;
@@ -659,7 +897,7 @@
             const ctrl = beginFlip(dir, to);
             rustle();
             if (reduced.matches) { ctrl.end(true); return; }
-            const dur = (mode === 'spread' ? 1000 : 820) * (Math.abs(to - pos) > 1 ? 1.1 : 1);
+            const dur = (mode === 'spread' ? 1000 : 820) * (Math.abs(to - pos) > 1 ? 1.1 : 1) * (SPEED[opts.speed] || 1);
             animate(ctrl, ctrl.p, dir > 0 ? 1 : 0, dur, () => {
                 ctrl.end(true);
                 if (queued) { const q = queued; queued = 0; go(q); }
@@ -670,47 +908,90 @@
         }
 
         // ---------- arrastar a folha com o dedo/mouse ----------
-        let drag = null;
+        let drag = null, peek = null;
+        const spineX = () => mode === 'spread' ? PW : 0;
+        function localPt(e) {
+            const r = book.getBoundingClientRect();
+            return { x: (e.clientX - r.left) / scale - spineX(), y: (e.clientY - r.top) / scale };
+        }
+        const dirAt = L => mode === 'spread' ? (L.x >= 0 ? 1 : -1) : (L.x >= PW * 0.4 ? 1 : -1);
+        const canGo = dir => { const to = pos + dir; return to >= 0 && to <= maxPos(); };
         book.addEventListener('pointerdown', e => {
-            if (busy || (e.pointerType === 'mouse' && e.button !== 0) || e.target.closest('a, button')) return;
-            const r = slotR.getBoundingClientRect();
-            const pw = r.width;
-            let dir;
-            if (mode === 'spread') dir = e.clientX >= r.left ? 1 : -1;
-            else dir = e.clientX >= r.left + pw * 0.4 ? 1 : -1;
-            drag = { x: e.clientX, y: e.clientY, dir, pw, ctrl: null, t: performance.now(), id: e.pointerId, lastX: e.clientX, lastT: performance.now(), v: 0 };
+            if ((e.pointerType === 'mouse' && e.button !== 0) || e.target.closest('a, button')) return;
+            if (busy && !(peek && busy === peek.ctrl)) return;
+            const L = localPt(e);
+            let dir = dirAt(L), corner = L.y < PH / 2 ? 't' : 'b', ctrl = null;
+            if (peek) {
+                if (peek.dir === dir) { ctrl = peek.ctrl; corner = peek.corner; }
+                else killPeek();
+                peek = null;
+            }
+            drag = { x: e.clientX, y: e.clientY, L0: L, dir, corner, ctrl, M0: ctrl ? ctrl.M : null, id: e.pointerId, lastX: e.clientX, lastT: performance.now(), v: 0, pw: slotR.getBoundingClientRect().width };
+            if (ctrl) { try { book.setPointerCapture(e.pointerId); } catch {} }
         });
         book.addEventListener('pointermove', e => {
-            if (!drag || e.pointerId !== drag.id) return;
-            const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-            if (!drag.ctrl) {
-                if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy)) return;
-                const to = pos + drag.dir;
-                if (to < 0 || to > maxPos()) { drag = null; return; }
-                try { book.setPointerCapture(e.pointerId); } catch {}
-                hideHint();
-                drag.ctrl = beginFlip(drag.dir, to);
-                rustle();
+            if (drag && e.pointerId === drag.id) {
+                const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+                if (!drag.ctrl) {
+                    if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy)) return;
+                    if (!canGo(drag.dir)) { drag = null; return; }
+                    try { book.setPointerCapture(e.pointerId); } catch {}
+                    hideHint();
+                    drag.ctrl = beginFlip(drag.dir, pos + drag.dir, drag.corner);
+                    drag.M0 = drag.ctrl.fold ? drag.ctrl.M : null;
+                    rustle();
+                }
+                const now = performance.now();
+                drag.v = (e.clientX - drag.lastX) / Math.max(1, now - drag.lastT);
+                drag.lastX = e.clientX; drag.lastT = now;
+                if (drag.ctrl.fold) {
+                    const L = localPt(e);
+                    drag.ctrl.setM({ x: drag.M0.x + L.x - drag.L0.x, y: drag.M0.y + L.y - drag.L0.y });
+                } else {
+                    const span = mode === 'spread' ? drag.pw * 1.8 : drag.pw * 1.25;
+                    drag.ctrl.set(drag.dir > 0 ? Math.min(1, Math.max(0, -dx / span)) : 1 - Math.min(1, Math.max(0, dx / span)));
+                }
+                return;
             }
-            const now = performance.now();
-            drag.v = (e.clientX - drag.lastX) / Math.max(1, now - drag.lastT);
-            drag.lastX = e.clientX; drag.lastT = now;
-            const span = mode === 'spread' ? drag.pw * 1.8 : drag.pw * 1.25;
-            const p = drag.dir > 0 ? Math.min(1, Math.max(0, -dx / span)) : 1 - Math.min(1, Math.max(0, dx / span));
-            drag.ctrl.set(p);
+            // 👆 mouse perto do canto: a folha levanta um pouquinho e segue o mouse
+            if (e.pointerType !== 'mouse' || drag || opts.style !== 'dobra' || reduced.matches) return;
+            const L = localPt(e);
+            const nearY = L.y < 80 ? 't' : L.y > PH - 80 ? 'b' : null;
+            let dir = 0;
+            if (nearY && L.x > PW - 80 && L.x <= PW + 4 && canGo(1)) dir = 1;
+            else if (nearY && mode === 'spread' && L.x < -PW + 80 && L.x >= -PW - 4 && canGo(-1)) dir = -1;
+            if (dir && peek && (peek.dir !== dir || peek.corner !== nearY)) killPeek();
+            if (dir && !peek && !busy) {
+                if (flipPages(dir, pos + dir).hard) return;
+                peek = { dir, corner: nearY, ctrl: beginFold(dir, pos + dir, nearY) };
+            }
+            if (peek) {
+                if (!dir) { killPeek(); return; }
+                const base = dir > 0 ? peek.ctrl.C : peek.ctrl.E;
+                const tx = dir > 0 ? Math.min(-14, (L.x - base.x) * 0.9) : Math.max(14, (L.x - base.x) * 0.9);
+                const ty = nearY === 'b' ? Math.min(-12, (L.y - base.y) * 0.9) : Math.max(12, (L.y - base.y) * 0.9);
+                peek.ctrl.setM({ x: base.x + tx - (dir > 0 ? 22 : -22), y: base.y + ty });
+            }
         });
+        book.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !drag) killPeek(); });
         const release = e => {
             if (!drag || e.pointerId !== drag.id) return;
             const d = drag;
             drag = null;
-            if (!d.ctrl) {
-                if (e.type === 'pointerup' && Math.abs(e.clientX - d.x) < 10 && Math.abs(e.clientY - d.y) < 10) go(d.dir);
-                return;
+            const tap = e.type === 'pointerup' && Math.abs(e.clientX - d.x) < 10 && Math.abs(e.clientY - d.y) < 10;
+            if (!d.ctrl) { if (tap) go(d.dir); return; }
+            const c = d.ctrl, p = c.p;
+            const done = tap || (d.dir > 0 ? (p > 0.3 || d.v < -0.5) && d.v < 0.5 : (p < 0.7 || d.v > 0.5) && d.v > -0.5);
+            if (tap) rustle();
+            const sp = SPEED[opts.speed] || 1;
+            if (c.fold) {
+                const target = done ? (d.dir > 0 ? c.E : c.C) : (d.dir > 0 ? c.C : c.E);
+                const dist = Math.hypot(target.x - c.M.x, target.y - c.M.y) / (2 * PW);
+                animateM(c, c.M, target, (260 + 700 * dist) * sp, () => c.end(done));
+            } else {
+                const target = done ? (d.dir > 0 ? 1 : 0) : (d.dir > 0 ? 0 : 1);
+                animate(c, p, target, (260 + 520 * Math.abs(target - p)) * sp, () => c.end(done));
             }
-            const p = d.ctrl.p;
-            const done = d.dir > 0 ? (p > 0.3 || d.v < -0.5) && d.v < 0.5 : (p < 0.7 || d.v > 0.5) && d.v > -0.5;
-            const target = done ? (d.dir > 0 ? 1 : 0) : (d.dir > 0 ? 0 : 1);
-            animate(d.ctrl, p, target, 260 + 520 * Math.abs(target - p), () => d.ctrl.end(done));
         };
         book.addEventListener('pointerup', release);
         book.addEventListener('pointercancel', release);
@@ -734,7 +1015,7 @@
         // ---------- som de papel (feito na hora, sem arquivo) ----------
         let actx = null;
         function rustle() {
-            if (!soundOn) return;
+            if (!opts.sound) return;
             try {
                 actx = actx || new (window.AudioContext || window.webkitAudioContext)();
                 const now = actx.currentTime, d = 0.5, sr = actx.sampleRate;
@@ -758,17 +1039,33 @@
                 src.start(now);
             } catch {}
         }
-        function syncSound() {
-            $('soundBtn').textContent = soundOn ? '🔊' : '🔇';
-            $('soundBtn').setAttribute('aria-pressed', String(soundOn));
+        function syncOpts() {
+            document.querySelectorAll('#opts [data-opt]').forEach(g => {
+                const cur = g.dataset.opt === 'sound' ? (opts.sound ? '1' : '0') : opts[g.dataset.opt];
+                g.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === cur)));
+            });
         }
-        $('soundBtn').addEventListener('click', () => {
-            soundOn = !soundOn;
-            try { localStorage.setItem('codex.livro.som', soundOn ? '1' : '0'); } catch {}
-            syncSound();
-            if (soundOn) rustle();
+        function toggleOpts(open) {
+            const box = $('opts');
+            open = open === undefined ? box.hidden : open;
+            box.hidden = !open;
+            $('optsBtn').setAttribute('aria-expanded', String(open));
+        }
+        $('optsBtn').addEventListener('click', e => { e.stopPropagation(); toggleOpts(); });
+        $('opts').addEventListener('click', e => {
+            e.stopPropagation();
+            const b = e.target.closest('button[data-v]');
+            if (!b) return;
+            const key = b.closest('[data-opt]').dataset.opt;
+            opts[key] = key === 'sound' ? b.dataset.v === '1' : b.dataset.v;
+            try { localStorage.setItem(OPT_KEY, JSON.stringify(opts)); } catch {}
+            syncOpts();
+            if (key === 'sound' && opts.sound) rustle();
+            if (key === 'style' || key === 'speed') { toggleOpts(false); go(pos < maxPos() ? 1 : -1); }
         });
-        syncSound();
+        document.addEventListener('click', () => { if (!$('opts').hidden) toggleOpts(false); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('opts').hidden) { toggleOpts(false); $('optsBtn').focus(); } });
+        syncOpts();
 
         // ---------- abrir ----------
         async function init() {
