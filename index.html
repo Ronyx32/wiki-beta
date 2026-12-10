@@ -1373,16 +1373,491 @@
         // 🌑 Expansão de domínio ------------------------------------------------
         // A ficha é sugada para um redemoinho (filtro SVG), o mundo do personagem se abre do centro (WebGL)
         // e a ficha volta flutuando dentro dele. Fica ativo até desfazer ou fechar a ficha.
-        const DOMAIN_KINDS = ['abismo', 'cosmos', 'inferno', 'nevasca', 'tempestade', 'floresta', 'vazio'];
+        // Cada mundo é o miolo de um shader: o domínio compila só o mundo escolhido.
+        const DOMAIN_HEAD = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform vec2 uRes;
+uniform float uTime, uOpen;
+uniform vec3 uColor;
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    vec2 w = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), w.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), w.x), w.y);
+}
+float fbm(vec2 p) {
+    float v = 0.0, a = 0.5;
+    for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.02 + vec2(3.1, 1.7); a *= 0.5; }
+    return v;
+}
+float sr(float hi, float lo, float x) { return 1.0 - smoothstep(lo, hi, x); }
+mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+vec3 vor(vec2 x) {
+    vec2 i = floor(x), f = fract(x);
+    float d1 = 8.0, d2 = 8.0, h = 0.0;
+    for (int yy = -1; yy <= 1; yy++) for (int xx = -1; xx <= 1; xx++) {
+        vec2 g = vec2(float(xx), float(yy));
+        float d = length(g + vec2(hash(i + g), hash(i + g + 19.7)) - f);
+        if (d < d1) { d2 = d1; d1 = d; h = hash(i + g + 7.3); } else if (d < d2) { d2 = d; }
+    }
+    return vec3(d1, d2, h);
+}
+float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)); }
+vec2 star(vec2 c, float t) { return c + 0.5 + 0.35 * vec2(sin(t * 0.2 + hash(c) * 6.28), cos(t * 0.17 + hash(c + 3.0) * 6.28)); }
+`;
+        const DOMAIN_MAIN = `void main() {
+    vec2 uv = gl_FragCoord.xy / uRes;
+    vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
+    float r = length(p), a = atan(p.y, p.x), t = uTime, asp = uRes.x / uRes.y;
+    vec3 col = vec3(0.0);
+`;
+        const DOMAIN_TAIL = `
+    // o domínio se abre do centro, com uma borda de luz
+    float R = uOpen * 1.7;
+    float inside = sr(R, R - 0.06, r);
+    float edge = sr(0.08, 0.0, abs(r - R)) * step(0.001, uOpen) * step(uOpen, 0.999);
+    gl_FragColor = vec4(col * inside + mix(uColor, vec3(1.0), 0.5) * edge * 2.0, max(inside, edge));
+}`;
+        const DOMAIN_WORLDS = {
+            abismo: `        float sw = a + 0.35 * 2.0 / (r + 0.15) + t * 0.25;
+            float n = fbm(vec2(cos(sw), sin(sw)) * 2.0 + vec2(r * 3.0 - t * 0.4, 0.0));
+            float fil = pow(1.0 - abs(n * 2.0 - 1.0), 6.0);
+            col = vec3(0.01, 0.0, 0.02) + uColor * fil * (0.25 + 0.75 * sr(1.2, 0.1, r));
+            col += uColor * 0.25 * sr(0.5, 0.0, r) * (0.6 + 0.4 * sin(t * 2.0));
+            col *= smoothstep(0.02, 0.14, r);`,
+            cosmos: `        float sw = a + r * 3.0 - t * 0.15;
+            float neb = fbm(p * 2.2 + vec2(t * 0.03, 0.0));
+            float arms = pow(0.5 + 0.5 * cos(sw * 2.0), 3.0) * sr(1.0, 0.0, r);
+            col = mix(vec3(0.02, 0.01, 0.06), uColor, neb * 0.7) * (0.4 + neb) + vec3(0.9, 0.8, 1.0) * arms * 0.5 + uColor.zxy * 0.2 * fbm(p * 4.0 - t * 0.05);
+            vec2 cell = floor(gl_FragCoord.xy / 2.0);
+            col += step(0.996, hash(cell)) * (0.5 + 0.5 * sin(t * 2.0 + hash(cell + 3.0) * 30.0));
+            col += vec3(1.0, 0.95, 0.85) * sr(0.12, 0.0, r);`,
+            inferno: `        float n = fbm(vec2(uv.x * 6.0, uv.y * 3.0 - t * 1.2));
+            float flame = clamp((1.0 - uv.y) * 1.3 - n * 0.7, 0.0, 1.0);
+            col = mix(vec3(0.05, 0.0, 0.0), mix(vec3(1.0, 0.35, 0.05), uColor, 0.3), flame) + vec3(1.0, 0.8, 0.4) * pow(flame, 4.0);
+            col += vec3(1.0, 0.6, 0.2) * step(0.995, hash(floor(vec2(gl_FragCoord.x / 8.0, gl_FragCoord.y / 8.0 - t * 10.0))));`,
+            nevasca: `        col = mix(vec3(0.02, 0.05, 0.1), mix(uColor, vec3(0.7, 0.9, 1.0), 0.5), 0.35 + 0.35 * fbm(uv * 3.0 + vec2(t * 0.1, -t * 0.05)));
+            for (int i = 0; i < 3; i++) {
+                float fi = float(i);
+                vec2 sp = gl_FragCoord.xy / (10.0 + fi * 8.0) + vec2(t * (1.0 + fi), t * (3.0 + fi * 2.0));
+                col += step(0.985, hash(floor(sp))) * (0.5 + fi * 0.2);
+            }`,
+            tempestade: `        float cl = fbm(uv * vec2(3.0, 2.0) + vec2(t * 0.08, 0.0));
+            col = vec3(0.03, 0.03, 0.07) + uColor * 0.15 * cl + vec3(0.15) * cl;
+            float slot = floor(t * 3.0);
+            float flash = step(0.9, hash(vec2(slot, 1.0))) * (1.0 - fract(t * 3.0));
+            col += uColor * flash * 0.45;
+            float bx = 0.5 + (hash(vec2(slot, 2.0)) - 0.5) * 0.8 + (noise(vec2(uv.y * 12.0, slot)) - 0.5) * 0.08;
+            col += mix(uColor, vec3(1.0), 0.7) * sr(0.006, 0.0, abs(uv.x - bx)) * flash * step(0.25, uv.y) * 3.0;`,
+            floresta: `        col = mix(vec3(0.01, 0.04, 0.02), mix(vec3(0.2, 0.7, 0.3), uColor, 0.4), fbm(uv * vec2(4.0, 2.0) + vec2(0.0, -t * 0.05)) * 0.8);
+            col += vec3(0.6, 0.9, 0.6) * sr(0.55, 0.0, uv.y) * 0.3 * fbm(uv * 8.0 + t * 0.1);
+            col += vec3(0.8, 1.0, 0.6) * step(0.993, hash(floor(gl_FragCoord.xy / 14.0 + vec2(sin(t * 0.5) * 2.0, t * 1.5)))) * 0.8;`,
+            vazio: `        col = vec3(0.92, 0.93, 0.96);
+            if (p.y < 0.0) {
+                float z = 0.25 / -p.y;
+                vec2 g = abs(fract(vec2(p.x * z, z + t * 0.5)) - 0.5);
+                col = mix(col, uColor * 0.6, sr(0.03 * z, 0.0, min(g.x, g.y)) * sr(8.0, 1.0, z));
+            }
+            col = mix(col, vec3(1.0), sr(0.3, 0.0, abs(p.y)) * 0.5);`,
+            supernova: `        col = vec3(0.01, 0.0, 0.03) + mix(uColor, vec3(1.0, 0.9, 0.7), 0.5) * 0.12 * fbm(p * 3.0 + t * 0.05);
+            for (int i = 0; i < 3; i++) {
+                float R = fract(t * 0.25 + float(i) / 3.0) * 1.6;
+                col += mix(uColor, vec3(1.0), 0.4) * sr(0.05, 0.0, abs(r - R)) * (1.0 - R / 1.6) * 1.4;
+            }
+            float rays = pow(abs(sin(a * 12.0 + fbm(vec2(cos(a), sin(a)) * 3.0 + t * 0.3) * 3.0)), 20.0) * sr(1.2, 0.1, r);
+            col += mix(uColor, vec3(1.0, 0.8, 0.5), 0.5) * rays * 0.5;
+            float pulse = 0.5 + 0.5 * sin(t * 1.7);
+            col += vec3(1.0, 0.95, 0.85) * sr(0.22 + 0.03 * pulse, 0.0, r) * 1.5 + uColor * sr(0.6, 0.0, r) * 0.5;
+            col += vec3(1.0, 0.8, 0.5) * step(0.997, hash(floor(gl_FragCoord.xy / 3.0) + floor(t * 4.0))) * smoothstep(0.2, 0.9, r);`,
+            luar: `        col = mix(vec3(0.02, 0.03, 0.08), vec3(0.08, 0.1, 0.2), uv.y);
+            vec2 mc = p - vec2(0.0, 0.24);
+            float md = length(mc);
+            col += vec3(0.85, 0.88, 0.95) * sr(0.2, 0.19, md) * (0.8 + 0.2 * fbm(mc * 9.0));
+            col += mix(uColor, vec3(0.8, 0.85, 1.0), 0.6) * sr(0.6, 0.18, md) * 0.35;
+            col += step(0.997, hash(floor(gl_FragCoord.xy / 2.0))) * 0.6 * step(0.0, p.y);
+            if (p.y < -0.1) {
+                float z = 0.12 / (-p.y + 0.02);
+                float w = noise(vec2(p.x * z * 3.0, z * 2.0 - t * 0.6)) * 0.5 + noise(vec2(p.x * z * 7.0, z * 5.0 + t * 0.4)) * 0.5;
+                col = mix(vec3(0.01, 0.02, 0.05), mix(uColor, vec3(0.3, 0.35, 0.5), 0.6) * 0.35, sr(7.0, 0.0, z));
+                col += vec3(0.9, 0.92, 1.0) * sr(0.3, 0.0, abs(p.x)) * pow(w, 3.0) * 2.0 * smoothstep(-0.6, -0.1, p.y);
+            }`,
+            colapso: `        col = mix(vec3(0.03, 0.01, 0.02), uColor * 0.25, uv.y);
+            vec3 v = vor(p * 4.0);
+            float crack = sr(0.05, 0.0, v.y - v.x);
+            col += mix(uColor, vec3(1.0), 0.6) * crack * (0.6 + 0.4 * sin(t * 3.0 + v.z * 6.0));
+            float gy = -0.32 + 0.04 * fbm(vec2(p.x * 6.0, t * 0.2));
+            if (p.y < gy) {
+                vec3 g = vor(vec2(p.x * 5.0, p.y * 9.0));
+                col = vec3(0.04, 0.02, 0.03) + uColor * sr(0.06, 0.0, g.y - g.x) * (0.5 + 0.5 * sin(t * 2.0 + g.z * 9.0));
+            }
+            for (int i = 0; i < 12; i++) {
+                float fi = float(i);
+                vec2 c = vec2((hash(vec2(fi, 1.0)) - 0.5) * asp, fract(hash(vec2(fi, 2.0)) + t * (0.05 + 0.08 * hash(vec2(fi, 3.0)))) * 1.4 - 0.7);
+                vec2 q = rot(t * (0.5 + hash(vec2(fi, 4.0))) + fi) * (p - c);
+                float s = 0.02 + 0.04 * hash(vec2(fi, 5.0));
+                float m = max(abs(q.x), abs(q.y));
+                col = mix(col, uColor * 0.15 + 0.05, step(m, s));
+                col += uColor * sr(0.006, 0.0, abs(m - s)) * 0.8;
+            }`,
+            cristal: `        float seg8 = 6.2831853 / 8.0;
+            float an = mod(a + t * 0.08, seg8);
+            an = abs(an - seg8 * 0.5);
+            vec2 q = vec2(cos(an), sin(an)) * r;
+            vec3 v = vor(q * 5.0 + vec2(t * 0.1, 0.0));
+            col = mix(vec3(0.02, 0.04, 0.08), mix(uColor, vec3(0.7, 0.9, 1.0), 0.5), 0.25 + 0.5 * v.x);
+            col += mix(uColor, vec3(1.0), 0.7) * sr(0.06, 0.0, v.y - v.x) * 0.9;
+            col += vec3(1.0) * pow(max(0.0, sin(v.x * 10.0 - t * 2.0)), 12.0) * 0.4;
+            col *= 0.6 + 0.6 * sr(1.2, 0.0, r);`,
+            olhos: `        col = vec3(0.01, 0.0, 0.015) + uColor * 0.06 * fbm(p * 3.0 + t * 0.05);
+            vec2 g = p * 5.0;
+            vec2 id = floor(g);
+            vec2 f = fract(g) - 0.5;
+            float h = hash(id);
+            if (h > 0.45) {
+                vec2 off = (vec2(hash(id + 3.0), hash(id + 7.0)) - 0.5) * 0.4;
+                vec2 e = f - off;
+                float open = smoothstep(0.0, 0.3, sin(t * (0.4 + h) + h * 20.0));
+                float sz = 0.18 + 0.1 * hash(id + 11.0);
+                float lid = abs(e.y) - sz * 0.55 * open * (1.0 - pow(min(abs(e.x) / sz, 1.0), 2.0));
+                float inside = step(lid, 0.0) * step(abs(e.x), sz);
+                vec2 look = -normalize(id + 0.5 + off + vec2(0.001)) * sz * 0.35;
+                float iris = sr(sz * 0.42, sz * 0.38, length(e - look));
+                float pupil = sr(sz * 0.17, sz * 0.13, length(e - look));
+                vec3 eye = mix(vec3(0.85, 0.8, 0.8), uColor * 1.4, iris);
+                eye = mix(eye, vec3(0.0), pupil);
+                col = mix(col, eye, inside);
+                col += uColor * sr(0.04, 0.0, abs(lid)) * step(abs(e.x), sz) * open * 0.6;
+            }
+            col *= 0.3 + 0.7 * smoothstep(0.0, 0.25, r);`,
+            sangue: `        col = mix(vec3(0.08, 0.0, 0.01), vec3(0.25, 0.02, 0.03), uv.y) + uColor * 0.08 * fbm(p * 2.0 + t * 0.03);
+            vec2 mc = p - vec2(0.3, 0.2);
+            float md = length(mc);
+            col += vec3(0.9, 0.1, 0.08) * sr(0.17, 0.16, md) * (0.7 + 0.3 * fbm(mc * 8.0));
+            col += vec3(0.6, 0.0, 0.02) * sr(0.55, 0.15, md) * 0.5;
+            vec2 rp = vec2(gl_FragCoord.x / 3.0 + gl_FragCoord.y * 0.15, gl_FragCoord.y / 40.0 + t * 12.0);
+            col = mix(col, vec3(0.03, 0.0, 0.0), step(0.97, hash(floor(rp))) * 0.6);
+            col = mix(col, vec3(0.02, 0.0, 0.0), sr(-0.27, -0.3, p.y + 0.03 * fbm(vec2(p.x * 5.0, 0.0))));`,
+            engrenagens: `        col = vec3(0.03, 0.025, 0.02) + uColor * 0.05;
+            for (int i = 0; i < 6; i++) {
+                float fi = float(i);
+                vec2 c = vec2((hash(vec2(fi, 1.0)) - 0.5) * asp * 1.1, (hash(vec2(fi, 2.0)) - 0.5) * 1.1);
+                float R = 0.16 + 0.2 * hash(vec2(fi, 3.0));
+                float teeth = 10.0 + floor(hash(vec2(fi, 4.0)) * 10.0);
+                vec2 q = p - c;
+                float d = length(q);
+                float an = atan(q.y, q.x) + t * (mod(fi, 2.0) < 1.0 ? 1.0 : -1.0) * 0.12 / R;
+                float rim = R + 0.025 * step(0.0, sin(an * teeth));
+                float gear = step(d, rim) * max(step(R * 0.75, d), max(step(0.97, abs(cos(an * 2.0))), step(d, R * 0.15)));
+                vec3 gc = mix(vec3(0.35, 0.27, 0.15), uColor, 0.35) * (0.6 + 0.4 * fi / 5.0);
+                col = mix(col, gc * (0.7 + 0.3 * noise(q * 40.0)), gear * 0.9);
+            }
+            col += mix(uColor, vec3(1.0, 0.8, 0.5), 0.5) * sr(0.7, 0.0, r) * 0.15;`,
+            correntes: `        col = mix(vec3(0.01), vec3(0.04, 0.03, 0.05), uv.y) + uColor * 0.04;
+            for (int i = 0; i < 9; i++) {
+                float fi = float(i);
+                float x0 = (fi / 8.0 - 0.5) * asp * 0.95 + (hash(vec2(fi, 1.0)) - 0.5) * 0.1;
+                float len = 0.35 + 0.5 * hash(vec2(fi, 2.0));
+                float dx = p.x - x0 - sin(t * 0.6 + fi * 1.7) * 0.06 * (0.5 - p.y);
+                if (p.y > 0.5 - len) {
+                    float yy = (0.5 - p.y) * 18.0;
+                    float link = fract(yy);
+                    float odd = mod(floor(yy), 2.0);
+                    float e = length(vec2(dx / 0.016, (link - 0.5) / 0.62));
+                    float m = odd < 0.5 ? sr(0.3, 0.05, abs(e - 0.75)) : step(abs(dx), 0.004) * step(abs(link - 0.5), 0.45);
+                    col = mix(col, vec3(0.13, 0.12, 0.14) + uColor * 0.15, m);
+                }
+            }
+            col += vec3(0.25) * sr(-0.2, -0.5, p.y) * fbm(vec2(p.x * 3.0 + t * 0.1, p.y * 6.0));`,
+            teatro: `        vec3 red = vec3(0.35, 0.02, 0.04) * (0.4 + 0.6 * (0.5 + 0.5 * sin(p.x * 60.0 + sin(p.y * 3.0 + t * 0.5) * 2.0)));
+            col = vec3(0.02, 0.005, 0.01);
+            if (p.y < -0.3) col = vec3(0.06, 0.03, 0.02) * (0.8 + 0.2 * noise(vec2(p.x * 30.0, p.y * 4.0)));
+            float w = 0.03 + (0.5 - p.y) * 0.25;
+            vec3 light = mix(vec3(1.0, 0.95, 0.8), uColor, 0.3);
+            col += light * sr(w, w * 0.6, abs(p.x)) * step(-0.3, p.y) * 0.22;
+            col += light * sr(0.26, 0.2, length(vec2(p.x, (p.y + 0.31) * 3.5))) * 0.5;
+            float side = abs(p.x) / (asp * 0.5);
+            col = mix(col, red, smoothstep(0.62, 0.66, side + 0.05 * sin(p.y * 4.0)));
+            col = mix(col, red * 1.1, smoothstep(0.37, 0.39, p.y + 0.03 * sin(p.x * 25.0)));
+            float hx = fract(p.x * 8.0 + 0.5 * step(0.5, fract(p.x * 4.0))) - 0.5;
+            float head = -0.45 + 0.05 * sqrt(max(0.0, 1.0 - hx * hx * 6.0));
+            col = mix(col, vec3(0.0), step(p.y, head));`,
+            tinta: `        vec3 paper = mix(vec3(0.42, 0.39, 0.35), uColor * 0.6, 0.3) * (0.85 + 0.15 * noise(gl_FragCoord.xy * 0.25));
+            float L = 0.25 + 0.75 * fbm(vec2(p.x * 3.5, 1.0)) * (0.7 + 0.3 * sin(t * 0.4 + p.x * 2.0)) + 0.15 * sin(t * 0.2);
+            float d = (0.5 - p.y) - L + 0.04 * fbm(p * 12.0);
+            float ink = sr(0.01, -0.01, d);
+            for (int i = 0; i < 4; i++) {
+                float fi = float(i);
+                vec2 c = vec2((hash(vec2(fi, 1.0)) - 0.5) * asp * 0.9, (hash(vec2(fi, 2.0)) - 0.5) * 0.8);
+                float ph = fract(t * 0.05 + hash(vec2(fi, 3.0)));
+                float bd = length(p - c) - (0.05 + 0.25 * ph) * (0.8 + 0.4 * fbm((p - c) * 8.0 + fi));
+                ink = max(ink, sr(0.01, -0.01, bd) * (1.0 - ph));
+                d = min(d, abs(bd));
+            }
+            col = mix(paper, vec3(0.02, 0.015, 0.03), ink);
+            col += uColor * sr(0.03, 0.0, abs(d)) * 0.6;`,
+            espelhos: `        float d = max(abs(p.x) * 0.8, abs(p.y));
+            float z = 0.12 / max(d, 0.001) + t * 0.4;
+            float side = abs(p.x) * 0.8 > abs(p.y) ? p.y / d : p.x * 0.8 / d;
+            float frame = max(step(0.92, fract(z * 1.5)), step(0.95, abs(side)));
+            float glass = 0.3 + 0.5 * fbm(vec2(side * 3.0, z * 2.0)) + pow(max(0.0, sin((side + z) * 6.0)), 20.0) * 0.6;
+            col = mix(vec3(0.6, 0.65, 0.75), uColor, 0.35) * glass;
+            col = mix(col, vec3(0.08), frame * 0.8);
+            col *= smoothstep(0.0, 0.35, d);`,
+            espinhos: `        col = vec3(0.02, 0.0, 0.01) + uColor * 0.05 * fbm(p * 2.0);
+            vec2 dir = vec2(cos(a), sin(a));
+            float R0 = 0.42 + 0.04 * sin(t * 0.4);
+            float grow = smoothstep(R0, R0 + 0.25, r);
+            float n1 = abs(noise(dir * 3.0 + vec2(r * 3.0 - t * 0.08, -r * 1.7)) * 2.0 - 1.0);
+            float n2 = abs(noise(dir * 7.0 + vec2(3.0 + r * 6.0, t * 0.05)) * 2.0 - 1.0);
+            float vine = sr(0.12, 0.04, n1) * grow + sr(0.08, 0.02, n2) * grow * smoothstep(R0 + 0.1, R0 + 0.4, r);
+            float thorn = step(0.82, hash(floor(dir * 40.0 + r * 30.0))) * sr(0.25, 0.1, n1) * grow;
+            col = mix(col, vec3(0.05, 0.02, 0.03) + uColor * 0.25, clamp(vine + thorn * 0.8, 0.0, 1.0));
+            col += uColor * sr(0.2, 0.1, n1) * grow * 0.15;`,
+            vitral: `        vec3 v = vor(p * 4.0);
+            float lead = smoothstep(0.05, 0.1, v.y - v.x);
+            vec3 glass = mix(uColor, vec3(hash(vec2(v.z, 1.0)), hash(vec2(v.z, 2.0)), hash(vec2(v.z, 3.0))), 0.45);
+            float broken = step(0.72, v.z);
+            col = glass * (0.35 + 0.4 * fbm(p * 6.0)) * (0.75 + 0.25 * sin(t * 1.5 + v.z * 30.0)) * lead;
+            col = mix(col, vec3(0.01), broken * lead);
+            vec3 v2 = vor(p * 14.0 + 3.0);
+            col += mix(uColor, vec3(1.0, 0.9, 0.7), 0.5) * sr(0.04, 0.0, v2.y - v2.x) * broken * 1.2;
+            col += mix(uColor, vec3(1.0), 0.5) * pow(max(0.0, sin(p.x * 7.0 - p.y * 3.0 + t * 0.3)), 18.0) * 0.25;`,
+            buraconegro: `        float bh = 0.11;
+            vec2 q = vec2(p.x, p.y * 2.8);
+            float dr = length(q);
+            float ang = atan(q.y, q.x) + t * 0.8 - 0.6 / (dr + 0.1);
+            float swirl = fbm(vec2(cos(ang), sin(ang)) * 2.0 + vec2(dr * 6.0 - t * 1.5, 0.0));
+            col = mix(uColor, vec3(1.0, 0.8, 0.55), 0.5) * sr(0.65, 0.15, dr) * smoothstep(bh * 1.6, bh * 2.2, dr) * (0.4 + 1.2 * swirl);
+            vec2 lens = p * (1.0 + 0.04 / (r * r + 0.01));
+            col += step(0.996, hash(floor(lens * uRes.y / 2.0))) * 0.7 * smoothstep(bh, bh * 3.0, r);
+            col *= smoothstep(bh * 0.95, bh * 1.1, r);
+            col += mix(uColor, vec3(1.0), 0.6) * sr(0.02, 0.0, abs(r - bh * 1.35)) * 1.5;`,
+            trono: `        col = mix(mix(vec3(0.25, 0.17, 0.06), vec3(0.6, 0.45, 0.2), uv.y), uColor, 0.15);
+            float cl = fbm(vec2(p.x * 2.5 + t * 0.03, p.y * 4.0));
+            col = mix(col, vec3(1.0, 0.92, 0.75), smoothstep(0.45, 0.75, cl) * sr(0.1, -0.4, p.y) * 0.8);
+            col += vec3(1.0, 0.9, 0.6) * pow(max(0.0, sin((p.x / (0.6 - p.y)) * 14.0 + t * 0.2)), 6.0) * smoothstep(-0.4, 0.5, p.y) * 0.35;
+            vec2 rc = (p - vec2(0.0, 0.3)) * vec2(1.0, 3.0);
+            float marks = step(0.5, fract(atan(rc.y, rc.x) * 6.0 / 6.2831853 + t * 0.05));
+            col += mix(vec3(1.0, 0.85, 0.4), uColor, 0.3) * (sr(0.012, 0.0, abs(length(rc) - 0.3)) * marks + sr(0.01, 0.0, abs(length(rc) - 0.22))) * 1.2;
+            col *= 0.85;`,
+            aurora: `        col = mix(vec3(0.0, 0.01, 0.04), vec3(0.02, 0.04, 0.1), uv.y);
+            col += step(0.997, hash(floor(gl_FragCoord.xy / 2.0))) * 0.6 * smoothstep(-0.2, 0.3, p.y);
+            for (int i = 0; i < 3; i++) {
+                float fi = float(i);
+                float y0 = 0.05 + fi * 0.1 + 0.08 * sin(p.x * 1.5 + t * 0.3 + fi * 2.0) + 0.05 * fbm(vec2(p.x * 2.0 + t * 0.1, fi));
+                float dy = p.y - y0;
+                float band = smoothstep(0.0, 0.02, dy) * sr(0.35, 0.0, dy);
+                float streak = 0.5 + 0.5 * fbm(vec2(p.x * 18.0 + t * 0.3, fi * 5.0));
+                vec3 c = fi < 0.5 ? vec3(0.1, 0.9, 0.5) : (fi < 1.5 ? mix(uColor, vec3(0.3, 0.6, 1.0), 0.3) : vec3(0.7, 0.3, 0.9));
+                col += c * band * streak * 0.55;
+            }
+            col = mix(col, vec3(0.02, 0.03, 0.05), sr(-0.28, -0.3, p.y + 0.02 * sin(p.x * 4.0)));`,
+            eclipse: `        col = mix(vec3(0.02, 0.015, 0.03), vec3(0.06, 0.04, 0.07), uv.y) + uColor * 0.04;
+            vec2 c = p - vec2(0.0, 0.08);
+            float d = length(c);
+            vec2 dir = c / max(d, 0.001);
+            float R = 0.17;
+            float corona = sr(0.45, R, d) * (0.5 + 0.5 * fbm(dir * 3.0 + vec2(d * 4.0 - t * 0.3, t * 0.1)));
+            float streamers = pow(max(0.0, fbm(dir * 2.0 + vec2(10.0, t * 0.05)) * 1.6 - 0.4), 2.0) * sr(0.8, R, d);
+            col += mix(vec3(1.0), uColor, 0.25) * (corona * 1.3 + streamers * 0.8);
+            col *= smoothstep(R - 0.003, R + 0.003, d);
+            col += vec3(1.0) * sr(0.03, 0.0, abs(d - R - 0.006)) * 1.2;`,
+            constelacao: `        col = mix(vec3(0.01, 0.01, 0.04), vec3(0.03, 0.02, 0.08), uv.y) + uColor * 0.05 * fbm(p * 2.0 + t * 0.02);
+            col += step(0.998, hash(floor(gl_FragCoord.xy / 2.0))) * 0.5;
+            vec2 g = p * 3.5;
+            vec2 id = floor(g);
+            float lines = 0.0, stars = 0.0;
+            for (int yy = -1; yy <= 1; yy++) for (int xx = -1; xx <= 1; xx++) {
+                vec2 c = id + vec2(float(xx), float(yy));
+                vec2 s = star(c, t);
+                stars += 0.0025 / (dot(g - s, g - s) + 0.0025);
+                vec2 c1 = c + vec2(1.0, 0.0), c2 = c + vec2(0.0, 1.0);
+                lines += sr(0.03, 0.0, seg(g, s, star(c1, t))) * smoothstep(0.2, 0.6, sin(t * 0.3 + hash(c * 1.3 + c1) * 6.28));
+                lines += sr(0.03, 0.0, seg(g, s, star(c2, t))) * smoothstep(0.2, 0.6, sin(t * 0.3 + hash(c * 1.3 + c2) * 6.28));
+            }
+            col += mix(uColor, vec3(1.0), 0.5) * min(lines, 1.0) * 0.5 + vec3(1.0, 0.95, 0.9) * min(stars, 2.0);`,
+            oceano: `        col = mix(vec3(0.0, 0.02, 0.05), mix(vec3(0.0, 0.25, 0.4), uColor, 0.25), pow(uv.y, 1.6));
+            vec3 v1 = vor(p * 3.0 + vec2(t * 0.15, t * 0.1));
+            vec3 v2 = vor(p * 3.9 - vec2(t * 0.1, 0.0) + 5.0);
+            col += vec3(0.5, 0.85, 1.0) * sr(0.12, 0.0, v1.y - v1.x) * sr(0.2, 0.0, v2.y - v2.x) * smoothstep(-0.3, 0.5, p.y) * 0.6;
+            col += vec3(0.5, 0.85, 1.0) * pow(max(0.0, sin(p.x * 6.0 + sin(t * 0.3) * 0.5 + p.y * 1.5)), 8.0) * smoothstep(-0.4, 0.5, p.y) * 0.25;
+            for (int i = 0; i < 10; i++) {
+                float fi = float(i);
+                vec2 c = vec2((hash(vec2(fi, 1.0)) - 0.5) * asp + sin(t * 2.0 + fi) * 0.01, fract(hash(vec2(fi, 2.0)) + t * (0.05 + 0.1 * hash(vec2(fi, 3.0)))) * 1.2 - 0.6);
+                float rad = 0.006 + 0.012 * hash(vec2(fi, 4.0));
+                col += vec3(0.6, 0.85, 1.0) * sr(0.004, 0.0, abs(length(p - c) - rad)) * 0.6;
+            }`,
+            deserto: `        col = mix(mix(vec3(0.85, 0.5, 0.25), vec3(0.35, 0.2, 0.35), uv.y), uColor, 0.12);
+            float sd = length(p - vec2(0.3, -0.04));
+            col += vec3(1.0, 0.75, 0.4) * sr(0.13, 0.12, sd) + vec3(1.0, 0.6, 0.3) * sr(0.6, 0.12, sd) * 0.3;
+            for (int i = 0; i < 3; i++) {
+                float fi = float(i);
+                float h = -0.08 - fi * 0.12 + 0.06 * sin(p.x * (2.0 + fi) + fi * 1.7) + 0.03 * fbm(vec2(p.x * 3.0 + fi * 4.0, fi));
+                vec3 dc = mix(vec3(0.6, 0.35, 0.18), vec3(0.25, 0.12, 0.08), fi / 2.0) * (0.8 + 0.2 * noise(vec2(p.x * 40.0, p.y * 80.0)));
+                col = mix(col, dc, step(p.y, h));
+            }
+            col += vec3(0.9, 0.6, 0.35) * smoothstep(0.55, 0.8, fbm(vec2(p.x * 4.0 - t * 0.8, p.y * 12.0))) * 0.25;
+            col *= 0.8;`,
+            vulcao: `        col = vec3(0.04, 0.015, 0.01) + vec3(0.25, 0.05, 0.0) * fbm(vec2(p.x * 2.0, p.y * 2.0 - t * 0.1)) * sr(0.5, -0.5, p.y);
+            if (p.y < -0.1) {
+                float z = 0.12 / (-p.y);
+                vec3 v = vor(vec2(p.x * z * 1.5, z * 1.5 + t * 0.05));
+                float cr = sr(0.12, 0.0, v.y - v.x);
+                float heat = 0.6 + 0.4 * noise(vec2(p.x * z * 4.0, z * 3.0 - t * 0.8));
+                col = mix(vec3(0.05, 0.03, 0.03), vec3(1.0, 0.35, 0.05) * heat * 1.5, cr) + vec3(1.0, 0.6, 0.1) * pow(cr, 4.0) * heat;
+            }
+            float ash = step(0.996, hash(floor(vec2(gl_FragCoord.x / 4.0 + sin(gl_FragCoord.y * 0.02 + t) * 2.0, gl_FragCoord.y / 4.0 + t * 8.0))));
+            col += vec3(0.5, 0.45, 0.45) * ash * 0.6 + uColor * 0.04;`,
+            furacao: `        float sw = a + 1.2 / (r + 0.2) - t * 0.6;
+            float n = fbm(vec2(cos(sw), sin(sw)) * 1.5 + vec2(r * 2.5, t * 0.1));
+            col = mix(mix(vec3(0.03, 0.04, 0.06), vec3(0.35, 0.38, 0.45), n), uColor * 0.6, 0.2);
+            col += vec3(0.6, 0.65, 0.75) * pow(0.5 + 0.5 * sin(sw * 3.0 + n * 4.0), 3.0) * 0.25;
+            col = mix(vec3(0.15, 0.18, 0.25) + uColor * 0.15, col, smoothstep(0.08, 0.2, r));
+            for (int i = 0; i < 14; i++) {
+                float fi = float(i);
+                float rr = 0.2 + 0.7 * hash(vec2(fi, 1.0));
+                float an = hash(vec2(fi, 2.0)) * 6.2831853 + t * (0.9 / rr);
+                vec2 q = rot(t * 3.0 + fi) * (p - vec2(cos(an), sin(an)) * rr);
+                float s = 0.006 + 0.01 * hash(vec2(fi, 3.0));
+                col = mix(col, vec3(0.08, 0.07, 0.06), step(max(abs(q.x), abs(q.y) * 2.0), s));
+            }`,
+            pantano: `        col = mix(mix(vec3(0.02, 0.04, 0.02), vec3(0.08, 0.14, 0.05), uv.y), uColor * 0.4, 0.15);
+            col += vec3(0.4, 0.9, 0.2) * fbm(vec2(p.x * 2.0 + t * 0.05, p.y * 4.0 - t * 0.02)) * 0.25 * sr(0.3, -0.5, p.y);
+            if (p.y < -0.2) col = mix(col, vec3(0.03, 0.07, 0.03) + 0.05 * noise(vec2(p.x * 20.0, p.y * 60.0 + t)), 0.7);
+            for (int i = 0; i < 6; i++) {
+                float fi = float(i);
+                float ph = fract(t * 0.3 + hash(vec2(fi, 1.0)));
+                vec2 c = vec2((hash(vec2(fi, 2.0)) - 0.5) * asp * 0.9, -0.3 - 0.15 * hash(vec2(fi, 3.0)));
+                col += vec3(0.6, 1.0, 0.3) * sr(0.004, 0.0, abs(length((p - c) * vec2(1.0, 2.0)) - (0.01 + 0.03 * ph))) * (1.0 - ph) * 0.8;
+            }
+            for (int i = 0; i < 8; i++) {
+                float fi = float(i);
+                vec2 c = vec2((hash(vec2(fi, 4.0)) - 0.5) * asp * 0.9 + 0.08 * sin(t * 0.5 + fi), (hash(vec2(fi, 5.0)) - 0.5) * 0.6 + 0.05 * sin(t * 0.7 + fi * 2.0));
+                float gl = 0.0015 / (dot(p - c, p - c) + 0.0015);
+                col += mix(vec3(0.6, 1.0, 0.4), uColor, 0.4) * gl * 0.25 * (0.6 + 0.4 * sin(t * 3.0 + fi));
+            }`,
+            cerejeira: `        col = mix(mix(vec3(0.95, 0.6, 0.45), vec3(0.35, 0.2, 0.4), uv.y) * 0.75, uColor, 0.1);
+            col += vec3(1.0, 0.7, 0.5) * sr(0.5, 0.0, length(p - vec2(0.0, -0.25))) * 0.25;
+            float bloom = smoothstep(0.5, 0.65, fbm(p * 4.0 + vec2(t * 0.02, 0.0))) * smoothstep(0.2, 0.45, p.y);
+            col = mix(col, vec3(0.95, 0.6, 0.72), bloom * 0.8);
+            for (int i = 0; i < 24; i++) {
+                float fi = float(i);
+                float y = 0.6 - fract(t * (0.05 + 0.06 * hash(vec2(fi, 1.0))) + hash(vec2(fi, 2.0))) * 1.3;
+                float x = (hash(vec2(fi, 3.0)) - 0.5) * asp + 0.08 * sin(t * 0.8 + fi) + (0.6 - y) * 0.15;
+                vec2 q = rot(t * 1.5 + fi) * (p - vec2(x, y));
+                float pe = sr(1.0, 0.7, length(q * vec2(1.0, 2.0)) / (0.008 + 0.006 * hash(vec2(fi, 4.0))));
+                col = mix(col, vec3(1.0, 0.75, 0.82), pe * 0.9);
+            }`,
+            glitch: `        float tt = floor(t * 4.0);
+            float on = step(0.55, hash(vec2(tt, 7.0)));
+            vec2 bq = floor(vec2(uv.x * 12.0, uv.y * 20.0));
+            float shift = (hash(vec2(floor(uv.y * 40.0), tt)) - 0.5) * 0.15 * on;
+            vec2 u2 = vec2(uv.x + shift, uv.y);
+            float base = fbm(u2 * vec2(3.0, 6.0) + vec2(0.0, t * 0.05));
+            col = vec3(0.03, 0.02, 0.06) + uColor * base * 0.5;
+            col *= 0.8 + 0.2 * step(0.5, fract(gl_FragCoord.y / 3.0));
+            vec3 alt = vec3(hash(bq + 1.0 + tt), hash(bq + 2.0 + tt), hash(bq + 3.0 + tt));
+            col = mix(col, alt * step(0.5, alt) * 0.8 + uColor.zxy * 0.3, step(0.82, hash(bq + tt)) * 0.7 * on);
+            float rr = fbm((u2 + vec2(0.01, 0.0)) * vec2(3.0, 6.0) + vec2(0.0, t * 0.05));
+            float bb = fbm((u2 - vec2(0.01, 0.0)) * vec2(3.0, 6.0) + vec2(0.0, t * 0.05));
+            col += vec3(rr - base, 0.0, bb - base) * 2.0;
+            col += vec3(1.0) * step(0.985, hash(vec2(floor(gl_FragCoord.y / 2.0), tt))) * 0.4 * on;`,
+            manga: `        float sh = fbm(p * 2.5 + vec2(t * 0.05, 0.0)) * 0.7 + 0.3 * sr(1.0, 0.0, r);
+            vec2 f = fract(gl_FragCoord.xy / 6.0) - 0.5;
+            col = vec3(0.95) * (1.0 - step(length(f), (1.0 - sh) * 0.7));
+            float tq = floor(t * 12.0);
+            float ln = step(0.8, hash(vec2(floor((a + 3.1416) * 28.0), tq))) * smoothstep(0.25, 0.6, r);
+            col = mix(col, vec3(0.0), ln * 0.9);
+            col *= mix(vec3(1.0), uColor, 0.08);`,
+            relogio: `        col = vec3(0.04, 0.035, 0.05) + uColor * 0.05;
+            col = mix(col, vec3(0.12, 0.1, 0.09) + uColor * 0.08, sr(0.48, 0.46, r));
+            col += mix(vec3(0.9, 0.8, 0.6), uColor, 0.3) * sr(0.008, 0.0, abs(r - 0.47)) * 0.8;
+            col += vec3(0.8, 0.7, 0.5) * step(0.93, cos(a * 12.0)) * step(0.38, r) * step(r, 0.44);
+            float jit = sin(t * 40.0) * 0.004 * step(0.92, fract(t * 0.5));
+            vec2 h1 = rot(-0.9 + jit) * p;
+            vec2 h2 = rot(2.2 - jit) * p;
+            float hands = max(step(abs(h1.x), 0.008) * step(0.0, h1.y) * step(h1.y, 0.25), step(abs(h2.x), 0.005) * step(0.0, h2.y) * step(h2.y, 0.38));
+            col = mix(col, vec3(0.85, 0.75, 0.55), hands);
+            col += vec3(0.9, 0.8, 0.6) * sr(0.015, 0.0, r);
+            vec2 cell = floor(gl_FragCoord.xy / 3.0);
+            col += vec3(0.9, 0.85, 0.7) * step(0.995, hash(cell)) * (0.6 + 0.4 * sin(t * 0.5 + hash(cell + 5.0) * 6.28)) * 0.5;
+            col += uColor * sr(0.03, 0.0, abs(r - 0.55 - 0.05 * sin(t * 0.3))) * 0.2;`,
+            xadrez: `        col = mix(vec3(0.02, 0.02, 0.04), uColor * 0.25, sr(0.4, 0.0, abs(p.y)));
+            if (p.y < -0.02) {
+                float z = 0.3 / (-p.y);
+                vec2 g = vec2(p.x * z, z + t * 0.3);
+                float ch = mod(floor(g.x * 2.0) + floor(g.y * 2.0), 2.0);
+                vec3 sq = mix(ch < 0.5 ? vec3(0.85, 0.83, 0.8) : vec3(0.05, 0.05, 0.07), uColor * 0.5, 0.15);
+                col = mix(sq, col, smoothstep(2.0, 18.0, z));
+            }
+            float px = min(0.45, asp * 0.38);
+            vec2 q = p - vec2(-px, 0.0);
+            float tower = step(abs(q.x), 0.05) * step(-0.02, q.y) * step(q.y, 0.26)
+                + step(abs(q.x), 0.07) * step(0.26, q.y) * step(q.y, 0.32) * step(0.45, fract(q.x * 21.0 + 0.5))
+                + step(abs(q.x), 0.075) * step(-0.02, q.y) * step(q.y, 0.03);
+            vec2 k = p - vec2(px, 0.0);
+            float king = step(abs(k.x), 0.035 + 0.03 * sr(0.25, 0.0, k.y)) * step(-0.02, k.y) * step(k.y, 0.3)
+                + step(abs(k.x), 0.01) * step(0.3, k.y) * step(k.y, 0.42)
+                + step(abs(k.x), 0.04) * step(0.36, k.y) * step(k.y, 0.38);
+            float piece = min(tower + king, 1.0);
+            col = mix(col, vec3(0.01) + uColor * 0.08, piece);`,
+            sonho: `        vec2 w = p + 0.1 * vec2(fbm(p * 2.0 + t * 0.1), fbm(p * 2.0 - t * 0.1 + 4.0));
+            vec3 c1 = vec3(1.0, 0.78, 0.86), c2 = vec3(0.75, 0.85, 1.0), c3 = mix(vec3(0.95, 0.95, 0.8), uColor, 0.35);
+            col = mix(c1, c2, smoothstep(0.3, 0.7, fbm(w * 1.5 + vec2(0.0, t * 0.05))));
+            col = mix(col, c3, smoothstep(0.55, 0.8, fbm(w * 2.5 - t * 0.04)));
+            col = mix(col, vec3(1.0), smoothstep(0.55, 0.75, fbm(vec2(p.x * 3.0 + t * 0.04, p.y * 5.0))) * 0.8);
+            for (int i = 0; i < 7; i++) {
+                float fi = float(i);
+                vec2 c = vec2((hash(vec2(fi, 1.0)) - 0.5) * asp * 0.9, fract(hash(vec2(fi, 2.0)) + t * 0.02 * (1.0 + fi * 0.2)) * 1.2 - 0.6);
+                vec2 q = rot(t * 0.3 + fi) * (p - c);
+                float s = 0.03 + 0.03 * hash(vec2(fi, 3.0));
+                float shp = mod(fi, 2.0) < 1.0 ? length(q) - s : max(abs(q.x) * 0.866 + q.y * 0.5, -q.y) - s * 0.5;
+                col = mix(col, mix(c2 * 0.8, uColor, 0.5), sr(0.003, 0.0, shp) * 0.8);
+            }
+            col *= 0.92;`,
+            papel: `        col = mix(uColor * 0.3 + 0.15, uColor * 0.6 + 0.25, uv.y);
+            for (int i = 0; i < 5; i++) {
+                float fi = float(i);
+                float fold = 0.5 + 0.5 * sin(t * 0.4 + fi * 1.3);
+                float h = 0.25 - fi * 0.14 + 0.06 * sin(p.x * (3.0 + fi) + fi * 2.0) * (0.4 + 0.6 * fold) + 0.02 * sin(p.x * 17.0 + fi);
+                col *= 1.0 - 0.4 * step(h, p.y) * (1.0 - smoothstep(h, h + 0.03, p.y));
+                vec3 lc = mix(uColor, vec3(0.93, 0.9, 0.84), 0.55 - fi * 0.1) * (0.5 + fi * 0.08) * (0.95 + 0.05 * noise(gl_FragCoord.xy * 0.5));
+                col = mix(col, lc, step(p.y, h));
+            }`,
+            templo: `        col = mix(vec3(0.0, 0.03, 0.06), mix(vec3(0.05, 0.3, 0.4), uColor, 0.2), pow(uv.y, 1.5));
+            for (int i = 0; i < 6; i++) {
+                float fi = float(i);
+                float k = mod(fi, 3.0);
+                float side = fi < 3.0 ? -1.0 : 1.0;
+                float x = side * (0.18 + k * 0.17) * min(asp, 1.8) * 0.6;
+                float w = 0.035 - k * 0.007;
+                float top = 0.32 - k * 0.05 - 0.12 * step(0.6, hash(vec2(fi, 9.0)));
+                float colm = step(abs(p.x - x), w) * step(-0.32 + k * 0.06, p.y) * step(p.y, top);
+                vec3 cc = mix(vec3(0.15, 0.3, 0.32), uColor * 0.4, 0.2) * (0.85 + 0.15 * cos((p.x - x) / w * 6.2831853));
+                col = mix(col, cc, colm * (0.9 - k * 0.25));
+            }
+            col += mix(vec3(0.5, 0.9, 1.0), uColor, 0.2) * pow(max(0.0, sin(p.x * 5.0 + p.y * 1.2 + sin(t * 0.4) * 0.6)), 10.0) * smoothstep(-0.5, 0.5, p.y) * 0.35;
+            if (p.y < -0.3) {
+                vec3 v = vor(vec2(p.x * 6.0, p.y * 14.0) + t * 0.3);
+                col += vec3(0.4, 0.8, 0.9) * sr(0.1, 0.0, v.y - v.x) * 0.3;
+            }
+            col += vec3(0.6, 0.9, 1.0) * step(0.996, hash(floor(gl_FragCoord.xy / 3.0 + vec2(0.0, t * 3.0)))) * 0.4;`,
+        };
+        const DOMAIN_KINDS = Object.keys(DOMAIN_WORLDS);
+        // mundos claros: o nome aparece escuro
+        const DOMAIN_LIGHT = ['vazio', 'manga', 'sonho'];
+        const domainShader = kind => DOMAIN_HEAD + DOMAIN_MAIN + DOMAIN_WORLDS[kind] + DOMAIN_TAIL;
         const DOMAIN_BY_ELEMENT = { sombra: 'abismo', cosmos: 'cosmos', fogo: 'inferno', gelo: 'nevasca', raio: 'tempestade', natureza: 'floresta' };
-        const DOMAIN_FS = "precision mediump float;\nuniform vec2 uRes;\nuniform float uTime, uOpen, uKind;\nuniform vec3 uColor;\nfloat hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\nfloat noise(vec2 p) {\n    vec2 i = floor(p), f = fract(p);\n    vec2 w = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), w.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), w.x), w.y);\n}\nfloat fbm(vec2 p) {\n    float v = 0.0, a = 0.5;\n    for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.02 + vec2(3.1, 1.7); a *= 0.5; }\n    return v;\n}\nvoid main() {\n    vec2 uv = gl_FragCoord.xy / uRes;\n    vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;\n    float r = length(p), a = atan(p.y, p.x), t = uTime, k = uKind;\n    vec3 col = vec3(0.0);\n    if (k < 0.5) {\n        // abismo: redemoinho escuro com filamentos da cor do personagem\n        float sw = a + 0.35 * 2.0 / (r + 0.15) + t * 0.25;\n        float n = fbm(vec2(cos(sw), sin(sw)) * 2.0 + vec2(r * 3.0 - t * 0.4, 0.0));\n        float fil = pow(1.0 - abs(n * 2.0 - 1.0), 6.0);\n        col = vec3(0.01, 0.0, 0.02) + uColor * fil * (0.25 + 0.75 * smoothstep(1.2, 0.1, r));\n        col += uColor * 0.25 * smoothstep(0.5, 0.0, r) * (0.6 + 0.4 * sin(t * 2.0));\n        col *= smoothstep(0.02, 0.14, r);\n    } else if (k < 1.5) {\n        // cosmos: nebulosa, braços de galáxia e estrelas\n        float sw = a + r * 3.0 - t * 0.15;\n        float neb = fbm(p * 2.2 + vec2(t * 0.03, 0.0));\n        float arms = pow(0.5 + 0.5 * cos(sw * 2.0), 3.0) * smoothstep(1.0, 0.0, r);\n        col = mix(vec3(0.02, 0.01, 0.06), uColor, neb * 0.7) * (0.4 + neb) + vec3(0.9, 0.8, 1.0) * arms * 0.5 + uColor.zxy * 0.2 * fbm(p * 4.0 - t * 0.05);\n        vec2 cell = floor(gl_FragCoord.xy / 2.0);\n        col += step(0.996, hash(cell)) * (0.5 + 0.5 * sin(t * 2.0 + hash(cell + 3.0) * 30.0));\n        col += vec3(1.0, 0.95, 0.85) * smoothstep(0.12, 0.0, r);\n    } else if (k < 2.5) {\n        // inferno: chamas subindo do chão e brasas\n        float n = fbm(vec2(uv.x * 6.0, uv.y * 3.0 - t * 1.2));\n        float flame = clamp((1.0 - uv.y) * 1.3 - n * 0.7, 0.0, 1.0);\n        col = mix(vec3(0.05, 0.0, 0.0), mix(vec3(1.0, 0.35, 0.05), uColor, 0.3), flame) + vec3(1.0, 0.8, 0.4) * pow(flame, 4.0);\n        col += vec3(1.0, 0.6, 0.2) * step(0.995, hash(floor(vec2(gl_FragCoord.x / 8.0, gl_FragCoord.y / 8.0 - t * 10.0))));\n    } else if (k < 3.5) {\n        // nevasca: névoa fria e neve em 3 camadas\n        col = mix(vec3(0.02, 0.05, 0.1), mix(uColor, vec3(0.7, 0.9, 1.0), 0.5), 0.35 + 0.35 * fbm(uv * 3.0 + vec2(t * 0.1, -t * 0.05)));\n        for (int i = 0; i < 3; i++) {\n            float fi = float(i);\n            vec2 sp = gl_FragCoord.xy / (10.0 + fi * 8.0) + vec2(t * (1.0 + fi), t * (3.0 + fi * 2.0));\n            col += step(0.985, hash(floor(sp))) * (0.5 + fi * 0.2);\n        }\n    } else if (k < 4.5) {\n        // tempestade: nuvens, clarões e raios\n        float cl = fbm(uv * vec2(3.0, 2.0) + vec2(t * 0.08, 0.0));\n        col = vec3(0.03, 0.03, 0.07) + uColor * 0.15 * cl + vec3(0.15) * cl;\n        float slot = floor(t * 3.0);\n        float flash = step(0.9, hash(vec2(slot, 1.0))) * (1.0 - fract(t * 3.0));\n        col += uColor * flash * 0.45;\n        float bx = 0.5 + (hash(vec2(slot, 2.0)) - 0.5) * 0.8 + (noise(vec2(uv.y * 12.0, slot)) - 0.5) * 0.08;\n        col += mix(uColor, vec3(1.0), 0.7) * smoothstep(0.006, 0.0, abs(uv.x - bx)) * flash * step(0.25, uv.y) * 3.0;\n    } else if (k < 5.5) {\n        // floresta: névoa verde em camadas e esporos flutuando\n        col = mix(vec3(0.01, 0.04, 0.02), mix(vec3(0.2, 0.7, 0.3), uColor, 0.4), fbm(uv * vec2(4.0, 2.0) + vec2(0.0, -t * 0.05)) * 0.8);\n        col += vec3(0.6, 0.9, 0.6) * smoothstep(0.55, 0.0, uv.y) * 0.3 * fbm(uv * 8.0 + t * 0.1);\n        col += vec3(0.8, 1.0, 0.6) * step(0.993, hash(floor(gl_FragCoord.xy / 14.0 + vec2(sin(t * 0.5) * 2.0, t * 1.5)))) * 0.8;\n    } else {\n        // vazio: branco infinito com um chão em grade que some no horizonte\n        col = vec3(0.92, 0.93, 0.96);\n        if (p.y < 0.0) {\n            float z = 0.25 / -p.y;\n            vec2 g = abs(fract(vec2(p.x * z, z + t * 0.5)) - 0.5);\n            col = mix(col, uColor * 0.6, smoothstep(0.03 * z, 0.0, min(g.x, g.y)) * smoothstep(8.0, 1.0, z));\n        }\n        col = mix(col, vec3(1.0), smoothstep(0.3, 0.0, abs(p.y)) * 0.5);\n    }\n    // o domínio se abre do centro, com uma borda de luz\n    float R = uOpen * 1.7;\n    float inside = smoothstep(R, R - 0.06, r);\n    float edge = smoothstep(0.08, 0.0, abs(r - R)) * step(0.001, uOpen) * step(uOpen, 0.999);\n    gl_FragColor = vec4(col * inside + mix(uColor, vec3(1.0), 0.5) * edge * 2.0, max(inside, edge));\n}";
         var domain = null; // var: closeDomain pode rodar antes desta linha
 
         function domainGL(canvas, kind, color) {
             const gl = canvas.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false });
             if (!gl) return null;
             const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : (console.warn('domínio:', gl.getShaderInfoLog(s)), null); };
-            const vs = sh(gl.VERTEX_SHADER, 'attribute vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }'), fs = sh(gl.FRAGMENT_SHADER, DOMAIN_FS);
+            const vs = sh(gl.VERTEX_SHADER, 'attribute vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }'), fs = sh(gl.FRAGMENT_SHADER, domainShader(kind));
             if (!vs || !fs) return null;
             const prog = gl.createProgram();
             gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
@@ -1394,11 +1869,10 @@
             gl.enableVertexAttribArray(loc);
             gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
             const U = n => gl.getUniformLocation(prog, n);
-            const u = { res: U('uRes'), time: U('uTime'), open: U('uOpen'), kind: U('uKind'), col: U('uColor') };
+            const u = { res: U('uRes'), time: U('uTime'), open: U('uOpen'), col: U('uColor') };
             const hex = /^#?([0-9a-f]{6})$/i.exec(String(color || '').trim());
             const n = hex ? parseInt(hex[1], 16) : 0x9b5cff;
             gl.uniform3f(u.col, (n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255);
-            gl.uniform1f(u.kind, Math.max(0, DOMAIN_KINDS.indexOf(kind)));
             const size = () => {
                 const W = innerWidth, H = innerHeight;
                 const s = Math.min(1, Math.sqrt(320000 / (W * H))) * Math.min(1.5, window.devicePixelRatio || 1);
@@ -1461,12 +1935,13 @@
             const name = String(dm.name || '').trim();
             const rule = String(dm.rule || '').trim();
             const wrap = document.createElement('div');
-            wrap.className = `dom dom-${kind}`;
+            const light = DOMAIN_LIGHT.includes(kind) ? ' dom-light' : '';
+            wrap.className = `dom dom-${kind}${light}`;
             wrap.style.setProperty('--dom', color);
             wrap.innerHTML = '<canvas class="dom-canvas" aria-hidden="true"></canvas>';
             // nome, regra e faixa ficam numa camada por cima da ficha
             const top = document.createElement('div');
-            top.className = `dom-top dom-${kind}`;
+            top.className = `dom-top dom-${kind}${light}`;
             top.style.setProperty('--dom', color);
             top.innerHTML = `
                 <div class="dom-title" role="status" aria-live="polite">

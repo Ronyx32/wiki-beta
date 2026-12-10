@@ -3182,7 +3182,8 @@ html.op-open { overflow: hidden; }
 .dom-top.is-title .dom-name span { animation: ocCh 0.55s calc(0.1s + var(--i) * 0.05s) cubic-bezier(0.2, 0.9, 0.2, 1) forwards; }
 .dom-rule { margin: 16px auto 0; max-width: 620px; font-size: 1.05rem; color: rgba(255, 255, 255, 0.88); font-style: italic; opacity: 0; }
 .dom-top.is-title .dom-rule { animation: ocUp 0.6s 1s ease-out forwards; }
-.dom-vazio .dom-name, .dom-vazio .dom-rule { color: #14121c; text-shadow: 0 0 18px #fff; }
+.dom-light .dom-name, .dom-light .dom-rule { color: #14121c; text-shadow: 0 0 18px #fff, 0 0 4px #fff; }
+.dom-light .dom-kicker { color: color-mix(in srgb, var(--dom) 70%, #000); }
 .dom-banner { position: fixed; left: 50%; bottom: 10px; translate: -50% 0; z-index: 2; max-width: calc(100vw - 24px); margin: 0; padding: 6px 14px; border-radius: 999px; background: rgba(3, 4, 14, 0.7); border: 1px solid color-mix(in srgb, var(--dom) 60%, transparent); color: rgba(255, 255, 255, 0.85); font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity 0.6s; }
 .dom-top.is-settled .dom-banner { opacity: 1; }
 .dom-top.is-closing .dom-banner, .dom-top.is-closing .dom-title { opacity: 0; }
