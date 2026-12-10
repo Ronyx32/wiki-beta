@@ -6695,7 +6695,7 @@
                                 <div class="bk-img-fields">
                                     <input type="text" id="bkcap-${ci}-${bi}" data-bk-ch="${ci}" data-bk-bl="${bi}" data-field="caption" value="${escapeHtml(b.caption)}" maxlength="140" placeholder="Legenda (opcional)" aria-label="Legenda da imagem">
                                     <select data-bk-ch="${ci}" data-bk-bl="${bi}" data-field="size" aria-label="Tamanho da imagem">
-                                        ${[['normal', '⬛ No meio do texto (centralizada)'], ['left', '◧ À esquerda, com o texto ao lado'], ['right', '◨ À direita, com o texto ao lado'], ['wide', '▬ Grande, na largura toda'], ['page', '📄 Página inteira'], ['spread', '📖 Página dupla (as duas páginas abertas)']]
+                                        ${[['normal', '⬛ No meio do texto (centralizada)'], ['left', '◧ À esquerda, com o texto ao lado'], ['right', '◨ À direita, com o texto ao lado'], ['wide', '▬ Grande, na largura toda'], ['page', '📄 Página inteira'], ['spread', '📖 Página dupla (melhor com imagem deitada)']]
                                             .map(([v, t]) => `<option value="${v}" ${b.size === v ? 'selected' : ''}>${t}</option>`).join('')}
                                     </select>
                                     ${b.pending ? '<span class="bk-new">Nova · vai junto quando salvar</span>' : ''}
