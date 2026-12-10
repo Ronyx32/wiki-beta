@@ -258,6 +258,10 @@
                     <button type="button" data-v="baixa">🎵 Baixa</button>
                     <button type="button" data-v="alta">🎶 Alta</button>
                 </div>
+                <div class="bk-seg" data-opt="muffle">
+                    <button type="button" data-v="1">🌫️ Abafada</button>
+                    <button type="button" data-v="0">✨ Limpa</button>
+                </div>
                 <p class="bk-opt-title">Som ambiente dos capítulos</p>
                 <div class="bk-seg" data-opt="amb">
                     <button type="button" data-v="off">🔇 Desligado</button>
@@ -298,7 +302,7 @@
         let BOOK = null, P = [], seq = [], chapterIdx = [], contentStart = 0;
         let mode = 'spread', pos = 0, busy = null, queued = 0, scale = 1;
         const OPT_KEY = 'codex.livro.opts';
-        let opts = { style: 'dobra', speed: 'normal', layout: 'auto', amb: 'baixo', music: 'baixa', sound: localStorage.getItem('codex.livro.som') !== '0' };
+        let opts = { style: 'dobra', speed: 'normal', layout: 'auto', amb: 'baixo', music: 'baixa', muffle: '1', sound: localStorage.getItem('codex.livro.som') !== '0' };
         try { Object.assign(opts, JSON.parse(localStorage.getItem(OPT_KEY) || '{}')); } catch {}
         const SPEED = { lenta: 1.6, normal: 1, rapida: 0.55 };
         const IMG_SIZES = ['normal', 'left', 'right', 'wide', 'page', 'bleed', 'spread'];
@@ -543,6 +547,10 @@
         };
         // ---------- música tema (MP3 do próprio site ou vídeo do YouTube) ----------
         const MUS_VOL = { off: 0, baixa: 0.4, alta: 0.85 };
+        // abafada: corta os agudos, como música tocando em outro cômodo (o YouTube não deixa filtrar, então lá só fica mais baixa)
+        const muffled = () => opts.muffle !== '0';
+        const musVol = () => (MUS_VOL[opts.music] ?? MUS_VOL.baixa);
+        const ytVolTarget = () => musVol() * (muffled() ? 0.6 : 1) * 100;
         const ytIdOf = u => { const m = String(u).match(/(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/); return m ? m[1] : ''; };
         function musicKey(s) {
             s = typeof s === 'string' ? s.trim() : '';
@@ -578,13 +586,21 @@
             if (!decks[i]) {
                 const el = new Audio();
                 el.loop = true; el.preload = 'auto';
-                const g = ac().createGain();
+                const g = ac().createGain(), lp = ac().createBiquadFilter(), shelf = ac().createBiquadFilter();
                 g.gain.value = 0;
-                try { ac().createMediaElementSource(el).connect(g); } catch {}
-                g.connect(ac().destination);
-                decks[i] = { el, g, key: '' };
+                lp.type = 'lowpass'; lp.Q.value = 0.4;
+                shelf.type = 'lowshelf'; shelf.frequency.value = 220;
+                try { ac().createMediaElementSource(el).connect(lp); } catch {}
+                lp.connect(shelf).connect(g).connect(ac().destination);
+                decks[i] = { el, g, lp, shelf, key: '' };
+                setMuffle(decks[i], true);
             }
             return decks[i];
+        }
+        function setMuffle(d, now) {
+            const t = actx.currentTime, on = muffled();
+            d.lp.frequency.setTargetAtTime(on ? 850 : 20000, t, now ? 0 : 0.4);
+            d.shelf.gain.setTargetAtTime(on ? 3 : 0, t, now ? 0 : 0.4);
         }
         function fadeGain(g, v, s) {
             const t = actx.currentTime;
@@ -618,7 +634,7 @@
         function ytSync() {
             if (!yt || !ytReady) return;
             const want = musKey.startsWith('yt:') ? musKey.slice(3) : '';
-            const vol = (MUS_VOL[opts.music] ?? MUS_VOL.baixa) * 100;
+            const vol = ytVolTarget();
             if (!want) {
                 ytFade(0, 1.5, () => { try { yt.pauseVideo(); } catch {} if (!musKey.startsWith('yt:')) $('musCard').hidden = true; });
                 return;
@@ -654,7 +670,8 @@
         function setMusic() {
             const want = curMusic();
             if (!audioOk || !actx) return;
-            const vol = MUS_VOL[opts.music] ?? MUS_VOL.baixa;
+            const vol = musVol();
+            decks.forEach(d => d && setMuffle(d));
             if (want === musKey) {
                 if (musKey.startsWith('yt:')) ytSync();
                 else if (deckOn) fadeGain(deckOn.g, vol, 0.6);
@@ -1548,7 +1565,7 @@
             if (key === 'sound' && opts.sound) rustle();
             if (key === 'style' || key === 'speed') { toggleOpts(false); go(pos < maxPos() ? 1 : -1); }
             if (key === 'layout') fit();
-            if (key === 'amb' || key === 'music') { unlockAudio(); updateUI(); }
+            if (key === 'amb' || key === 'music' || key === 'muffle') { unlockAudio(); updateUI(); }
         });
         document.addEventListener('click', () => { if (!$('opts').hidden) toggleOpts(false); });
         document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('opts').hidden) { toggleOpts(false); $('optsBtn').focus(); } });
