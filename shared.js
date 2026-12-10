@@ -139,7 +139,8 @@
         { href: 'index.html', key: 'personagens', label: 'Personagens', icon: '⚔️' },
         { href: 'mundo.html', key: 'mundo', label: 'Mundo', icon: '🌍' },
         { href: 'mapa.html', key: 'mapa', label: 'Mapa', icon: '🗺️' },
-        { href: 'cartas.html', key: 'cartas', label: 'Cartas', icon: '🃏' }
+        { href: 'cartas.html', key: 'cartas', label: 'Cartas', icon: '🃏' },
+        { href: 'livro.html', key: 'livro', label: 'Livro', icon: '📖' }
     ];
 
     function renderNav(active) {
