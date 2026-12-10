@@ -294,6 +294,8 @@
             misterio: { icon: '🌑', name: 'Mistério' }
         };
         const AMB_VOL = { off: 0, baixo: 0.45, alto: 0.9 };
+        // acerto de volume para todas as cenas soarem parecidas
+        const AMB_LEVEL = { chuva: 1, tempestade: 0.75, fogueira: 1, vento: 2, mar: 0.65, floresta: 4, noite: 5, caverna: 1.6, batalha: 1.1, misterio: 3 };
         let amb = null, ambWant = '', audioOk = false, ambTimer = 0;
         const ac = () => (actx = actx || new (window.AudioContext || window.webkitAudioContext)());
         const nbuf = {};
@@ -540,7 +542,7 @@
         function setAmbient() {
             ambWant = opts.amb === 'off' ? '' : curAmbient();
             if (!audioOk || !actx) return;
-            const vol = AMB_VOL[opts.amb] ?? AMB_VOL.baixo;
+            const vol = (AMB_VOL[opts.amb] ?? AMB_VOL.baixo) * (AMB_LEVEL[ambWant] || 1);
             if (amb && amb.name === ambWant) { amb.out.gain.setTargetAtTime(vol, actx.currentTime, 0.4); return; }
             stopScene(amb);
             amb = null;
