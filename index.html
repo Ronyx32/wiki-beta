@@ -289,6 +289,123 @@
         }
 
         const viewColor = view => view.aura || getRarityColor(view.rarity);
+
+        // 🌫️ Clima da ficha: partículas e névoa atrás do conteúdo, no jeito do elemento e na cor da forma;
+        // cada forma acima da base deixa o clima mais intenso
+        const fichaFx = (() => {
+            const KIND = { fogo: 'brasa', gelo: 'neve', raio: 'faisca', sombra: 'fumaca', cosmos: 'estrela', natureza: 'esporo' };
+            let cv = null, ctx = null, raf = 0, ro = null, w = 0, h = 0, parts = [], kind = 'poeira';
+            let col = [155, 92, 255], tgt = [155, 92, 255], level = 0, tLevel = 0, burst = 0, last = 0, on = false;
+            const rgbOf = css => {
+                const el = document.createElement('i');
+                el.style.color = css;
+                document.body.appendChild(el);
+                const m = getComputedStyle(el).color.match(/[\d.]+/g);
+                el.remove();
+                return m ? m.slice(0, 3).map(Number) : [155, 92, 255];
+            };
+            const size = () => {
+                const d = Math.min(1.5, window.devicePixelRatio || 1);
+                w = cv.clientWidth; h = cv.clientHeight;
+                cv.width = Math.max(1, Math.round(w * d)); cv.height = Math.max(1, Math.round(h * d));
+                ctx.setTransform(d, 0, 0, d, 0, 0);
+            };
+            const spawn = (p, anywhere) => {
+                p.x = Math.random() * w;
+                const up = kind !== 'neve';
+                p.y = anywhere ? Math.random() * h : (up ? h + 12 : -12);
+                p.s = 0.5 + Math.random();
+                p.r = kind === 'fumaca' ? 30 + Math.random() * 60 : kind === 'estrela' ? 0.6 + Math.random() * 1.4 : 1 + Math.random() * 2.2;
+                p.ph = Math.random() * 6.28;
+                p.life = kind === 'faisca' ? 0.15 + Math.random() * 0.35 : 0;
+                p.age = 0;
+                return p;
+            };
+            const want = () => Math.round((kind === 'fumaca' ? 8 : kind === 'faisca' ? 10 : 22) * (1 + level * 2));
+            function frame(now) {
+                raf = requestAnimationFrame(frame);
+                if (document.hidden) return;
+                const dt = Math.min(0.05, (now - (last || now)) / 1000);
+                last = now;
+                for (let i = 0; i < 3; i++) col[i] += (tgt[i] - col[i]) * Math.min(1, dt * 3);
+                level += (tLevel - level) * Math.min(1, dt * 2);
+                burst = Math.max(0, burst - dt * 0.8);
+                while (parts.length < want()) parts.push(spawn({}, true));
+                if (parts.length > want()) parts.length = want();
+                const [r, g, b] = col.map(Math.round);
+                const rgba = a => `rgba(${r}, ${g}, ${b}, ${a})`;
+                const sp = (1 + level * 1.3 + burst * 4) * dt;
+                ctx.clearRect(0, 0, w, h);
+                // névoa embaixo e brilho em cima, mais fortes nas formas
+                const fogA = 0.1 + level * 0.2 + burst * 0.25 + Math.sin(now / 1400) * 0.03;
+                let gr = ctx.createLinearGradient(0, h, 0, h * 0.45);
+                gr.addColorStop(0, rgba(fogA)); gr.addColorStop(1, rgba(0));
+                ctx.fillStyle = gr; ctx.fillRect(0, h * 0.45, w, h * 0.55);
+                gr = ctx.createRadialGradient(w / 2, 0, 0, w / 2, 0, Math.max(w, h) * 0.7);
+                gr.addColorStop(0, rgba(0.06 + level * 0.12 + burst * 0.2)); gr.addColorStop(1, rgba(0));
+                ctx.fillStyle = gr; ctx.fillRect(0, 0, w, h);
+                ctx.globalCompositeOperation = kind === 'fumaca' ? 'source-over' : 'lighter';
+                for (const p of parts) {
+                    p.age += dt; p.ph += dt * 2;
+                    if (kind === 'neve') { p.y += 26 * p.s * sp; p.x += Math.sin(p.ph) * 12 * dt; }
+                    else if (kind === 'estrela') { p.y -= 4 * p.s * sp; }
+                    else if (kind === 'faisca') { if (p.age > p.life) spawn(p, true); }
+                    else if (kind === 'fumaca') { p.y -= 14 * p.s * sp; p.x += Math.sin(p.ph * 0.3) * 6 * dt; }
+                    else if (kind === 'esporo') { p.y -= 16 * p.s * sp; p.x += Math.sin(p.ph) * 18 * dt; }
+                    else { p.y -= (kind === 'brasa' ? 46 : 18) * p.s * sp; p.x += Math.sin(p.ph) * (kind === 'brasa' ? 10 : 6) * dt; }
+                    if (p.y < -90 || p.y > h + 90 || p.x < -90 || p.x > w + 90) spawn(p, false);
+                    const tw = 0.55 + 0.45 * Math.sin(p.ph * (kind === 'estrela' ? 1.6 : 3));
+                    if (kind === 'fumaca') {
+                        const sg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+                        sg.addColorStop(0, `rgba(${r >> 2}, ${g >> 2}, ${b >> 2}, ${0.16 + level * 0.1})`);
+                        sg.addColorStop(0.7, rgba(0.05 + level * 0.06));
+                        sg.addColorStop(1, rgba(0));
+                        ctx.fillStyle = sg;
+                        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill();
+                    } else if (kind === 'faisca') {
+                        const a = 1 - p.age / p.life;
+                        ctx.strokeStyle = `rgba(${(r + 255) >> 1}, ${(g + 255) >> 1}, ${(b + 255) >> 1}, ${a * 0.8})`;
+                        ctx.lineWidth = 1.2;
+                        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + (p.ph % 1 - 0.5) * 22, p.y + 10 + p.s * 10); ctx.stroke();
+                    } else {
+                        const light = kind === 'neve' ? 'rgba(235, 245, 255, ' : kind === 'brasa' ? `rgba(255, ${(g + 160) >> 1}, ${b >> 2}, ` : `rgba(${(r + 255) >> 1}, ${(g + 255) >> 1}, ${(b + 255) >> 1}, `;
+                        ctx.fillStyle = light + (0.35 + 0.45 * tw) + ')';
+                        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill();
+                        ctx.fillStyle = rgba(0.12 * tw);
+                        ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 4, 0, 6.283); ctx.fill();
+                    }
+                }
+                ctx.globalCompositeOperation = 'source-over';
+            }
+            return {
+                set(view, formIndex, formCount) {
+                    if (!cv) {
+                        const host = document.getElementById('modalContent');
+                        cv = document.createElement('canvas');
+                        cv.className = 'ficha-fx';
+                        cv.setAttribute('aria-hidden', 'true');
+                        host.insertBefore(cv, host.firstChild);
+                        ctx = cv.getContext('2d');
+                        if ('ResizeObserver' in window) { ro = new ResizeObserver(() => size()); ro.observe(cv); }
+                    }
+                    const k = KIND[view.element] || 'poeira';
+                    const lv = formCount ? formIndex / formCount : 0;
+                    if (lv > tLevel + 0.01) burst = 1;
+                    if (k !== kind) { kind = k; parts = []; }
+                    tLevel = lv;
+                    tgt = rgbOf(statColor(view));
+                    if (!on) { col = tgt.slice(); level = tLevel; }
+                    if (Codex.reducedMotion.matches) { cv.hidden = true; return; }
+                    if (!on) { on = true; size(); last = 0; raf = requestAnimationFrame(frame); }
+                },
+                stop() {
+                    on = false;
+                    cancelAnimationFrame(raf);
+                    parts = [];
+                    if (ctx) ctx.clearRect(0, 0, w, h);
+                }
+            };
+        })();
         // cor dos atributos: a do personagem, mas clareada se for escura demais para aparecer no fundo
         function statColor(view) {
             const c = viewColor(view);
@@ -775,6 +892,7 @@
             }
             content.style.setProperty('--rarity-color', viewColor(view));
             content.style.setProperty('--stat-color', statColor(view));
+            fichaFx.set(view, currentFormIndex, activeForms().length);
             const dmBtn = document.getElementById('domainBtn');
             if (dmBtn) dmBtn.hidden = !view.domain;
             const ocBtn = document.getElementById('ocularBtn');
@@ -2087,6 +2205,7 @@ vec2 star(vec2 c, float t) { return c + 0.5 + 0.35 * vec2(sin(t * 0.2 + hash(c) 
             document.getElementById('lightbox').hidden = true;
             stopTheme();
             stopPortraitFx();
+            fichaFx.stop();
             closeDomain(true);
             document.getElementById('modalContent').classList.remove('fx-pulse', 'fx-glitch');
             try { history.replaceState(null, '', location.pathname + location.search); } catch {}
@@ -2133,9 +2252,10 @@ vec2 star(vec2 c, float t) { return c + 0.5 + 0.35 * vec2(sin(t * 0.2 + hash(c) 
                 const delta = diff ? `<span class="stat-delta ${diff > 0 ? 'up' : 'down'}" aria-label="${diff > 0 ? 'acima' : 'abaixo'} da base em ${Math.abs(diff)}">${diff > 0 ? '+' : '−'}${Math.abs(diff)}</span>` : '';
                 const extra = now > was ? `<div class="stat-bar-gain" style="left: ${was}%; width: ${now - was}%"></div>`
                     : now < was ? `<div class="stat-bar-loss" style="left: ${now}%; width: ${was - now}%"></div>` : '';
+                const grade = Codex.RANKS.find(r => now >= r.min) || Codex.RANKS[Codex.RANKS.length - 1];
                 return `
                 <div class="stat-detailed${diff > 0 ? ' is-up' : diff < 0 ? ' is-down' : ''}">
-                    <div class="stat-detailed-label">${STAT_LABELS[key] || key}</div>
+                    <div class="stat-detailed-label"><span>${STAT_LABELS[key] || key}</span><span class="stat-grade" style="--g: ${grade.color}" title="Nota ${grade.rank}">${grade.rank}</span></div>
                     <div class="stat-detailed-value"><span class="stat-num">${value}</span>${delta}</div>
                     <div class="stat-bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${value}" aria-label="${escapeHtml(RADAR_LABELS[key] || key)}">
                         <div class="stat-bar-fill" data-value="${now}"></div>${extra}
@@ -2273,9 +2393,61 @@ vec2 star(vec2 c, float t) { return c + 0.5 + 0.35 * vec2(sin(t * 0.2 + hash(c) 
             });
         }
 
+        // 📖 História em capítulos: cada <h3> abre um capítulo, com índice e letra capitular
+        const ROMAN = n => ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV'][n] || String(n + 1);
+        let storyObserver = null;
         function renderStory() {
-            document.getElementById('storyContent').innerHTML = currentCharacter.story;
+            const box = document.getElementById('storyContent');
+            if (storyObserver) { storyObserver.disconnect(); storyObserver = null; }
+            const tpl = document.createElement('template');
+            tpl.innerHTML = currentCharacter.story || '';
+            const chapters = [];
+            let cur = null;
+            [...tpl.content.childNodes].forEach(node => {
+                if (node.nodeType === 1 && node.tagName === 'H3') { cur = { title: node.textContent.trim(), nodes: [node] }; chapters.push(cur); return; }
+                if (!cur) { if (node.nodeType === 3 && !node.textContent.trim()) return; cur = { title: '', nodes: [] }; chapters.push(cur); }
+                cur.nodes.push(node);
+            });
+            if (!chapters.length) { box.innerHTML = '<p class="empty-state">Nenhuma história registrada.</p>'; return; }
+            box.innerHTML = '';
+            box.classList.toggle('has-toc', chapters.length > 1);
+            if (chapters.length > 1) {
+                const nav = document.createElement('nav');
+                nav.className = 'story-toc';
+                nav.setAttribute('aria-label', 'Capítulos');
+                nav.innerHTML = '<ol>' + chapters.map((c, i) => `<li><button type="button" data-ch="${i}"><span>${ROMAN(i)}</span> ${escapeHtml(c.title || 'Capítulo ' + (i + 1))}</button></li>`).join('') + '</ol>';
+                box.appendChild(nav);
+            }
+            const text = document.createElement('div');
+            text.className = 'story-text';
+            chapters.forEach((c, i) => {
+                const sec = document.createElement('section');
+                sec.className = 'story-chapter';
+                sec.id = 'story-ch-' + i;
+                if (chapters.length > 1) sec.insertAdjacentHTML('beforeend', `<p class="story-kicker">Capítulo ${ROMAN(i)}</p>`);
+                c.nodes.forEach(n => sec.appendChild(n));
+                text.appendChild(sec);
+            });
+            box.appendChild(text);
+            if (chapters.length > 1 && 'IntersectionObserver' in window) {
+                const btns = [...box.querySelectorAll('.story-toc button')];
+                storyObserver = new IntersectionObserver(entries => {
+                    entries.forEach(e => {
+                        if (!e.isIntersecting) return;
+                        const i = Number(e.target.id.replace('story-ch-', ''));
+                        btns.forEach((b, j) => b.classList.toggle('is-on', i === j));
+                    });
+                }, { root: document.getElementById('modalBody'), rootMargin: '-20% 0px -60% 0px' });
+                box.querySelectorAll('.story-chapter').forEach(s => storyObserver.observe(s));
+                btns[0].classList.add('is-on');
+            }
         }
+        document.getElementById('storyContent').addEventListener('click', e => {
+            const b = e.target.closest('[data-ch]');
+            if (!b) return;
+            const sec = document.getElementById('story-ch-' + b.dataset.ch);
+            if (sec) sec.scrollIntoView({ behavior: Codex.reducedMotion.matches ? 'auto' : 'smooth', block: 'start' });
+        });
 
         function renderAbilities() {
             const container = document.getElementById('abilitiesContent');
@@ -2290,7 +2462,8 @@ vec2 star(vec2 c, float t) { return c + 0.5 + 0.35 * vec2(sin(t * 0.2 + hash(c) 
                 return;
             }
 
-            container.innerHTML = list.map(({ a: ability, by }) => {
+            const ABILITY_ICONS = { ativa: '⚔️', passiva: '🌀', ultimate: '💥' };
+            container.innerHTML = list.map(({ a: ability, by }, i) => {
                 const stats = Object.entries(ability)
                     .filter(([key]) => !['name', 'type', 'description'].includes(key))
                     .map(([key, value]) => {
@@ -2314,12 +2487,16 @@ vec2 star(vec2 c, float t) { return c + 0.5 + 0.35 * vec2(sin(t * 0.2 + hash(c) 
                         `;
                     }).join('');
 
+                const type = String(ability.type || '').toLowerCase();
                 return `
-                    <article class="ability-card${by ? ' is-unlocked' : ''}">
+                    <article class="ability-card t-${escapeHtml(type)}${by ? ' is-unlocked' : ''}" style="--i: ${i}">
                         ${by ? `<span class="ability-unlock">🔓 Liberada em ${escapeHtml(by)}</span>` : ''}
                         <div class="ability-header">
-                            <h3 class="ability-name">${escapeHtml(ability.name)}</h3>
-                            <span class="ability-type ${escapeHtml(ability.type)}">${ABILITY_TYPE_LABELS[ability.type] || escapeHtml(ability.type)}</span>
+                            <span class="ability-emblem" aria-hidden="true">${ABILITY_ICONS[type] || '✦'}</span>
+                            <div class="ability-titles">
+                                <span class="ability-type ${escapeHtml(type)}">${ABILITY_TYPE_LABELS[type] || escapeHtml(ability.type || '')}</span>
+                                <h3 class="ability-name">${escapeHtml(ability.name)}</h3>
+                            </div>
                         </div>
                         <p class="ability-description">${escapeHtml(ability.description || '')}</p>
                         ${stats ? `<div class="ability-stats">${stats}</div>` : ''}
@@ -2342,20 +2519,50 @@ vec2 star(vec2 c, float t) { return c + 0.5 + 0.35 * vec2(sin(t * 0.2 + hash(c) 
                 return characters.find(c => c !== currentCharacter &&
                     (c.name.trim().toLowerCase() === n || c.name.trim().toLowerCase().startsWith(n + ' '))) || null;
             };
-            container.innerHTML = currentCharacter.relationships.map(rel => {
+            // 🕸️ teia: o personagem no centro, cada relação em volta, ligada por uma linha da cor do tipo
+            const rels = currentCharacter.relationships.slice(0, 12);
+            const n = rels.length;
+            const used = new Map();
+            const nodes = rels.map((rel, i) => {
                 const linked = findLinked(rel.name);
-                return `
-                <div class="relationship-item">
-                    <span class="relationship-avatar" aria-hidden="true">${escapeHtml((rel.name || '?').trim().charAt(0).toUpperCase())}</span>
-                    <div>
-                        <div class="relationship-name">${linked
-                            ? `<button type="button" class="relationship-link" data-char="${linked.id}" aria-label="Abrir ficha de ${escapeHtml(linked.name.trim())}">${escapeHtml(rel.name)}</button>`
-                            : escapeHtml(rel.name)}</div>
-                        <div class="relationship-type">${escapeHtml(rel.type)}</div>
-                    </div>
-                </div>`;
-            }).join('');
+                const kind = relKind(rel.type);
+                used.set(kind.k, kind);
+                const ang = -Math.PI / 2 + (Math.PI * 2 * i) / n + (n === 2 ? Math.PI / 2 : 0);
+                const x = 50 + Math.cos(ang) * 35, y = 50 + Math.sin(ang) * 34;
+                const src = linked && linked.image ? (Codex.thumbFor(linked.image) || linked.image) : '';
+                const face = src
+                    ? `<img src="${escapeHtml(src)}" alt="" loading="lazy" decoding="async" style="object-position: ${escapeHtml(Codex.focusOf(linked))}">`
+                    : `<span>${escapeHtml((rel.name || '?').trim().charAt(0).toUpperCase())}</span>`;
+                const photo = linked
+                    ? `<button type="button" class="rel-photo" data-char="${linked.id}" aria-label="Abrir ficha de ${escapeHtml(linked.name.trim())}">${face}</button>`
+                    : `<span class="rel-photo" aria-hidden="true">${face}</span>`;
+                return {
+                    line: `<line x1="50" y1="50" x2="${x.toFixed(2)}" y2="${y.toFixed(2)}" stroke="${kind.color}" pathLength="1" style="--i: ${i}" />`,
+                    node: `<div class="rel-node" role="listitem" style="left: ${x.toFixed(2)}%; top: ${y.toFixed(2)}%; --c: ${kind.color}; --i: ${i}">
+                        ${photo}
+                        <span class="rel-name">${escapeHtml(rel.name || '?')}</span>
+                        <span class="rel-type">${escapeHtml(rel.type || kind.label)}</span>
+                    </div>`
+                };
+            });
+            const me = currentCharacter.image ? (Codex.thumbFor(currentCharacter.image) || currentCharacter.image) : '';
+            container.innerHTML = `
+                <div class="rel-web" role="list" aria-label="Relações de ${escapeHtml(currentCharacter.name.trim())}">
+                    <svg class="rel-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${nodes.map(o => o.line).join('')}</svg>
+                    <div class="rel-center" aria-hidden="true">${me ? `<img src="${escapeHtml(me)}" alt="" style="object-position: ${escapeHtml(Codex.focusOf(currentCharacter))}">` : escapeHtml(currentCharacter.emoji || '👤')}</div>
+                    ${nodes.map(o => o.node).join('')}
+                </div>
+                <ul class="rel-legend" aria-label="Legenda">${[...used.values()].map(k => `<li style="--c: ${k.color}">${k.label}</li>`).join('')}</ul>`;
         }
+        // tipo de relação → cor (rival vermelho, família dourado, aliado verde…)
+        const REL_KINDS = [
+            { k: 'rival', re: /inimig|rival|n[eê]mes|advers|traid|odi/i, label: 'Rival', color: '#ff5a6e' },
+            { k: 'amor', re: /rom[aâ]nt|amor|amad|namor|noiv|paix|crush/i, label: 'Amor', color: '#ff7ad9' },
+            { k: 'familia', re: /fam[ií]l|\bpai\b|m[ãa]e|irm[ãa]|filh|av[ôóo]|\btio|\btia|prim[oa]|espos|marid|g[êe]meo|sobrinh|cunhad|parent/i, label: 'Família', color: '#ffd36b' },
+            { k: 'mentor', re: /mentor|mestr|professor|tutor|disc[ií]pul|aprendiz|protegid|alun/i, label: 'Mestre e aprendiz', color: '#7dd3fc' },
+            { k: 'aliado', re: /alia|amig|parceir|companh|bra[çc]o|time|equipe|guard|servo|lacai|seguidor/i, label: 'Aliado', color: '#6ee7a8' }
+        ];
+        const relKind = type => REL_KINDS.find(k => k.re.test(String(type || ''))) || { k: 'outro', label: 'Outro', color: '#c4b5fd' };
 
         document.getElementById('relationshipsContent').addEventListener('click', e => {
             const link = e.target.closest('[data-char]');
