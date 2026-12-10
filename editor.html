@@ -1204,6 +1204,8 @@
         .bk-ch-num { font: 700 1.05rem Georgia, serif; color: #e8c77c; text-align: center; }
         .bk-ch-head input { font-weight: 700; }
         .bk-meta { font-size: 0.8rem; color: var(--text-3); margin: 0 0 10px 52px; }
+        .bk-amb { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px 52px; font-size: 0.85rem; color: var(--text-2); }
+        .bk-amb select { width: auto; min-width: 200px; }
         .bk-blocks { display: grid; gap: 10px; margin-bottom: 10px; }
         .bk-block { display: grid; grid-template-columns: minmax(0, 1fr) 38px; gap: 8px; align-items: start; }
         .bk-block textarea { min-height: 140px; font: 1.05rem/1.6 Georgia, 'Times New Roman', serif; background: #f3e8cf; color: #2d2117; border-color: rgba(200, 160, 90, 0.6); overflow: hidden; }
@@ -1217,7 +1219,7 @@
         @media (max-width: 600px) {
             .bk-top { grid-template-columns: 1fr; }
             .bk-ch-head { grid-template-columns: 30px minmax(0, 1fr) 36px 36px 36px; gap: 6px; }
-            .bk-meta { margin-left: 36px; }
+            .bk-meta, .bk-amb { margin-left: 36px; }
             .bk-img { grid-template-columns: 72px minmax(0, 1fr); }
             .bk-img img { width: 72px; height: 72px; }
         }
@@ -6603,12 +6605,14 @@
                 coverPending: b.coverPending || null,
                 chapters: (Array.isArray(b.chapters) ? b.chapters : []).map(c => ({
                     title: str(c && c.title),
+                    ambient: BOOK_AMB.some(([v]) => v && v === c.ambient) ? c.ambient : '',
                     blocks: (Array.isArray(c && c.blocks) ? c.blocks : []).map(x => x && x.type === 'image'
                         ? { type: 'image', src: str(x.src), caption: str(x.caption), size: ['normal', 'left', 'right', 'wide', 'page', 'bleed', 'spread'].includes(x.size) ? x.size : 'normal', pending: x.pending || null }
                         : { type: 'text', text: str(x && x.text) })
                 }))
             };
         }
+        const BOOK_AMB = [['', 'Sem som'], ['chuva', '🌧️ Chuva'], ['tempestade', '⛈️ Tempestade'], ['fogueira', '🔥 Fogueira'], ['vento', '🌬️ Vento'], ['mar', '🌊 Mar'], ['floresta', '🌲 Floresta'], ['noite', '🌙 Noite (grilos e coruja)'], ['caverna', '🕳️ Caverna'], ['batalha', '⚔️ Batalha ao longe'], ['misterio', '🌑 Mistério']];
         const bookJSON = d => JSON.stringify(d);
         let bookDraftTimer = 0;
         function setBookDirty() {
@@ -6682,6 +6686,7 @@
                         <button type="button" class="icon-btn danger" data-bk-act="ch-del" data-ci="${ci}" aria-label="Apagar ${label}">🗑️</button>
                     </div>
                     <p class="bk-meta" id="bkmeta-${ci}">${wordsOf(c)} palavras${imgs ? ` · ${imgs} imagem${imgs > 1 ? 's' : ''}` : ''}</p>
+                    <label class="bk-amb"><span>🎧 Som ambiente</span><select data-bk-ch="${ci}" data-field="ambient" aria-label="Som ambiente do capítulo ${ci + 1}">${BOOK_AMB.map(([v, t]) => `<option value="${v}" ${c.ambient === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
                     <div class="bk-blocks">${c.blocks.map((b, bi) => {
                         const tools = `<div class="bk-bl-tools">
                                 <button type="button" class="icon-btn" data-bk-act="bl-up" data-ci="${ci}" data-bi="${bi}" ${bi === 0 ? 'disabled' : ''} aria-label="Subir bloco">↑</button>
@@ -6732,6 +6737,11 @@
         });
         $('#homeBook').addEventListener('change', async e => {
             const t = e.target;
+            if (t.tagName === 'SELECT' && t.dataset.bkCh !== undefined && t.dataset.bkBl === undefined) {
+                bookDraft.chapters[Number(t.dataset.bkCh)].ambient = t.value;
+                setBookDirty();
+                return;
+            }
             if (t.tagName === 'SELECT' && t.dataset.bkCh !== undefined) {
                 const b = bookDraft.chapters[Number(t.dataset.bkCh)].blocks[Number(t.dataset.bkBl)];
                 b.size = t.value;
@@ -6843,6 +6853,7 @@
                 cover: d.coverPending ? take(d.coverPending) : d.cover,
                 chapters: d.chapters.map(c => ({
                     title: c.title.trim(),
+                    ...(c.ambient ? { ambient: c.ambient } : {}),
                     blocks: c.blocks.map(b => b.type === 'image'
                         ? { type: 'image', src: b.pending ? take(b.pending) : b.src, caption: b.caption.trim(), size: b.size }
                         : { type: 'text', text: b.text.replace(/\s+$/, '') })

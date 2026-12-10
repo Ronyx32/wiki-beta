@@ -244,6 +244,12 @@
                     <button type="button" data-v="normal">Normal</button>
                     <button type="button" data-v="rapida">Rápida</button>
                 </div>
+                <p class="bk-opt-title">Som ambiente dos capítulos</p>
+                <div class="bk-seg" data-opt="amb">
+                    <button type="button" data-v="off">🔇 Desligado</button>
+                    <button type="button" data-v="baixo">🔉 Baixo</button>
+                    <button type="button" data-v="alto">🔊 Alto</button>
+                </div>
                 <p class="bk-opt-title">Som do papel</p>
                 <div class="bk-seg" data-opt="sound">
                     <button type="button" data-v="1">🔊 Ligado</button>
@@ -273,11 +279,292 @@
         let BOOK = null, P = [], seq = [], chapterIdx = [], contentStart = 0;
         let mode = 'spread', pos = 0, busy = null, queued = 0, scale = 1;
         const OPT_KEY = 'codex.livro.opts';
-        let opts = { style: 'dobra', speed: 'normal', layout: 'auto', sound: localStorage.getItem('codex.livro.som') !== '0' };
+        let opts = { style: 'dobra', speed: 'normal', layout: 'auto', amb: 'baixo', sound: localStorage.getItem('codex.livro.som') !== '0' };
         try { Object.assign(opts, JSON.parse(localStorage.getItem(OPT_KEY) || '{}')); } catch {}
         const SPEED = { lenta: 1.6, normal: 1, rapida: 0.55 };
         const IMG_SIZES = ['normal', 'left', 'right', 'wide', 'page', 'bleed', 'spread'];
         const imgInfo = new Map();
+        let actx = null;
+
+        // ---------- som ambiente por capítulo (tudo feito na hora, sem arquivo de áudio) ----------
+        const AMB = {
+            chuva: { icon: '🌧️', name: 'Chuva' }, tempestade: { icon: '⛈️', name: 'Tempestade' }, fogueira: { icon: '🔥', name: 'Fogueira' },
+            vento: { icon: '🌬️', name: 'Vento' }, mar: { icon: '🌊', name: 'Mar' }, floresta: { icon: '🌲', name: 'Floresta' },
+            noite: { icon: '🌙', name: 'Noite' }, caverna: { icon: '🕳️', name: 'Caverna' }, batalha: { icon: '⚔️', name: 'Batalha' },
+            misterio: { icon: '🌑', name: 'Mistério' }
+        };
+        const AMB_VOL = { off: 0, baixo: 0.45, alto: 0.9 };
+        let amb = null, ambWant = '', audioOk = false, ambTimer = 0;
+        const ac = () => (actx = actx || new (window.AudioContext || window.webkitAudioContext)());
+        const nbuf = {};
+        function noiseBuf(kind) {
+            if (nbuf[kind]) return nbuf[kind];
+            const a = ac(), sr = a.sampleRate, n = sr * 5, f = Math.floor(sr * 0.25), g = new Float32Array(n + f);
+            let last = 0, b0 = 0, b1 = 0, b2 = 0;
+            for (let i = 0; i < g.length; i++) {
+                const w = Math.random() * 2 - 1;
+                if (kind === 'brown') { last = (last + 0.02 * w) / 1.02; g[i] = last * 3.5; }
+                else if (kind === 'pink') { b0 = 0.99765 * b0 + w * 0.099046; b1 = 0.963 * b1 + w * 0.2965164; b2 = 0.57 * b2 + w * 1.0526913; g[i] = (b0 + b1 + b2 + w * 0.1848) * 0.2; }
+                else g[i] = w;
+            }
+            const buf = a.createBuffer(1, n, sr), d = buf.getChannelData(0);
+            // emenda sem estalo: o fim do laço se mistura com o começo
+            for (let i = 0; i < n; i++) d[i] = i < f ? g[i] * (i / f) + g[n + i] * (1 - i / f) : g[i];
+            return (nbuf[kind] = buf);
+        }
+        const filt = (type, freq, q = 0.7) => { const x = ac().createBiquadFilter(); x.type = type; x.frequency.value = freq; x.Q.value = q; return x; };
+        const gainN = v => { const g = ac().createGain(); g.gain.value = v; return g; };
+        const rnd = (a, b) => a + Math.random() * (b - a);
+        function chain(...nodes) { for (let i = 0; i < nodes.length - 1; i++) nodes[i].connect(nodes[i + 1]); return nodes[nodes.length - 1]; }
+        // cria uma cena: tudo dela passa por k.out, que faz o fade de entrada e saída
+        function scene(name) {
+            const a = ac(), k = { out: gainN(0), srcs: [], tick: null, name };
+            k.out.connect(a.destination);
+            k.keep = s => { k.srcs.push(s); return s; };
+            k.loop = (kind, ...nodes) => {
+                const s = k.keep(a.createBufferSource());
+                s.buffer = noiseBuf(kind); s.loop = true;
+                chain(s, ...nodes, k.out);
+                s.start(0, rnd(0, 4));
+                return s;
+            };
+            k.osc = (type, freq, ...nodes) => {
+                const o = k.keep(a.createOscillator());
+                o.type = type; o.frequency.value = freq;
+                chain(o, ...nodes, k.out);
+                o.start();
+                return o;
+            };
+            k.lfo = (param, rate, depth) => {
+                const o = k.keep(a.createOscillator()), g = gainN(depth);
+                o.frequency.value = rate; o.connect(g).connect(param); o.start();
+            };
+            // rajada curta de ruído (gota, estalo, trovão)
+            k.burst = (t, { kind = 'white', dur = 0.03, type = 'bandpass', freq = 2000, q = 1, gain = 0.2, attack = 0.002, to = null, dest = k.out }) => {
+                const s = a.createBufferSource(), fl = filt(type, freq, q), g = gainN(0);
+                s.buffer = noiseBuf(kind);
+                if (to) fl.frequency.exponentialRampToValueAtTime(to, t + dur);
+                g.gain.setValueAtTime(0, t);
+                g.gain.linearRampToValueAtTime(gain, t + attack);
+                g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+                chain(s, fl, g, dest);
+                s.start(t, rnd(0, 4), dur + 0.05);
+            };
+            // tom curto com glissando (pássaro, grilo, gota de caverna, tambor)
+            k.tone = (t, { f0, f1 = f0, dur = 0.1, gain = 0.05, type = 'sine', attack = 0.005, dest = k.out }) => {
+                const o = a.createOscillator(), g = gainN(0);
+                o.type = type;
+                o.frequency.setValueAtTime(f0, t);
+                if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+                g.gain.setValueAtTime(0, t);
+                g.gain.linearRampToValueAtTime(gain, t + attack);
+                g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+                chain(o, g, dest);
+                o.start(t); o.stop(t + dur + 0.05);
+            };
+            k.echo = (time, fb, tone) => {
+                const inp = gainN(1), d = a.createDelay(2), f = gainN(fb), lp = filt('lowpass', tone);
+                d.delayTime.value = time;
+                inp.connect(k.out); inp.connect(d); d.connect(lp).connect(f).connect(d); lp.connect(k.out);
+                return inp;
+            };
+            return k;
+        }
+        const thunder = (k, t, big) => {
+            const dur = big ? rnd(5, 8) : rnd(3, 5), g = gainN(0), lp = filt('lowpass', big ? 260 : 160, 0.5);
+            const s = ac().createBufferSource();
+            s.buffer = noiseBuf('brown');
+            g.gain.setValueAtTime(0, t);
+            g.gain.linearRampToValueAtTime(big ? 1.1 : 0.6, t + rnd(0.04, 0.4));
+            g.gain.exponentialRampToValueAtTime(0.35, t + 0.9);
+            g.gain.linearRampToValueAtTime(big ? 0.7 : 0.4, t + 1.6);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+            lp.frequency.exponentialRampToValueAtTime(70, t + dur);
+            chain(s, lp, g, k.out);
+            s.start(t, rnd(0, 4), dur + 0.1);
+            if (big) k.burst(t, { dur: 0.25, type: 'highpass', freq: 1500, gain: 0.25, attack: 0.003 });
+        };
+        const BUILD = {
+            chuva(k, heavy) {
+                const g = gainN(heavy ? 0.55 : 0.4);
+                k.loop('pink', filt('highpass', 500), filt('lowpass', 8000), g);
+                k.lfo(g.gain, 0.06, 0.08);
+                k.loop('brown', filt('lowpass', 300), gainN(heavy ? 0.25 : 0.12));
+                k.tick = t => {
+                    const n = heavy ? 6 : 3;
+                    for (let i = 0; i < n; i++) if (Math.random() < 0.8) k.burst(t + rnd(0, 0.1), { dur: rnd(0.008, 0.03), freq: rnd(1800, 6000), q: 2.5, gain: rnd(0.04, 0.16) });
+                    if (Math.random() < 0.08) k.tone(t + rnd(0, 0.1), { f0: rnd(900, 1600), f1: rnd(500, 800), dur: 0.05, gain: 0.025 });
+                };
+            },
+            tempestade(k) {
+                BUILD.chuva(k, true);
+                const rain = k.tick, w = gainN(0.12), bp = filt('bandpass', 400, 0.8);
+                k.loop('white', bp, w);
+                let next = 0;
+                k.tick = t => {
+                    rain(t);
+                    if (!next) next = t + rnd(3, 8);
+                    if (t > next) { thunder(k, t + 0.05, Math.random() < 0.45); next = t + rnd(12, 26); }
+                    if (Math.random() < 0.02) { bp.frequency.setTargetAtTime(rnd(250, 700), t, 1.5); w.gain.setTargetAtTime(rnd(0.06, 0.2), t, 1.5); }
+                };
+            },
+            fogueira(k) {
+                k.loop('brown', filt('lowpass', 420), gainN(0.55));
+                k.loop('pink', filt('bandpass', 1200, 0.6), gainN(0.035));
+                k.tick = t => {
+                    const n = Math.random() < 0.6 ? Math.ceil(rnd(0, 3)) : 0;
+                    for (let i = 0; i < n; i++) k.burst(t + rnd(0, 0.1), { dur: rnd(0.003, 0.018), type: Math.random() < 0.5 ? 'highpass' : 'bandpass', freq: rnd(1500, 6000), q: 1, gain: rnd(0.08, 0.45) });
+                    if (Math.random() < 0.015) k.burst(t, { dur: 0.06, freq: rnd(400, 900), q: 1.5, gain: 0.5 });
+                };
+            },
+            vento(k) {
+                const g = gainN(0.35), bp = filt('bandpass', 500, 0.9), g2 = gainN(0.02), bp2 = filt('bandpass', 1500, 9);
+                k.loop('white', bp, g);
+                k.loop('pink', bp2, g2);
+                k.loop('brown', filt('lowpass', 200), gainN(0.2));
+                k.tick = t => {
+                    if (Math.random() < 0.06) { bp.frequency.setTargetAtTime(rnd(280, 950), t, rnd(1, 2.5)); g.gain.setTargetAtTime(rnd(0.15, 0.6), t, rnd(1, 2.5)); }
+                    if (Math.random() < 0.04) { bp2.frequency.setTargetAtTime(rnd(900, 2200), t, 1.2); g2.gain.setTargetAtTime(rnd(0, 0.06), t, 1.5); }
+                };
+            },
+            mar(k) {
+                const g = gainN(0.15), lp = filt('lowpass', 500);
+                k.loop('pink', lp, g);
+                k.loop('brown', filt('lowpass', 250), gainN(0.3));
+                let next = 0;
+                k.tick = t => {
+                    if (t < next) return;
+                    const up = rnd(2.2, 3.5), down = rnd(3.5, 5.5);
+                    g.gain.cancelScheduledValues(t); lp.frequency.cancelScheduledValues(t);
+                    g.gain.setTargetAtTime(rnd(0.55, 0.85), t, up / 3);
+                    lp.frequency.setTargetAtTime(rnd(1600, 2600), t, up / 3);
+                    g.gain.setTargetAtTime(0.12, t + up, down / 3);
+                    lp.frequency.setTargetAtTime(450, t + up, down / 3);
+                    next = t + up + down;
+                };
+            },
+            floresta(k) {
+                const g = gainN(0.06);
+                k.loop('pink', filt('bandpass', 700, 0.5), g);
+                k.lfo(g.gain, 0.08, 0.04);
+                k.tick = t => {
+                    if (Math.random() < 0.035) {
+                        const base = rnd(2200, 4200), n = Math.ceil(rnd(1, 6)), up = Math.random() < 0.5;
+                        for (let i = 0; i < n; i++) k.tone(t + i * rnd(0.11, 0.17), { f0: up ? base : base * 1.4, f1: up ? base * 1.45 : base, dur: rnd(0.05, 0.11), gain: 0.035 });
+                    }
+                    if (Math.random() < 0.012) k.tone(t, { f0: rnd(500, 700), f1: rnd(420, 500), dur: 0.35, gain: 0.03, attack: 0.05 }); // pomba ao longe
+                };
+            },
+            noite(k) {
+                k.loop('pink', filt('bandpass', 500, 0.5), gainN(0.04));
+                let next = 0;
+                k.tick = t => {
+                    if (t > next) {
+                        const f = rnd(4200, 4900), n = Math.ceil(rnd(2, 4));
+                        for (let i = 0; i < n; i++) k.tone(t + i * 0.055, { f0: f, dur: 0.035, gain: 0.03, attack: 0.004 });
+                        next = t + rnd(0.5, 1.4);
+                    }
+                    if (Math.random() < 0.02) k.tone(t + 0.3, { f0: rnd(5200, 5600), dur: 0.03, gain: 0.015 });
+                    if (Math.random() < 0.004) { k.tone(t, { f0: 420, f1: 380, dur: 0.5, gain: 0.03, attack: 0.08 }); k.tone(t + 0.6, { f0: 380, f1: 340, dur: 0.8, gain: 0.03, attack: 0.08 }); } // coruja
+                };
+            },
+            caverna(k) {
+                k.loop('brown', filt('lowpass', 140), gainN(0.3));
+                k.osc('sine', 55, gainN(0.03));
+                k.osc('sine', 55.4, gainN(0.025));
+                const wet = k.echo(0.29, 0.5, 2200);
+                k.tick = t => {
+                    if (Math.random() < 0.06) { const f = rnd(600, 1300); k.tone(t, { f0: f, f1: f * rnd(1.8, 2.6), dur: rnd(0.05, 0.09), gain: rnd(0.06, 0.12), attack: 0.002, dest: wet }); }
+                };
+            },
+            batalha(k) {
+                const lp = filt('lowpass', 2800);
+                lp.connect(k.out);
+                const crowd = gainN(0.08);
+                k.loop('pink', filt('bandpass', 650, 0.7), crowd, lp);
+                k.lfo(crowd.gain, 0.13, 0.04);
+                k.loop('brown', filt('lowpass', 260), gainN(0.4));
+                const beat = 0.5, pattern = [1, 0, 0.6, 0.8, 1, 0, 0.6, 0];
+                let next = 0, step = 0;
+                k.tick = t => {
+                    if (!next) next = t + 0.1;
+                    while (next < t + 0.2) {
+                        const v = pattern[step++ % pattern.length];
+                        if (v) {
+                            k.tone(next, { f0: 95, f1: 42, dur: 0.6, gain: 0.45 * v, attack: 0.004, dest: lp });
+                            k.burst(next, { kind: 'brown', type: 'lowpass', freq: 220, dur: 0.18, gain: 0.5 * v, dest: lp });
+                        }
+                        next += beat;
+                    }
+                    if (Math.random() < 0.035) {
+                        const f = rnd(450, 900), at = t + rnd(0, 0.1), g = rnd(0.015, 0.03);
+                        [1, 2.76, 5.4, 8.93].forEach((m, i) => k.tone(at, { f0: f * m, dur: rnd(0.5, 0.9) / (1 + i * 0.4), gain: g / (1 + i * 0.5), attack: 0.002, dest: lp }));
+                        k.burst(at, { dur: 0.05, type: 'highpass', freq: 3000, gain: 0.06, dest: lp });
+                    }
+                    if (Math.random() < 0.02) crowd.gain.setTargetAtTime(rnd(0.05, 0.16), t, 0.8);
+                };
+            },
+            misterio(k) {
+                const lp = filt('lowpass', 380, 2);
+                lp.connect(k.out);
+                [[55, 'sawtooth', 0.025], [55.35, 'sawtooth', 0.025], [82.4, 'triangle', 0.03], [130.8, 'sine', 0.015]].forEach(([f, ty, g]) => {
+                    const o = k.keep(ac().createOscillator()), gn = gainN(g);
+                    o.type = ty; o.frequency.value = f; o.connect(gn).connect(lp); o.start();
+                });
+                k.lfo(lp.frequency, 0.05, 200);
+                k.loop('pink', filt('bandpass', 300, 0.7), gainN(0.05));
+                const wet = k.echo(0.45, 0.55, 3000);
+                k.tick = t => {
+                    if (Math.random() < 0.012) { const f = [880, 987.8, 1174.7, 1318.5, 1760][Math.floor(rnd(0, 5))]; k.tone(t, { f0: f, dur: 2.5, gain: 0.02, attack: 0.01, dest: wet }); }
+                    if (Math.random() < 0.006) k.burst(t, { kind: 'pink', dur: 3, freq: 400, to: 1200, q: 2, gain: 0.08, attack: 1.2 });
+                };
+            }
+        };
+        function curAmbient() {
+            if (!BOOK) return '';
+            let p;
+            if (mode === 'spread') p = [P[rightOf(pos)], P[leftOf(pos)]].find(x => x && x.ch !== undefined);
+            else p = P[seq[pos]];
+            const c = p && p.ch !== undefined ? BOOK.chapters[p.ch] : null;
+            return c && AMB[c.ambient] ? c.ambient : '';
+        }
+        function stopScene(k, fade = 1.6) {
+            if (!k) return;
+            const t = actx.currentTime;
+            k.tick = null;
+            k.out.gain.cancelScheduledValues(t);
+            k.out.gain.setValueAtTime(k.out.gain.value, t);
+            k.out.gain.linearRampToValueAtTime(0, t + fade);
+            setTimeout(() => { k.srcs.forEach(s => { try { s.stop(); } catch {} }); try { k.out.disconnect(); } catch {} }, fade * 1000 + 200);
+        }
+        function setAmbient() {
+            ambWant = opts.amb === 'off' ? '' : curAmbient();
+            if (!audioOk || !actx) return;
+            const vol = AMB_VOL[opts.amb] ?? AMB_VOL.baixo;
+            if (amb && amb.name === ambWant) { amb.out.gain.setTargetAtTime(vol, actx.currentTime, 0.4); return; }
+            stopScene(amb);
+            amb = null;
+            if (!ambWant) return;
+            try {
+                amb = scene(ambWant);
+                BUILD[ambWant](amb);
+                const t = actx.currentTime;
+                amb.out.gain.setValueAtTime(0, t);
+                amb.out.gain.linearRampToValueAtTime(vol, t + 2.2);
+            } catch { amb = null; }
+        }
+        ambTimer = setInterval(() => { if (amb && amb.tick && actx && actx.state === 'running') amb.tick(actx.currentTime + 0.05); }, 100);
+        // o navegador só deixa tocar som depois do primeiro toque ou tecla
+        function unlockAudio() {
+            if (audioOk) return;
+            try { ac().resume(); audioOk = true; setAmbient(); } catch {}
+        }
+        ['pointerdown', 'keydown', 'touchend'].forEach(ev => document.addEventListener(ev, unlockAudio, { passive: true }));
+        document.addEventListener('visibilitychange', () => {
+            if (!actx || !audioOk) return;
+            if (document.hidden) actx.suspend(); else actx.resume();
+        });
+
 
         // ---------- dados ----------
         const str = v => typeof v === 'string' ? v : '';
@@ -291,6 +578,7 @@
                 cover: safeSrc(str(b.cover).trim()),
                 chapters: (Array.isArray(b.chapters) ? b.chapters : []).map(c => ({
                     title: str(c && c.title).trim(),
+                    ambient: str(c && c.ambient),
                     blocks: (Array.isArray(c && c.blocks) ? c.blocks : []).map(x => x && x.type === 'image'
                         ? { type: 'image', src: safeSrc(str(x.src).trim()), caption: str(x.caption).trim(), size: IMG_SIZES.includes(x.size) ? x.size : 'normal' }
                         : { type: 'text', text: str(x && x.text) })
@@ -588,7 +876,11 @@
                 const p = P[seq[pos]];
                 if (p && p.ch !== undefined) txt = `Cap. ${roman(p.ch + 1)} · ${txt}`;
             }
+            const am = opts.amb !== 'off' && curAmbient();
+            if (am) txt += ' · ' + AMB[am].icon;
             $('pageInfo').textContent = txt;
+            $('pageInfo').title = am ? 'Som ambiente: ' + AMB[am].name : '';
+            setAmbient();
             $('progress').style.width = (max ? pos / max * 100 : 0) + '%';
             try { history.replaceState(null, '', '#p/' + idxOfPos()); } catch {}
         }
@@ -1033,7 +1325,6 @@
         function hideHint() { if (!hinted) { hinted = true; $('hint').style.opacity = 0; } }
 
         // ---------- som de papel (feito na hora, sem arquivo) ----------
-        let actx = null;
         function rustle() {
             if (!opts.sound) return;
             try {
@@ -1083,6 +1374,7 @@
             if (key === 'sound' && opts.sound) rustle();
             if (key === 'style' || key === 'speed') { toggleOpts(false); go(pos < maxPos() ? 1 : -1); }
             if (key === 'layout') fit();
+            if (key === 'amb') { unlockAudio(); updateUI(); }
         });
         document.addEventListener('click', () => { if (!$('opts').hidden) toggleOpts(false); });
         document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('opts').hidden) { toggleOpts(false); $('optsBtn').focus(); } });
