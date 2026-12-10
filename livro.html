@@ -145,8 +145,8 @@
         .fin a:hover { border-color: #7c2416; }
 
         /* barra */
-        .book-bar { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
-        .bk-btn { min-width: 44px; height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); font: 600 0.95rem var(--font-display); white-space: nowrap; cursor: pointer; display: inline-grid; place-items: center; text-decoration: none; transition: background 0.2s, border-color 0.2s, opacity 0.2s; }
+        .book-bar { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 26px; flex-wrap: wrap; }
+        .bk-btn { min-width: 44px; height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); font: 600 0.95rem var(--font-display); white-space: nowrap; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; transition: background 0.2s, border-color 0.2s, opacity 0.2s; }
         .bk-btn:hover { background: var(--surface-3); border-color: rgba(220, 180, 100, 0.6); }
         .bk-btn:disabled { opacity: 0.35; cursor: default; }
         .bk-arrow { font-size: 1.6rem; line-height: 1; padding: 0 0 4px; }
@@ -486,7 +486,7 @@
             if (mode === 'spread') {
                 const a = label(leftOf(pos)), b = label(rightOf(pos));
                 const nums = [a, b].filter(x => /^\d+$/.test(x));
-                txt = nums.length ? 'Páginas ' + nums.join('–') : [a, b].filter(Boolean).join(' · ');
+                txt = nums.length ? (nums.length > 1 ? 'Páginas ' : 'Página ') + nums.join('–') : [a, b].filter(Boolean).join(' · ');
                 const ch = [P[rightOf(pos)], P[leftOf(pos)]].find(p => p && p.ch !== undefined);
                 if (ch && nums.length) txt = `Cap. ${roman(ch.ch + 1)} · ${txt}`;
             } else {

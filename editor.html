@@ -1191,6 +1191,36 @@
             .char-row { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; padding: 10px; }
             .char-avatar { width: 44px; height: 44px; }
         }
+
+        /* 📖 Livro */
+        .bk-top { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 18px; align-items: start; }
+        .bk-cover { width: 120px; aspect-ratio: 2 / 3; border-radius: 6px 10px 10px 6px; overflow: hidden; border: 1px solid rgba(220, 180, 100, 0.6); background: radial-gradient(ellipse at 30% 18%, #64283a, #34121d 55%, #1f0a12); display: grid; place-items: center; color: #e8c77c; font: 900 2.2rem Georgia, serif; box-shadow: inset 6px 0 8px rgba(0, 0, 0, 0.45), 0 6px 16px rgba(0, 0, 0, 0.4); }
+        .bk-cover img { width: 100%; height: 100%; object-fit: cover; }
+        .bk-cover-actions { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+        .bk-cover-actions .btn { width: 120px; padding: 6px 8px; }
+        .bk-chapters { display: grid; gap: 14px; margin-bottom: 12px; }
+        .bk-ch { border: 1px solid var(--border); border-radius: 14px; padding: 12px; background: rgba(255, 255, 255, 0.03); }
+        .bk-ch-head { display: grid; grid-template-columns: 44px minmax(0, 1fr) 38px 38px 38px; gap: 8px; align-items: center; margin-bottom: 4px; }
+        .bk-ch-num { font: 700 1.05rem Georgia, serif; color: #e8c77c; text-align: center; }
+        .bk-ch-head input { font-weight: 700; }
+        .bk-meta { font-size: 0.8rem; color: var(--text-3); margin: 0 0 10px 52px; }
+        .bk-blocks { display: grid; gap: 10px; margin-bottom: 10px; }
+        .bk-block { display: grid; grid-template-columns: minmax(0, 1fr) 38px; gap: 8px; align-items: start; }
+        .bk-block textarea { min-height: 140px; font: 1.05rem/1.6 Georgia, 'Times New Roman', serif; background: #f3e8cf; color: #2d2117; border-color: rgba(200, 160, 90, 0.6); overflow: hidden; }
+        .bk-block textarea::placeholder { color: #8a7458; }
+        .bk-bl-tools { display: grid; gap: 6px; }
+        .bk-img { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px; border: 1px dashed var(--border-strong); border-radius: 12px; }
+        .bk-img img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; background: #000; }
+        .bk-img-fields { display: grid; gap: 8px; min-width: 0; }
+        .bk-img-fields .bk-new { font-size: 0.8rem; color: var(--teal); }
+        .bk-add-row { display: flex; gap: 8px; flex-wrap: wrap; }
+        @media (max-width: 600px) {
+            .bk-top { grid-template-columns: 1fr; }
+            .bk-ch-head { grid-template-columns: 30px minmax(0, 1fr) 36px 36px 36px; gap: 6px; }
+            .bk-meta { margin-left: 36px; }
+            .bk-img { grid-template-columns: 72px minmax(0, 1fr); }
+            .bk-img img { width: 72px; height: 72px; }
+        }
     </style>
 </head>
 <body>
@@ -1215,6 +1245,7 @@
                 <button type="button" role="tab" class="home-tab" id="htab-world" data-home="world" aria-controls="homeWorld" aria-selected="false" tabindex="-1">🌍 Mundo</button>
                 <button type="button" role="tab" class="home-tab" id="htab-map" data-home="map" aria-controls="homeMap" aria-selected="false" tabindex="-1">🗺️ Mapa</button>
                 <button type="button" role="tab" class="home-tab" id="htab-attrs" data-home="attrs" aria-controls="homeAttrs" aria-selected="false" tabindex="-1">📊 Atributos</button>
+                <button type="button" role="tab" class="home-tab" id="htab-book" data-home="book" aria-controls="homeBook" aria-selected="false" tabindex="-1">📖 Livro</button>
             </div>
 
             <div id="homeChars" role="tabpanel" aria-labelledby="htab-chars">
@@ -1280,6 +1311,47 @@
                         <button type="button" class="btn btn-ghost" id="attrUndo" disabled>Desfazer mudanças</button>
                         <button type="button" class="btn btn-primary" id="attrSave" disabled>Salvar categorias</button>
                     </div>
+                </div>
+            </div>
+            <div id="homeBook" role="tabpanel" aria-labelledby="htab-book" hidden>
+                <div class="panel">
+                    <h2 class="panel-title">O livro do universo</h2>
+                    <p class="panel-sub">Conte a história desde o início, em capítulos. No site ela aparece em <a href="livro.html" target="_blank" rel="noopener">📖 Livro</a>, com folhas que viram de verdade. As páginas são montadas sozinhas a partir do texto.</p>
+                    <div class="bk-top">
+                        <div>
+                            <div class="bk-cover" id="bkCover" aria-label="Prévia da capa" role="img"></div>
+                            <div class="bk-cover-actions">
+                                <label class="btn btn-sm file-btn"><span aria-hidden="true">🖼️</span> Imagem da capa<input type="file" accept="image/*" id="bkCoverFile"></label>
+                                <button type="button" class="btn btn-sm btn-ghost" id="bkCoverDel" hidden>Tirar imagem</button>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="field-block">
+                                <label class="field-label" for="bk-title">Título do livro</label>
+                                <input type="text" id="bk-title" data-bk="title" maxlength="80" autocomplete="off" placeholder="Crônicas do Codex">
+                            </div>
+                            <div class="field-block">
+                                <label class="field-label" for="bk-subtitle">Subtítulo <span class="opt">(opcional)</span></label>
+                                <input type="text" id="bk-subtitle" data-bk="subtitle" maxlength="120" autocomplete="off" placeholder="A história desde o início">
+                            </div>
+                            <div class="field-block">
+                                <label class="field-label" for="bk-author">Escrito por <span class="opt">(opcional)</span></label>
+                                <input type="text" id="bk-author" data-bk="author" maxlength="60" autocomplete="off" placeholder="Seu nome">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="panel">
+                    <h2 class="panel-title">Capítulos</h2>
+                    <p class="panel-sub">Cada linha do texto vira um parágrafo. Use <b>**negrito**</b>, <i>*itálico*</i> e <b>***</b> sozinho numa linha para uma pausa de cena. Ponha imagens entre os textos: "no meio do texto" ou "página inteira", como uma ilustração de livro.</p>
+                    <div class="bk-chapters" id="bkChapters" aria-live="polite"></div>
+                    <button type="button" class="add-btn" data-bk-act="ch-add">＋ Novo capítulo</button>
+                </div>
+                <div class="notice" id="bkNotice" role="status" hidden></div>
+                <div class="actions-row attr-save-row">
+                    <a class="btn btn-ghost" href="livro.html" target="_blank" rel="noopener"><span aria-hidden="true">📖</span> Ver o livro</a>
+                    <button type="button" class="btn btn-ghost" id="bkUndo" disabled>Desfazer mudanças</button>
+                    <button type="button" class="btn btn-primary" id="bkSave" disabled>Salvar livro</button>
                 </div>
             </div>
         </section>
@@ -3271,6 +3343,7 @@
                         if (homeTab === 'world') renderWorldHome(true);
                         if (homeTab === 'map') renderMapHome(true);
                         if (homeTab === 'attrs') renderAttrsHome(true);
+                        if (homeTab === 'book') renderBookHome(true);
                     } catch (error) {
                         showNotice(msg, 'error', friendlyError(error));
                     } finally {
@@ -4135,7 +4208,7 @@
             });
         }
 
-        async function processImageFile(file, maxSide = MAX_IMAGE_SIDE) {
+        async function processImageFile(file, maxSide = MAX_IMAGE_SIDE, fill = '#0a0e27') {
             if (!file.type.startsWith('image/')) {
                 throw new Error('Esse arquivo não é uma imagem. Escolha um JPG, PNG, WEBP ou GIF.');
             }
@@ -4166,7 +4239,7 @@
             canvas.width = Math.round(w * scale);
             canvas.height = Math.round(h * scale);
             const ctx = canvas.getContext('2d');
-            ctx.fillStyle = '#0a0e27'; // fundo para PNG transparente
+            ctx.fillStyle = fill; // fundo para PNG transparente
             ctx.fillRect(0, 0, canvas.width, canvas.height);
             ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
             const thumbDataUrl = await makeThumb(source);
@@ -5705,11 +5778,13 @@
             $('#homeWorld').hidden = tab !== 'world';
             $('#homeMap').hidden = tab !== 'map';
             $('#homeAttrs').hidden = tab !== 'attrs';
-            const hash = { world: 'mundo', map: 'mapa', attrs: 'atributos' }[tab];
+            $('#homeBook').hidden = tab !== 'book';
+            const hash = { world: 'mundo', map: 'mapa', attrs: 'atributos', book: 'livro' }[tab];
             try { history.replaceState(null, '', hash ? `#${hash}` : location.pathname); } catch {}
             if (tab === 'world') renderWorldHome(true);
             if (tab === 'map') renderMapHome(true);
             if (tab === 'attrs') renderAttrsHome(true);
+            if (tab === 'book') renderBookHome(true);
         }
 
         $('#homeTabs').addEventListener('click', e => {
@@ -5717,7 +5792,7 @@
             if (b) setHomeTab(b.dataset.home);
         });
         $('#homeTabs').addEventListener('keydown', e => {
-            const order = ['chars', 'world', 'map', 'attrs'];
+            const order = ['chars', 'world', 'map', 'attrs', 'book'];
             const i = order.indexOf(homeTab);
             const n = order.length;
             if (e.key === 'ArrowRight') { e.preventDefault(); setHomeTab(order[(i + 1) % n], true); }
@@ -6511,6 +6586,291 @@
         }
 
         // ========================================
+        // 📖 LIVRO DO UNIVERSO (livro.json)
+        // ========================================
+        const BOOK_PATH = 'livro.json';
+        const BOOK_DRAFT_KEY = 'codex.editor.livro';
+        let bookDraft = null, bookSaved = '', bookDirty = false, bookLoaded = false;
+
+        function makeBookDraft(raw) {
+            const b = raw && typeof raw === 'object' ? raw : {};
+            const str = v => typeof v === 'string' ? v : '';
+            return {
+                title: str(b.title) || 'Crônicas do Codex',
+                subtitle: str(b.subtitle),
+                author: str(b.author),
+                cover: str(b.cover),
+                coverPending: b.coverPending || null,
+                chapters: (Array.isArray(b.chapters) ? b.chapters : []).map(c => ({
+                    title: str(c && c.title),
+                    blocks: (Array.isArray(c && c.blocks) ? c.blocks : []).map(x => x && x.type === 'image'
+                        ? { type: 'image', src: str(x.src), caption: str(x.caption), size: x.size === 'page' ? 'page' : 'normal', pending: x.pending || null }
+                        : { type: 'text', text: str(x && x.text) })
+                }))
+            };
+        }
+        const bookJSON = d => JSON.stringify(d);
+        let bookDraftTimer = 0;
+        function setBookDirty() {
+            bookDirty = bookJSON(bookDraft) !== bookSaved;
+            $('#bkSave').disabled = !bookDirty;
+            $('#bkUndo').disabled = !bookDirty;
+            clearTimeout(bookDraftTimer);
+            bookDraftTimer = setTimeout(() => {
+                try {
+                    if (bookDirty) localStorage.setItem(BOOK_DRAFT_KEY, bookJSON(bookDraft));
+                    else localStorage.removeItem(BOOK_DRAFT_KEY);
+                } catch {
+                    // sem espaço para as imagens novas: guarda só o texto
+                    try {
+                        const lite = JSON.parse(bookJSON(bookDraft));
+                        lite.coverPending = null;
+                        lite.chapters.forEach(c => { c.blocks = c.blocks.filter(b => b.type !== 'image' || !b.pending); });
+                        localStorage.setItem(BOOK_DRAFT_KEY, JSON.stringify(lite));
+                    } catch {}
+                }
+            }, 400);
+        }
+
+        async function renderBookHome(reload) {
+            if (!bookLoaded || (reload && !bookDirty)) {
+                $('#bkChapters').innerHTML = '<div class="busy"><span class="spinner" aria-hidden="true"></span>Abrindo o livro…</div>';
+                let raw = {};
+                try {
+                    raw = gh.connected ? await readRepoJSON(BOOK_PATH, gh.branch, {}) : await Codex.loadJSON(`./${BOOK_PATH}?t=${Date.now()}`, {});
+                } catch {}
+                bookDraft = makeBookDraft(raw);
+                bookSaved = bookJSON(bookDraft);
+                bookLoaded = true;
+                let local = null;
+                try { local = JSON.parse(localStorage.getItem(BOOK_DRAFT_KEY) || 'null'); } catch {}
+                if (local && bookJSON(makeBookDraft(local)) !== bookSaved) {
+                    bookDraft = makeBookDraft(local);
+                    showNotice($('#bkNotice'), 'info', '📝 Recuperei o que você escreveu e ainda não tinha salvo. Toque em "Desfazer mudanças" para descartar.');
+                } else if (!gh.connected) {
+                    showNotice($('#bkNotice'), 'info', 'Para salvar, conecte ao GitHub na aba Personagens.');
+                } else $('#bkNotice').hidden = true;
+            }
+            ['title', 'subtitle', 'author'].forEach(k => { $(`#bk-${k}`).value = bookDraft[k]; });
+            drawBookCover();
+            drawBookChapters();
+            setBookDirty();
+        }
+
+        function drawBookCover() {
+            const src = bookDraft.coverPending ? bookDraft.coverPending.dataUrl : bookDraft.cover;
+            $('#bkCover').innerHTML = src ? `<img src="${escapeHtml(src)}" alt="">` : 'C';
+            $('#bkCoverDel').hidden = !src;
+        }
+
+        const romanNum = n => ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX'][n] || String(n + 1);
+        const wordsOf = c => c.blocks.reduce((n, b) => n + (b.type === 'text' ? (b.text.match(/\S+/g) || []).length : 0), 0);
+        function growArea(t) { t.style.height = 'auto'; t.style.height = Math.max(140, t.scrollHeight + 2) + 'px'; }
+
+        function drawBookChapters(focusSel) {
+            const chs = bookDraft.chapters;
+            $('#bkChapters').innerHTML = chs.length ? chs.map((c, ci) => {
+                const label = escapeHtml(c.title.trim() || `Capítulo ${ci + 1}`);
+                const imgs = c.blocks.filter(b => b.type === 'image').length;
+                return `
+                <div class="bk-ch" role="group" aria-label="Capítulo ${ci + 1}">
+                    <div class="bk-ch-head">
+                        <span class="bk-ch-num" aria-hidden="true">${romanNum(ci)}</span>
+                        <input type="text" id="bkch-${ci}" data-bk-ch="${ci}" data-field="title" value="${escapeHtml(c.title)}" maxlength="80" placeholder="Título do capítulo ${ci + 1}" aria-label="Título do capítulo ${ci + 1}">
+                        <button type="button" class="icon-btn" data-bk-act="ch-up" data-ci="${ci}" ${ci === 0 ? 'disabled' : ''} aria-label="Subir ${label}">↑</button>
+                        <button type="button" class="icon-btn" data-bk-act="ch-down" data-ci="${ci}" ${ci === chs.length - 1 ? 'disabled' : ''} aria-label="Descer ${label}">↓</button>
+                        <button type="button" class="icon-btn danger" data-bk-act="ch-del" data-ci="${ci}" aria-label="Apagar ${label}">🗑️</button>
+                    </div>
+                    <p class="bk-meta" id="bkmeta-${ci}">${wordsOf(c)} palavras${imgs ? ` · ${imgs} imagem${imgs > 1 ? 's' : ''}` : ''}</p>
+                    <div class="bk-blocks">${c.blocks.map((b, bi) => {
+                        const tools = `<div class="bk-bl-tools">
+                                <button type="button" class="icon-btn" data-bk-act="bl-up" data-ci="${ci}" data-bi="${bi}" ${bi === 0 ? 'disabled' : ''} aria-label="Subir bloco">↑</button>
+                                <button type="button" class="icon-btn" data-bk-act="bl-down" data-ci="${ci}" data-bi="${bi}" ${bi === c.blocks.length - 1 ? 'disabled' : ''} aria-label="Descer bloco">↓</button>
+                                <button type="button" class="icon-btn danger" data-bk-act="bl-del" data-ci="${ci}" data-bi="${bi}" aria-label="Remover bloco">🗑️</button>
+                            </div>`;
+                        if (b.type === 'image') {
+                            const src = b.pending ? b.pending.dataUrl : b.src;
+                            return `<div class="bk-block"><div class="bk-img">
+                                <img src="${escapeHtml(src)}" alt="">
+                                <div class="bk-img-fields">
+                                    <input type="text" id="bkcap-${ci}-${bi}" data-bk-ch="${ci}" data-bk-bl="${bi}" data-field="caption" value="${escapeHtml(b.caption)}" maxlength="140" placeholder="Legenda (opcional)" aria-label="Legenda da imagem">
+                                    <select data-bk-ch="${ci}" data-bk-bl="${bi}" data-field="size" aria-label="Tamanho da imagem">
+                                        <option value="normal" ${b.size !== 'page' ? 'selected' : ''}>No meio do texto</option>
+                                        <option value="page" ${b.size === 'page' ? 'selected' : ''}>Página inteira</option>
+                                    </select>
+                                    ${b.pending ? '<span class="bk-new">Nova · vai junto quando salvar</span>' : ''}
+                                </div></div>${tools}</div>`;
+                        }
+                        return `<div class="bk-block"><textarea id="bktx-${ci}-${bi}" data-bk-ch="${ci}" data-bk-bl="${bi}" data-field="text" placeholder="Era uma vez…" aria-label="Texto do capítulo ${ci + 1}">${escapeHtml(b.text)}</textarea>${tools}</div>`;
+                    }).join('')}</div>
+                    <div class="bk-add-row">
+                        <button type="button" class="btn btn-sm" data-bk-act="bl-text" data-ci="${ci}">＋ Texto</button>
+                        <label class="btn btn-sm file-btn">＋ Imagem<input type="file" accept="image/*" data-bk-img="${ci}" aria-label="Adicionar imagem ao capítulo ${ci + 1}"></label>
+                    </div>
+                </div>`;
+            }).join('') : '<p class="empty-hint">Nenhum capítulo ainda. Comece pelo primeiro: o início de tudo.</p>';
+            $$('#bkChapters textarea').forEach(growArea);
+            if (focusSel) { const el = $(focusSel); if (el) { el.focus(); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }
+        }
+
+        $('#homeBook').addEventListener('input', e => {
+            const t = e.target;
+            if (!bookDraft) return;
+            if (t.dataset.bk) { bookDraft[t.dataset.bk] = t.value; setBookDirty(); return; }
+            if (t.dataset.bkCh === undefined) return;
+            const c = bookDraft.chapters[Number(t.dataset.bkCh)];
+            if (!c) return;
+            if (t.dataset.bkBl === undefined) c[t.dataset.field] = t.value;
+            else {
+                const b = c.blocks[Number(t.dataset.bkBl)];
+                if (b) b[t.dataset.field] = t.value;
+                if (t.tagName === 'TEXTAREA') growArea(t);
+                const m = $(`#bkmeta-${t.dataset.bkCh}`);
+                if (m) m.textContent = m.textContent.replace(/^\d+ palavras/, wordsOf(c) + ' palavras');
+            }
+            setBookDirty();
+        });
+        $('#homeBook').addEventListener('change', async e => {
+            const t = e.target;
+            if (t.tagName === 'SELECT' && t.dataset.bkCh !== undefined) {
+                const b = bookDraft.chapters[Number(t.dataset.bkCh)].blocks[Number(t.dataset.bkBl)];
+                b.size = t.value;
+                setBookDirty();
+                return;
+            }
+            if (t.dataset.bkImg === undefined) return;
+            const file = t.files[0];
+            t.value = '';
+            if (!file) return;
+            const ci = Number(t.dataset.bkImg);
+            showNotice($('#bkNotice'), 'info', 'Preparando a imagem…');
+            try {
+                const img = await processImageFile(file, 1600, '#f3e8cf');
+                bookDraft.chapters[ci].blocks.push({ type: 'image', src: '', caption: '', size: 'normal', pending: { dataUrl: img.dataUrl, ext: img.ext } });
+                $('#bkNotice').hidden = true;
+                drawBookChapters(`#bkcap-${ci}-${bookDraft.chapters[ci].blocks.length - 1}`);
+                setBookDirty();
+            } catch (error) {
+                showNotice($('#bkNotice'), 'error', error.message);
+            }
+        });
+        $('#homeBook').addEventListener('click', async e => {
+            const b = e.target.closest('[data-bk-act]');
+            if (!b || !bookDraft) return;
+            const chs = bookDraft.chapters, ci = Number(b.dataset.ci), bi = Number(b.dataset.bi);
+            const swap = (arr, i, j) => { [arr[i], arr[j]] = [arr[j], arr[i]]; };
+            let focus = null;
+            switch (b.dataset.bkAct) {
+                case 'ch-add':
+                    chs.push({ title: '', blocks: [{ type: 'text', text: '' }] });
+                    focus = `#bkch-${chs.length - 1}`;
+                    break;
+                case 'ch-up': swap(chs, ci, ci - 1); focus = `#bkch-${ci - 1}`; break;
+                case 'ch-down': swap(chs, ci, ci + 1); focus = `#bkch-${ci + 1}`; break;
+                case 'ch-del': {
+                    const c = chs[ci];
+                    if (wordsOf(c) > 0 || c.blocks.some(x => x.type === 'image')) {
+                        const ok = await confirmDialog('Apagar este capítulo?', `"${c.title.trim() || 'Capítulo ' + (ci + 1)}" sai do livro, com ${wordsOf(c)} palavras. Antes de salvar, dá para voltar com "Desfazer mudanças".`, 'Apagar capítulo');
+                        if (!ok) return;
+                    }
+                    chs.splice(ci, 1);
+                    break;
+                }
+                case 'bl-text':
+                    chs[ci].blocks.push({ type: 'text', text: '' });
+                    focus = `#bktx-${ci}-${chs[ci].blocks.length - 1}`;
+                    break;
+                case 'bl-up': swap(chs[ci].blocks, bi, bi - 1); break;
+                case 'bl-down': swap(chs[ci].blocks, bi, bi + 1); break;
+                case 'bl-del': {
+                    const x = chs[ci].blocks[bi];
+                    if (x.type === 'text' && x.text.trim().length > 40) {
+                        const ok = await confirmDialog('Apagar este texto?', 'O bloco de texto sai do capítulo. Antes de salvar, dá para voltar com "Desfazer mudanças".', 'Apagar texto');
+                        if (!ok) return;
+                    }
+                    chs[ci].blocks.splice(bi, 1);
+                    break;
+                }
+                default: return;
+            }
+            drawBookChapters(focus);
+            setBookDirty();
+        });
+        $('#bkCoverFile').addEventListener('change', async e => {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+            try {
+                const img = await processImageFile(file, 1200);
+                bookDraft.coverPending = { dataUrl: img.dataUrl, ext: img.ext };
+                drawBookCover();
+                setBookDirty();
+            } catch (error) {
+                showNotice($('#bkNotice'), 'error', error.message);
+            }
+        });
+        $('#bkCoverDel').addEventListener('click', () => {
+            bookDraft.coverPending = null;
+            bookDraft.cover = '';
+            drawBookCover();
+            setBookDirty();
+        });
+        $('#bkUndo').addEventListener('click', async () => {
+            const ok = await confirmDialog('Desfazer as mudanças no livro?', 'Volta para a versão que está salva no site. O que você escreveu depois disso se perde.', 'Desfazer');
+            if (!ok) return;
+            bookDraft = makeBookDraft(JSON.parse(bookSaved));
+            try { localStorage.removeItem(BOOK_DRAFT_KEY); } catch {}
+            $('#bkNotice').hidden = true;
+            renderBookHome(false);
+        });
+        $('#bkSave').addEventListener('click', saveBook);
+
+        async function saveBook() {
+            if (!gh.connected) { showNotice($('#bkNotice'), 'error', 'Conecte ao GitHub na aba Personagens para salvar.'); return; }
+            const images = [];
+            const stamp = Date.now().toString(36);
+            let n = 0;
+            const take = p => {
+                const path = `${IMAGE_DIR}/livro-${stamp}-${++n}.${p.ext}`;
+                images.push({ path, base64: p.dataUrl.split(',')[1] });
+                return './' + path;
+            };
+            const d = bookDraft;
+            const out = {
+                title: d.title.trim() || 'Crônicas do Codex',
+                subtitle: d.subtitle.trim(),
+                author: d.author.trim(),
+                cover: d.coverPending ? take(d.coverPending) : d.cover,
+                chapters: d.chapters.map(c => ({
+                    title: c.title.trim(),
+                    blocks: c.blocks.map(b => b.type === 'image'
+                        ? { type: 'image', src: b.pending ? take(b.pending) : b.src, caption: b.caption.trim(), size: b.size }
+                        : { type: 'text', text: b.text.replace(/\s+$/, '') })
+                        .filter(b => b.type === 'image' ? b.src : b.text.trim())
+                })).filter(c => c.title || c.blocks.length)
+            };
+            $('#bkSave').disabled = true;
+            showNotice($('#bkNotice'), 'info', images.length ? `Salvando o livro e ${images.length} imagem${images.length > 1 ? 's' : ''} no GitHub…` : 'Salvando o livro no GitHub…');
+            try {
+                await commitToGitHub({
+                    images,
+                    message: 'Atualiza o livro (via editor)',
+                    edits: [{ path: BOOK_PATH, empty: {}, apply() { return { data: out }; } }]
+                });
+                bookDraft = makeBookDraft(out);
+                bookSaved = bookJSON(bookDraft);
+                try { localStorage.removeItem(BOOK_DRAFT_KEY); } catch {}
+                drawBookCover();
+                drawBookChapters();
+                setBookDirty();
+                showNotice($('#bkNotice'), 'success', '✅ Livro salvo! O site atualiza em cerca de 1 minuto.');
+            } catch (error) {
+                $('#bkSave').disabled = false;
+                showNotice($('#bkNotice'), 'error', error instanceof GitHubError ? friendlyError(error) : 'Erro inesperado: ' + error.message);
+            }
+        }
+
+        // ========================================
         // 🚀 INICIAR
         // ========================================
         loadConnection();
@@ -6523,6 +6883,7 @@
         if (location.hash === '#mundo') setHomeTab('world');
         else if (location.hash === '#mapa') setHomeTab('map');
         else if (location.hash === '#atributos') setHomeTab('attrs');
+        else if (location.hash === '#livro') setHomeTab('book');
     </script>
 </body>
 </html>
