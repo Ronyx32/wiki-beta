@@ -3272,7 +3272,7 @@ html.op-open { overflow: hidden; }
 .relationships { display: block; }
 .rel-web { position: relative; height: clamp(400px, 62vw, 470px); margin: 0 auto; max-width: 720px; }
 .rel-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.rel-lines line { stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0.85; filter: drop-shadow(0 0 4px currentColor); animation: relLine 0.7s calc(0.15s + var(--i) * 0.08s) var(--ease) forwards; }
+.rel-lines line { stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linecap: round; opacity: 0; animation: relLine 0.6s calc(0.15s + var(--i) * 0.08s) var(--ease) forwards; }
 .rel-center { position: absolute; left: 50%; top: 50%; width: 92px; height: 92px; translate: -50% -50%; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-size: 2.4rem; background: #14122b; border: 3px solid var(--stat-color, var(--rarity-color)); box-shadow: 0 0 0 6px color-mix(in srgb, var(--stat-color, var(--rarity-color)) 18%, transparent), 0 0 32px var(--stat-color, var(--rarity-color)); }
 .rel-center img, .rel-photo img { width: 100%; height: 100%; object-fit: cover; }
 .rel-node { position: absolute; width: 112px; translate: -50% -32px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; animation: relNode 0.5s calc(0.35s + var(--i) * 0.08s) var(--ease) both; }
@@ -3285,7 +3285,7 @@ button.rel-photo:focus-visible { outline: none; box-shadow: var(--focus), 0 0 18
 .rel-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 0.8rem; color: var(--text-2); }
 .rel-legend li { display: inline-flex; align-items: center; gap: 6px; }
 .rel-legend li::before { content: ''; width: 18px; height: 3px; border-radius: 3px; background: var(--c); box-shadow: 0 0 6px var(--c); }
-@keyframes relLine { to { stroke-dashoffset: 0; } }
+@keyframes relLine { to { opacity: 0.85; } }
 @keyframes relNode { from { opacity: 0; scale: 0.6; } to { opacity: 1; scale: 1; } }
 @media (max-width: 480px) {
     .rel-node { width: 92px; translate: -50% -27px; }
@@ -3306,7 +3306,7 @@ button.rel-photo:focus-visible { outline: none; box-shadow: var(--focus), 0 0 18
 .story-chapter { scroll-margin-top: 70px; }
 .story-chapter + .story-chapter { margin-top: 30px; padding-top: 26px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
 .story-kicker { margin: 0 0 4px !important; font: 700 0.72rem/1 'Sora', sans-serif; letter-spacing: 0.3em; text-transform: uppercase; color: color-mix(in srgb, var(--stat-color, var(--rarity-color)) 65%, #fff); }
-.story-chapter h3 + p::first-letter, .story-chapter > p:first-child::first-letter { float: left; margin: 0.08em 0.12em 0 0; font: 700 3.3em/0.82 'Cinzel', serif; color: var(--stat-color, var(--rarity-color)); text-shadow: 0 0 18px color-mix(in srgb, var(--stat-color, var(--rarity-color)) 60%, transparent); }
+.story-chapter h3 + p::first-letter, .story-chapter > p:first-child:not(.story-kicker)::first-letter { float: left; margin: 0.08em 0.12em 0 0; font: 700 3.3em/0.82 'Cinzel', serif; color: var(--stat-color, var(--rarity-color)); text-shadow: 0 0 18px color-mix(in srgb, var(--stat-color, var(--rarity-color)) 60%, transparent); }
 @media (max-width: 720px) {
     .story-content.has-toc { display: block; }
     .story-toc { position: static; margin-bottom: 18px; }
@@ -3320,5 +3320,6 @@ button.rel-photo:focus-visible { outline: none; box-shadow: var(--focus), 0 0 18
 .ficha-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; border-radius: inherit; }
 .modal.is-domain .ficha-fx { display: none; }
 @media (prefers-reduced-motion: reduce) {
-    .ability-card, .ability-card.is-unlocked, .ability-card.t-ultimate, .rel-node, .rel-lines line { animation: none; stroke-dashoffset: 0; }
+    .ability-card, .ability-card.is-unlocked, .ability-card.t-ultimate, .rel-node { animation: none; }
+    .rel-lines line { animation: none; opacity: 0.85; }
 }

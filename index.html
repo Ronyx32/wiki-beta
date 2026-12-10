@@ -2648,7 +2648,7 @@ vec2 star(vec2 c, float t) { return c + 0.5 + 0.35 * vec2(sin(t * 0.2 + hash(c) 
                 ctx.fillText(labels[i], x, y - fontSize * 0.55);
                 ctx.fillStyle = '#ffffff';
                 ctx.font = `700 ${fontSize}px 'Segoe UI', system-ui, sans-serif`;
-                ctx.fillText(String(statsArray[i]), x, y + fontSize * 0.65);
+                ctx.fillText(String(Math.round(statsArray[i])), x, y + fontSize * 0.65);
             }
 
             // Contorno fantasma: numa forma, a base; de volta à base, a forma de onde veio
