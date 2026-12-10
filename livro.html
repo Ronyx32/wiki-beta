@@ -157,6 +157,14 @@
         .bk-info { min-width: 150px; text-align: center; color: var(--text-2); font-size: 0.9rem; }
         .bk-progress { width: min(560px, 90%); height: 3px; margin-top: 12px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
         .bk-progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #b98431, #f0cd7c); transition: width 0.6s var(--ease); }
+        .mus-card { width: 220px; margin: 14px auto 0; padding: 6px 10px 10px; border-radius: 14px; background: rgba(12, 15, 36, 0.88); border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); color: #ece4cf; font-size: 0.78rem; }
+        .mus-card[hidden] { display: none; }
+        .mus-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; font-weight: 600; }
+        .mus-head button { width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent; color: inherit; font-size: 14px; cursor: pointer; }
+        .mus-head button:hover, .mus-head button:focus-visible { background: rgba(255, 255, 255, 0.1); }
+        .mus-player iframe { display: block; width: 200px; height: 113px; border: 0; border-radius: 8px; }
+        .mus-err { margin: 6px 0 0; color: #f3b9a8; line-height: 1.35; }
+        @media (min-width: 1100px) { .mus-card { position: fixed; left: 18px; bottom: 18px; margin: 0; z-index: 30; } }
         .bk-hint { margin-top: 10px; font-size: 0.82rem; color: var(--text-3); text-align: center; transition: opacity 0.6s; }
         .book-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-2); font: 600 1rem var(--font-display); }
         .measure { position: absolute; left: -9999px; top: 0; width: 400px; height: 600px; visibility: hidden; pointer-events: none; }
@@ -244,6 +252,12 @@
                     <button type="button" data-v="normal">Normal</button>
                     <button type="button" data-v="rapida">Rápida</button>
                 </div>
+                <p class="bk-opt-title">Música tema</p>
+                <div class="bk-seg" data-opt="music">
+                    <button type="button" data-v="off">🔇 Desligada</button>
+                    <button type="button" data-v="baixa">🎵 Baixa</button>
+                    <button type="button" data-v="alta">🎶 Alta</button>
+                </div>
                 <p class="bk-opt-title">Som ambiente dos capítulos</p>
                 <div class="bk-seg" data-opt="amb">
                     <button type="button" data-v="off">🔇 Desligado</button>
@@ -259,6 +273,11 @@
         </div>
         <div class="bk-progress" aria-hidden="true"><i id="progress"></i></div>
         <p class="bk-hint" id="hint">Puxe o canto da folha, toque nas laterais ou use as setas</p>
+        <aside class="mus-card" id="musCard" hidden aria-label="Música tema">
+            <div class="mus-head"><span>🎵 Música tema</span><button type="button" id="musClose" aria-label="Desligar a música" title="Desligar a música">✕</button></div>
+            <div class="mus-player"><div id="ytBox"></div></div>
+            <p class="mus-err" id="musErr" hidden>Este vídeo não pode tocar aqui. Toque nele para abrir ou troque o link no editor.</p>
+        </aside>
     </main>
 
     <div class="measure" aria-hidden="true">
@@ -279,7 +298,7 @@
         let BOOK = null, P = [], seq = [], chapterIdx = [], contentStart = 0;
         let mode = 'spread', pos = 0, busy = null, queued = 0, scale = 1;
         const OPT_KEY = 'codex.livro.opts';
-        let opts = { style: 'dobra', speed: 'normal', layout: 'auto', amb: 'baixo', sound: localStorage.getItem('codex.livro.som') !== '0' };
+        let opts = { style: 'dobra', speed: 'normal', layout: 'auto', amb: 'baixo', music: 'baixa', sound: localStorage.getItem('codex.livro.som') !== '0' };
         try { Object.assign(opts, JSON.parse(localStorage.getItem(OPT_KEY) || '{}')); } catch {}
         const SPEED = { lenta: 1.6, normal: 1, rapida: 0.55 };
         const IMG_SIZES = ['normal', 'left', 'right', 'wide', 'page', 'bleed', 'spread'];
@@ -522,12 +541,152 @@
                 };
             }
         };
+        // ---------- música tema (MP3 do próprio site ou vídeo do YouTube) ----------
+        const MUS_VOL = { off: 0, baixa: 0.4, alta: 0.85 };
+        const ytIdOf = u => { const m = String(u).match(/(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/); return m ? m[1] : ''; };
+        function musicKey(s) {
+            s = typeof s === 'string' ? s.trim() : '';
+            if (s === 'none') return 'none';
+            const id = ytIdOf(s);
+            if (id) return 'yt:' + id;
+            return /^(\.\/)?audio\/[\w\-./]+\.mp3$/i.test(s) ? s : '';
+        }
+        function curChapter() {
+            if (!BOOK) return null;
+            const p = mode === 'spread' ? [P[rightOf(pos)], P[leftOf(pos)]].find(x => x && x.ch !== undefined) : P[seq[pos]];
+            return p && p.ch !== undefined ? BOOK.chapters[p.ch] : null;
+        }
+        // capa, sumário e fim tocam o tema do livro; um capítulo pode trocar ou silenciar
+        function curMusic() {
+            if (!BOOK || opts.music === 'off') return '';
+            const c = curChapter();
+            const k = c && c.music ? c.music : BOOK.music;
+            return k === 'none' ? '' : k;
+        }
+        const decks = [];
+        let deckOn = null, deckFlip = 0, musKey = '';
+        function silentUrl() {
+            const sr = 8000, n = 800, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+            const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+            w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+            v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true);
+            v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+            return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+        }
+        // dois "toca-discos" para uma música se desfazer na outra
+        function deck(i) {
+            if (!decks[i]) {
+                const el = new Audio();
+                el.loop = true; el.preload = 'auto';
+                const g = ac().createGain();
+                g.gain.value = 0;
+                try { ac().createMediaElementSource(el).connect(g); } catch {}
+                g.connect(ac().destination);
+                decks[i] = { el, g, key: '' };
+            }
+            return decks[i];
+        }
+        function fadeGain(g, v, s) {
+            const t = actx.currentTime;
+            g.gain.cancelScheduledValues(t);
+            g.gain.setValueAtTime(g.gain.value, t);
+            g.gain.linearRampToValueAtTime(v, t + s);
+        }
+        // YouTube: o vídeo aparece num cartãozinho, como o YouTube exige
+        let yt = null, ytReady = false, ytCur = '', ytVol = 0, ytFadeT = 0;
+        function ytLoad(cb) {
+            if (window.YT && window.YT.Player) return cb();
+            (window.__ytq = window.__ytq || []).push(cb);
+            if ($('ytApi')) return;
+            window.onYouTubeIframeAPIReady = () => (window.__ytq || []).splice(0).forEach(f => f());
+            const s = document.createElement('script');
+            s.id = 'ytApi'; s.src = 'https://www.youtube.com/iframe_api';
+            s.onerror = () => { $('musErr').hidden = false; };
+            document.head.append(s);
+        }
+        function ytFade(target, secs, done) {
+            clearInterval(ytFadeT);
+            const from = ytVol, steps = Math.max(1, Math.round(secs * 10));
+            let i = 0;
+            ytFadeT = setInterval(() => {
+                i++;
+                ytVol = from + (target - from) * (i / steps);
+                try { yt.setVolume(Math.round(ytVol)); } catch {}
+                if (i >= steps) { clearInterval(ytFadeT); done && done(); }
+            }, 100);
+        }
+        function ytSync() {
+            if (!yt || !ytReady) return;
+            const want = musKey.startsWith('yt:') ? musKey.slice(3) : '';
+            const vol = (MUS_VOL[opts.music] ?? MUS_VOL.baixa) * 100;
+            if (!want) {
+                ytFade(0, 1.5, () => { try { yt.pauseVideo(); } catch {} if (!musKey.startsWith('yt:')) $('musCard').hidden = true; });
+                return;
+            }
+            $('musCard').hidden = false;
+            if (want !== ytCur) {
+                ytCur = want;
+                ytVol = 0;
+                try { yt.setVolume(0); yt.loadVideoById(want); } catch {}
+            } else {
+                try { if (yt.getPlayerState() !== 1) yt.playVideo(); } catch {}
+            }
+            ytFade(vol, want === ytCur && ytVol > 0 ? 0.6 : 2.5);
+        }
+        function ytStart(id) {
+            $('musCard').hidden = false;
+            $('musErr').hidden = true;
+            if (yt) return ytSync();
+            ytLoad(() => {
+                if (yt) return ytSync();
+                ytCur = id;
+                yt = new YT.Player('ytBox', {
+                    width: 200, height: 113, videoId: id,
+                    playerVars: { playsinline: 1, rel: 0, controls: 1 },
+                    events: {
+                        onReady: () => { ytReady = true; ytVol = 0; try { yt.setVolume(0); yt.playVideo(); } catch {} ytSync(); },
+                        onStateChange: e => { if (e.data === 0) { try { yt.seekTo(0); yt.playVideo(); } catch {} } },
+                        onError: () => { $('musErr').hidden = false; }
+                    }
+                });
+            });
+        }
+        function setMusic() {
+            const want = curMusic();
+            if (!audioOk || !actx) return;
+            const vol = MUS_VOL[opts.music] ?? MUS_VOL.baixa;
+            if (want === musKey) {
+                if (musKey.startsWith('yt:')) ytSync();
+                else if (deckOn) fadeGain(deckOn.g, vol, 0.6);
+                return;
+            }
+            const was = musKey;
+            musKey = want;
+            if (was.startsWith('yt:') && !want.startsWith('yt:')) ytSync();
+            if (deckOn && (!want || want.startsWith('yt:') || deckOn.key !== want)) {
+                const d = deckOn;
+                fadeGain(d.g, 0, 1.8);
+                setTimeout(() => { if (deckOn !== d) d.el.pause(); }, 1900);
+                deckOn = null;
+            }
+            if (!want) return;
+            if (want.startsWith('yt:')) { ytStart(want.slice(3)); return; }
+            deckFlip = 1 - deckFlip;
+            const d = deck(deckFlip);
+            if (d.key !== want) { d.key = want; d.el.src = want; }
+            d.el.play().catch(() => {});
+            d.g.gain.setValueAtTime(0, actx.currentTime);
+            fadeGain(d.g, vol, 2.5);
+            deckOn = d;
+        }
+        $('musClose').addEventListener('click', () => {
+            opts.music = 'off';
+            try { localStorage.setItem(OPT_KEY, JSON.stringify(opts)); } catch {}
+            syncOpts();
+            updateUI();
+        });
         function curAmbient() {
-            if (!BOOK) return '';
-            let p;
-            if (mode === 'spread') p = [P[rightOf(pos)], P[leftOf(pos)]].find(x => x && x.ch !== undefined);
-            else p = P[seq[pos]];
-            const c = p && p.ch !== undefined ? BOOK.chapters[p.ch] : null;
+            const c = curChapter();
             return c && AMB[c.ambient] ? c.ambient : '';
         }
         function stopScene(k, fade = 1.6) {
@@ -559,12 +718,21 @@
         // o navegador só deixa tocar som depois do primeiro toque ou tecla
         function unlockAudio() {
             if (audioOk) return;
-            try { ac().resume(); audioOk = true; setAmbient(); } catch {}
+            try {
+                ac().resume();
+                audioOk = true;
+                // destrava os dois toca-discos dentro do toque (exigência do iPhone)
+                const sil = silentUrl();
+                [0, 1].forEach(i => { const d = deck(i); if (!d.key) { d.el.src = sil; d.el.play().then(() => { if (!d.key) d.el.pause(); }).catch(() => {}); } });
+                setAmbient();
+                setMusic();
+            } catch {}
         }
         ['pointerdown', 'keydown', 'touchend'].forEach(ev => document.addEventListener(ev, unlockAudio, { passive: true }));
         document.addEventListener('visibilitychange', () => {
             if (!actx || !audioOk) return;
             if (document.hidden) actx.suspend(); else actx.resume();
+            if (yt && ytReady && musKey.startsWith('yt:')) { try { if (document.hidden) yt.pauseVideo(); else yt.playVideo(); } catch {} }
         });
 
 
@@ -578,9 +746,11 @@
                 subtitle: str(b.subtitle).trim(),
                 author: str(b.author).trim(),
                 cover: safeSrc(str(b.cover).trim()),
+                music: musicKey(b.music) === 'none' ? '' : musicKey(b.music),
                 chapters: (Array.isArray(b.chapters) ? b.chapters : []).map(c => ({
                     title: str(c && c.title).trim(),
                     ambient: str(c && c.ambient),
+                    music: musicKey(c && c.music),
                     blocks: (Array.isArray(c && c.blocks) ? c.blocks : []).map(x => x && x.type === 'image'
                         ? { type: 'image', src: safeSrc(str(x.src).trim()), caption: str(x.caption).trim(), size: IMG_SIZES.includes(x.size) ? x.size : 'normal' }
                         : { type: 'text', text: str(x && x.text) })
@@ -880,9 +1050,11 @@
             }
             const am = opts.amb !== 'off' && curAmbient();
             if (am) txt += ' · ' + AMB[am].icon;
+            if (curMusic()) txt += ' · 🎵';
             $('pageInfo').textContent = txt;
             $('pageInfo').title = am ? 'Som ambiente: ' + AMB[am].name : '';
             setAmbient();
+            setMusic();
             $('progress').style.width = (max ? pos / max * 100 : 0) + '%';
             try { history.replaceState(null, '', '#p/' + idxOfPos()); } catch {}
         }
@@ -1376,7 +1548,7 @@
             if (key === 'sound' && opts.sound) rustle();
             if (key === 'style' || key === 'speed') { toggleOpts(false); go(pos < maxPos() ? 1 : -1); }
             if (key === 'layout') fit();
-            if (key === 'amb') { unlockAudio(); updateUI(); }
+            if (key === 'amb' || key === 'music') { unlockAudio(); updateUI(); }
         });
         document.addEventListener('click', () => { if (!$('opts').hidden) toggleOpts(false); });
         document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('opts').hidden) { toggleOpts(false); $('optsBtn').focus(); } });

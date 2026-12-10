@@ -1206,6 +1206,12 @@
         .bk-meta { font-size: 0.8rem; color: var(--text-3); margin: 0 0 10px 52px; }
         .bk-amb { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px 52px; font-size: 0.85rem; color: var(--text-2); }
         .bk-amb select { width: auto; min-width: 200px; }
+        .bk-mus { display: grid; gap: 8px; }
+        .bk-mus-ch { margin: -4px 0 14px 52px; }
+        .bk-mus-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.85rem; color: var(--text-2); }
+        .bk-mus-info { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .bk-warn { color: #f3b9a8; }
+        .bk-hint-sm { font-size: 0.8rem; color: var(--text-3); margin: 0 0 8px; }
         .bk-blocks { display: grid; gap: 10px; margin-bottom: 10px; }
         .bk-block { display: grid; grid-template-columns: minmax(0, 1fr) 38px; gap: 8px; align-items: start; }
         .bk-block textarea { min-height: 140px; font: 1.05rem/1.6 Georgia, 'Times New Roman', serif; background: #f3e8cf; color: #2d2117; border-color: rgba(200, 160, 90, 0.6); overflow: hidden; }
@@ -1219,7 +1225,7 @@
         @media (max-width: 600px) {
             .bk-top { grid-template-columns: 1fr; }
             .bk-ch-head { grid-template-columns: 30px minmax(0, 1fr) 36px 36px 36px; gap: 6px; }
-            .bk-meta, .bk-amb { margin-left: 36px; }
+            .bk-meta, .bk-amb, .bk-mus-ch { margin-left: 36px; }
             .bk-img { grid-template-columns: 72px minmax(0, 1fr); }
             .bk-img img { width: 72px; height: 72px; }
         }
@@ -1339,6 +1345,11 @@
                             <div class="field-block">
                                 <label class="field-label" for="bk-author">Escrito por <span class="opt">(opcional)</span></label>
                                 <input type="text" id="bk-author" data-bk="author" maxlength="60" autocomplete="off" placeholder="Seu nome">
+                            </div>
+                            <div class="field-block">
+                                <p class="field-label">🎵 Música tema <span class="opt">(opcional)</span></p>
+                                <p class="bk-hint-sm">Toca enquanto leem o livro. Cole um link do YouTube ou envie um MP3 (até 15 MB). Cada capítulo pode trocar a música ou ficar sem.</p>
+                                <div id="bkMusic"></div>
                             </div>
                         </div>
                     </div>
@@ -6603,15 +6614,50 @@
                 author: str(b.author),
                 cover: str(b.cover),
                 coverPending: b.coverPending || null,
+                music: str(b.music) === 'none' ? '' : str(b.music),
+                musicPending: keepPending(b.musicPending),
                 chapters: (Array.isArray(b.chapters) ? b.chapters : []).map(c => ({
                     title: str(c && c.title),
                     ambient: BOOK_AMB.some(([v]) => v && v === c.ambient) ? c.ambient : '',
+                    music: str(c && c.music),
+                    musicPending: keepPending(c && c.musicPending),
+                    musicOwn: !!(c && (c.musicOwn || (c.music && c.music !== 'none') || keepPending(c.musicPending))),
                     blocks: (Array.isArray(c && c.blocks) ? c.blocks : []).map(x => x && x.type === 'image'
                         ? { type: 'image', src: str(x.src), caption: str(x.caption), size: ['normal', 'left', 'right', 'wide', 'page', 'bleed', 'spread'].includes(x.size) ? x.size : 'normal', pending: x.pending || null }
                         : { type: 'text', text: str(x && x.text) })
                 }))
             };
         }
+        // 🎵 música tema: link do YouTube ou MP3 enviado (o MP3 fica só na memória até salvar, é grande demais para o rascunho)
+        const pendingAudio = new Map();
+        const MP3_MAX = 15 * 1024 * 1024;
+        const ytIdOf = u => { const m = String(u).match(/(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/); return m ? m[1] : ''; };
+        const isMp3Path = s => /^(\.\/)?audio\/[\w\-./]+\.mp3$/i.test(s);
+        const keepPending = p => p && pendingAudio.has(p.id) ? p : null;
+        function musicInfo(o, key) {
+            let t = '';
+            if (o.musicPending) t = `🎵 ${escapeHtml(o.musicPending.name)} <span class="bk-new">vai junto quando salvar</span>`;
+            else if (o.music && o.music !== 'none') {
+                if (ytIdOf(o.music)) t = '▶️ Vídeo do YouTube reconhecido';
+                else if (isMp3Path(o.music)) t = `🎵 MP3 no site: ${escapeHtml(o.music.split('/').pop())}`;
+                else t = '<span class="bk-warn">⚠️ Link não reconhecido. Use um link do YouTube ou envie um MP3.</span>';
+            }
+            const del = (o.musicPending || (o.music && o.music !== 'none')) ? `<button type="button" class="btn btn-sm btn-ghost" data-bk-act="mus-del" data-mus="${key}">Tirar música</button>` : '';
+            return t + del;
+        }
+        function musicFields(o, key, label) {
+            const link = o.music && o.music !== 'none' && !isMp3Path(o.music) ? o.music : '';
+            return `<div class="bk-mus">
+                <input type="url" data-bk-mus="${key}" value="${escapeHtml(link)}" maxlength="300" autocomplete="off" placeholder="Cole um link do YouTube" aria-label="Link do YouTube: ${escapeHtml(label)}">
+                <div class="bk-mus-row">
+                    <label class="btn btn-sm file-btn"><span aria-hidden="true">🎵</span> Enviar MP3<input type="file" accept="audio/mpeg,.mp3" data-bk-mus-file="${key}" aria-label="Enviar MP3: ${escapeHtml(label)}"></label>
+                    <span class="bk-mus-info" id="mi-${key}" aria-live="polite">${musicInfo(o, key)}</span>
+                </div>
+            </div>`;
+        }
+        const musOwner = key => key === 'book' ? bookDraft : bookDraft.chapters[Number(key)];
+        function drawBookMusic() { $('#bkMusic').innerHTML = musicFields(bookDraft, 'book', 'música tema do livro'); }
+        const fileToBase64 = f => new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => fail(new Error('Não consegui ler o arquivo de música.')); r.readAsDataURL(f); });
         const BOOK_AMB = [['', 'Sem som'], ['chuva', '🌧️ Chuva'], ['tempestade', '⛈️ Tempestade'], ['fogueira', '🔥 Fogueira'], ['vento', '🌬️ Vento'], ['mar', '🌊 Mar'], ['floresta', '🌲 Floresta'], ['noite', '🌙 Noite (grilos e coruja)'], ['caverna', '🕳️ Caverna'], ['batalha', '⚔️ Batalha ao longe'], ['misterio', '🌑 Mistério']];
         const bookJSON = d => JSON.stringify(d);
         let bookDraftTimer = 0;
@@ -6657,6 +6703,7 @@
             }
             ['title', 'subtitle', 'author'].forEach(k => { $(`#bk-${k}`).value = bookDraft[k]; });
             drawBookCover();
+            drawBookMusic();
             drawBookChapters();
             setBookDirty();
         }
@@ -6687,6 +6734,7 @@
                     </div>
                     <p class="bk-meta" id="bkmeta-${ci}">${wordsOf(c)} palavras${imgs ? ` · ${imgs} imagem${imgs > 1 ? 's' : ''}` : ''}</p>
                     <label class="bk-amb"><span>🎧 Som ambiente</span><select data-bk-ch="${ci}" data-field="ambient" aria-label="Som ambiente do capítulo ${ci + 1}">${BOOK_AMB.map(([v, t]) => `<option value="${v}" ${c.ambient === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+                    ${(() => { const mm = c.music === 'none' ? 'none' : c.musicOwn ? 'own' : ''; return `<label class="bk-amb"><span>🎵 Música</span><select data-bk-musmode="${ci}" aria-label="Música do capítulo ${ci + 1}"><option value="" ${mm === '' ? 'selected' : ''}>Tema do livro</option><option value="none" ${mm === 'none' ? 'selected' : ''}>Sem música</option><option value="own" ${mm === 'own' ? 'selected' : ''}>Outra música…</option></select></label>${mm === 'own' ? `<div class="bk-mus-ch">${musicFields(c, ci, `música do capítulo ${ci + 1}`)}</div>` : ''}`; })()}
                     <div class="bk-blocks">${c.blocks.map((b, bi) => {
                         const tools = `<div class="bk-bl-tools">
                                 <button type="button" class="icon-btn" data-bk-act="bl-up" data-ci="${ci}" data-bi="${bi}" ${bi === 0 ? 'disabled' : ''} aria-label="Subir bloco">↑</button>
@@ -6721,6 +6769,15 @@
         $('#homeBook').addEventListener('input', e => {
             const t = e.target;
             if (!bookDraft) return;
+            if (t.dataset.bkMus !== undefined) {
+                const o = musOwner(t.dataset.bkMus);
+                if (!o) return;
+                o.music = t.value.trim();
+                o.musicPending = null;
+                $(`#mi-${t.dataset.bkMus}`).innerHTML = musicInfo(o, t.dataset.bkMus);
+                setBookDirty();
+                return;
+            }
             if (t.dataset.bk) { bookDraft[t.dataset.bk] = t.value; setBookDirty(); return; }
             if (t.dataset.bkCh === undefined) return;
             const c = bookDraft.chapters[Number(t.dataset.bkCh)];
@@ -6737,6 +6794,30 @@
         });
         $('#homeBook').addEventListener('change', async e => {
             const t = e.target;
+            if (t.dataset.bkMusFile !== undefined) {
+                const file = t.files[0], key = t.dataset.bkMusFile;
+                t.value = '';
+                if (!file) return;
+                if (!/\.mp3$/i.test(file.name) && file.type !== 'audio/mpeg') { showNotice($('#bkNotice'), 'error', 'Envie um arquivo MP3.'); return; }
+                if (file.size > MP3_MAX) { showNotice($('#bkNotice'), 'error', `Esse MP3 tem ${(file.size / 1048576).toFixed(1)} MB. O máximo é 15 MB: diminua a qualidade (128 kbps já fica bom) ou corte a música.`); return; }
+                const id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+                pendingAudio.set(id, file);
+                const o = musOwner(key);
+                o.musicPending = { id, name: file.name };
+                o.music = '';
+                if (key === 'book') drawBookMusic(); else { o.musicOwn = true; drawBookChapters(); }
+                $('#bkNotice').hidden = true;
+                setBookDirty();
+                return;
+            }
+            if (t.dataset.bkMusmode !== undefined) {
+                const ci = Number(t.dataset.bkMusmode), c = bookDraft.chapters[ci];
+                if (t.value === 'own') { c.musicOwn = true; if (c.music === 'none') c.music = ''; }
+                else { c.musicOwn = false; c.musicPending = null; c.music = t.value; }
+                drawBookChapters(t.value === 'own' ? `[data-bk-mus="${ci}"]` : `[data-bk-musmode="${ci}"]`);
+                setBookDirty();
+                return;
+            }
             if (t.tagName === 'SELECT' && t.dataset.bkCh !== undefined && t.dataset.bkBl === undefined) {
                 bookDraft.chapters[Number(t.dataset.bkCh)].ambient = t.value;
                 setBookDirty();
@@ -6767,6 +6848,14 @@
         $('#homeBook').addEventListener('click', async e => {
             const b = e.target.closest('[data-bk-act]');
             if (!b || !bookDraft) return;
+            if (b.dataset.bkAct === 'mus-del') {
+                const o = musOwner(b.dataset.mus);
+                o.music = ''; o.musicPending = null;
+                if (b.dataset.mus === 'book') { drawBookMusic(); $('[data-bk-mus="book"]').focus(); }
+                else drawBookChapters(`[data-bk-mus="${b.dataset.mus}"]`);
+                setBookDirty();
+                return;
+            }
             const chs = bookDraft.chapters, ci = Number(b.dataset.ci), bi = Number(b.dataset.bi);
             const swap = (arr, i, j) => { [arr[i], arr[j]] = [arr[j], arr[i]]; };
             let focus = null;
@@ -6846,13 +6935,31 @@
                 return './' + path;
             };
             const d = bookDraft;
+            let audios = 0;
+            const musOut = async o => {
+                if (o.musicPending) {
+                    const path = `audio/livro-${stamp}-${++n}.mp3`;
+                    images.push({ path, base64: await fileToBase64(pendingAudio.get(o.musicPending.id)) });
+                    audios++;
+                    return './' + path;
+                }
+                return o.music.trim();
+            };
+            let bookMusic = '';
+            const chMusic = [];
+            try {
+                bookMusic = await musOut(d);
+                for (const c of d.chapters) chMusic.push(c.music === 'none' ? 'none' : c.musicOwn ? await musOut(c) : '');
+            } catch (error) { showNotice($('#bkNotice'), 'error', error.message); return; }
             const out = {
                 title: d.title.trim() || 'Crônicas do Codex',
                 subtitle: d.subtitle.trim(),
                 author: d.author.trim(),
                 cover: d.coverPending ? take(d.coverPending) : d.cover,
-                chapters: d.chapters.map(c => ({
+                ...(bookMusic ? { music: bookMusic } : {}),
+                chapters: d.chapters.map((c, i) => ({
                     title: c.title.trim(),
+                    ...(chMusic[i] ? { music: chMusic[i] } : {}),
                     ...(c.ambient ? { ambient: c.ambient } : {}),
                     blocks: c.blocks.map(b => b.type === 'image'
                         ? { type: 'image', src: b.pending ? take(b.pending) : b.src, caption: b.caption.trim(), size: b.size }
@@ -6861,17 +6968,19 @@
                 })).filter(c => c.title || c.blocks.length)
             };
             $('#bkSave').disabled = true;
-            showNotice($('#bkNotice'), 'info', images.length ? `Salvando o livro e ${images.length} imagem${images.length > 1 ? 's' : ''} no GitHub…` : 'Salvando o livro no GitHub…');
+            showNotice($('#bkNotice'), 'info', audios ? `Salvando o livro e ${images.length} arquivo${images.length > 1 ? 's' : ''} no GitHub (a música pode levar um pouco)…` : images.length ? `Salvando o livro e ${images.length} imagem${images.length > 1 ? 's' : ''} no GitHub…` : 'Salvando o livro no GitHub…');
             try {
                 await commitToGitHub({
                     images,
                     message: 'Atualiza o livro (via editor)',
                     edits: [{ path: BOOK_PATH, empty: {}, apply() { return { data: out }; } }]
                 });
+                pendingAudio.clear();
                 bookDraft = makeBookDraft(out);
                 bookSaved = bookJSON(bookDraft);
                 try { localStorage.removeItem(BOOK_DRAFT_KEY); } catch {}
                 drawBookCover();
+                drawBookMusic();
                 drawBookChapters();
                 setBookDirty();
                 showNotice($('#bkNotice'), 'success', '✅ Livro salvo! O site atualiza em cerca de 1 minuto.');
