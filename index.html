@@ -663,11 +663,13 @@
                 y: r0.top + r0.height / 2 - (r1.top + r1.height / 2),
                 scale: s, opacity: 0
             }, { duration: 0.32, ease: [0.4, 0, 0.9, 0.6] });
-            M.animate(modal, { opacity: 0 }, { duration: 0.3 });
+            const mine = closeAnims = [a, M.animate(modal, { opacity: 0 }, { duration: 0.3 })];
             let ended = false;
             const end = () => {
                 if (ended) return;
                 ended = true;
+                if (closeAnims !== mine) return; // cancelado: outra ficha já abriu
+                closeAnims = null;
                 done();
                 ['transform', 'opacity'].forEach(p => { content.style[p] = ''; modal.style[p] = ''; });
                 portrait.style.opacity = '';
@@ -805,6 +807,8 @@
         function openCharacter(id) {
             const next = characters.find(c => c.id === id);
             if (!next) return;
+            // clicou em outro enquanto a ficha anterior ainda fechava: termina o fechamento agora, senão ele fecharia a ficha nova
+            if (closingMorph) cancelCloseMorph();
             closeDomain(true);
             currentCharacter = next;
             currentFormIndex = 0;
@@ -2040,11 +2044,20 @@ vec2 star(vec2 c, float t) { return c + 0.5 + 0.35 * vec2(sin(t * 0.2 + hash(c) 
                 </a>`).join('');
         }
 
-        let closingMorph = false;
+        let closingMorph = false, closeAnims = null;
         function closeModal() {
             const modal = document.getElementById('characterModal');
             if (!modal.classList.contains('active') || closingMorph) return;
             if (morphClose(() => { closingMorph = false; finishCloseModal(); })) { closingMorph = true; return; }
+            finishCloseModal();
+        }
+        function cancelCloseMorph() {
+            if (closeAnims) closeAnims.forEach(x => { try { x.cancel(); } catch {} });
+            closeAnims = null;
+            closingMorph = false;
+            const modal = document.getElementById('characterModal'), content = document.getElementById('modalContent');
+            ['transform', 'opacity'].forEach(p => { content.style[p] = ''; modal.style[p] = ''; });
+            document.getElementById('modalImage').style.opacity = '';
             finishCloseModal();
         }
         function finishCloseModal() {
