@@ -264,6 +264,8 @@
         /* imagens em papel escuro: a tinta não pode "multiplicar", senão some no escuro */
         .rm-vulcao .ink, .rm-raio .ink, .rm-vulcao.pg-spread > img, .rm-raio.pg-spread > img, .rm-vulcao.pg-bleed > img, .rm-raio.pg-bleed > img { mix-blend-mode: normal; }
         .rm-vulcao .sp-cap, .rm-raio .sp-cap { color: #f1d6b6; background: linear-gradient(transparent, rgba(20, 12, 20, 0.85) 45%); }
+        .rm-gelo .ink img, .rm-gelo.pg-spread > img, .rm-gelo.pg-bleed > img { filter: sepia(0.4) hue-rotate(165deg) saturate(0.75) contrast(0.9) brightness(1.12) blur(0.25px); }
+        .rm-natureza .ink img, .rm-natureza.pg-spread > img, .rm-natureza.pg-bleed > img { filter: sepia(0.38) hue-rotate(28deg) saturate(0.8) contrast(0.88) brightness(1.1) blur(0.25px); }
         @keyframes rm-pulse { 50% { box-shadow: inset 0 0 0 2px rgba(170, 55, 15, 0.8), inset 0 -70px 80px -30px rgba(255, 100, 20, 0.7); } }
         @keyframes rm-rise { to { background-position: 0 -600px; } }
         @keyframes rm-fall { to { background-position: 0 600px; } }
