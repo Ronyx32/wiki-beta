@@ -206,6 +206,21 @@
             .bk-arrow { min-width: 72px; height: 56px; font-size: 2.1rem; }
             .bk-hint { font-size: 0.78rem; margin-top: 8px; }
         }
+        /* 📖 tela cheia: só o livro e os controles */
+        .fs-out { display: none; }
+        body.reading .fs-in { display: none; }
+        body.reading .fs-out { display: inline; }
+        body.reading #siteNav, body.reading .site-nav, body.reading .bk-hint, body.reading .skip-link { display: none !important; }
+        body.reading, body.reading.has-site-nav { padding-bottom: 0 !important; }
+        body.reading .book-main { min-height: 100vh; min-height: 100dvh; justify-content: center; padding: 10px 8px calc(10px + env(safe-area-inset-bottom)); }
+        body.reading .book-bar { margin-top: 12px; transition: opacity 0.5s; }
+        body.reading.idle .book-bar { opacity: 0.12; }
+        body.reading.idle { cursor: none; }
+        @media (max-width: 560px) {
+            .book-bar { gap: 6px; }
+            .bk-btn { min-width: 48px; padding: 0 10px; }
+            .bk-arrow { min-width: 60px; }
+        }
     </style>
 </head>
 <body class="livro">
@@ -231,6 +246,7 @@
             <button type="button" class="bk-btn" id="tocBtn"><span aria-hidden="true">☰</span><span class="bk-wide-text">&nbsp;Sumário</span></button>
             <span class="bk-info" id="pageInfo" aria-live="polite"></span>
             <button type="button" class="bk-btn" id="optsBtn" aria-expanded="false" aria-controls="opts" aria-label="Opções da virada de página">⚙️</button>
+            <button type="button" class="bk-btn" id="fsBtn" aria-pressed="false" aria-label="Ler em tela cheia" title="Ler em tela cheia (F)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="fs-in" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="fs-out" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
             <a class="bk-btn" href="editor.html#livro" title="Escrever no livro" aria-label="Escrever no livro">✒️</a>
             <button type="button" class="bk-btn bk-arrow" id="nextBtn" aria-label="Próxima página">›</button>
             <div class="bk-opts" id="opts" role="group" aria-label="Opções do livro" hidden>
@@ -1092,12 +1108,53 @@
         // ---------- tamanho ----------
         // Automático: duas páginas quando a tela é larga (PC ou celular deitado); dá para forçar uma ou duas
         const pickMode = (w, h) => opts.layout === '2' ? 'spread' : opts.layout === '1' ? 'single' : (w >= 640 && w > h * 1.05 ? 'spread' : 'single');
+        // ---------- tela cheia ----------
+        let reading = false, idleT = 0, wakeLock = null;
+        const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+        function wake(on) {
+            try {
+                if (on && 'wakeLock' in navigator) navigator.wakeLock.request('screen').then(l => { wakeLock = l; }).catch(() => {});
+                else if (!on && wakeLock) { wakeLock.release(); wakeLock = null; }
+            } catch {}
+        }
+        function poke() {
+            document.body.classList.remove('idle');
+            clearTimeout(idleT);
+            if (reading) idleT = setTimeout(() => { if (reading && $('opts').hidden && !document.activeElement.closest('#bar')) document.body.classList.add('idle'); }, 2600);
+        }
+        function setReading(on) {
+            if (on === reading) return;
+            reading = on;
+            document.body.classList.toggle('reading', on);
+            $('fsBtn').setAttribute('aria-pressed', String(on));
+            $('fsBtn').setAttribute('aria-label', on ? 'Sair da tela cheia' : 'Ler em tela cheia');
+            $('fsBtn').title = on ? 'Sair da tela cheia (Esc)' : 'Ler em tela cheia (F)';
+            wake(on);
+            poke();
+            fit();
+        }
+        function toggleReading() {
+            const de = document.documentElement;
+            if (!reading) {
+                setReading(true);
+                // tela cheia de verdade onde o navegador deixa; no iPhone fica só o modo leitura (sem menu)
+                const req = de.requestFullscreen || de.webkitRequestFullscreen;
+                if (req) { try { const p = req.call(de); if (p && p.catch) p.catch(() => {}); } catch {} }
+            } else {
+                if (fsEl()) { const ex = document.exitFullscreen || document.webkitExitFullscreen; try { const p = ex.call(document); if (p && p.catch) p.catch(() => {}); } catch {} }
+                setReading(false);
+            }
+        }
+        $('fsBtn').addEventListener('click', toggleReading);
+        ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => { if (!fsEl() && reading) setReading(false); }));
+        ['pointermove', 'pointerdown', 'keydown', 'focusin'].forEach(ev => document.addEventListener(ev, poke, { passive: true }));
+        document.addEventListener('visibilitychange', () => { if (!document.hidden && reading) wake(true); });
         function fit() {
             if (!P.length) return;
             const availW = Math.max(280, stage.clientWidth - 8);
             const links = document.querySelector('.site-nav-links');
             const fixedNav = links && getComputedStyle(links).position === 'fixed' ? links.offsetHeight + 26 : 0;
-            const used = $('siteNav').offsetHeight + $('bar').offsetHeight + 74 + fixedNav;
+            const used = reading ? $('bar').offsetHeight + 40 : $('siteNav').offsetHeight + $('bar').offsetHeight + 74 + fixedNav;
             const availH = Math.max(340, window.innerHeight - used);
             const newMode = pickMode(availW, availH);
             if (newMode !== mode && !busy) {
@@ -1508,6 +1565,8 @@
             if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
             if (e.key === 'Home') { e.preventDefault(); go(0, 0); }
             if (e.key === 'End') { e.preventDefault(); go(0, maxPos()); }
+            if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); toggleReading(); }
+            if (e.key === 'Escape' && reading && !fsEl() && $('opts').hidden) setReading(false);
         });
         $('prevBtn').addEventListener('click', () => go(-1));
         $('nextBtn').addEventListener('click', () => go(1));
