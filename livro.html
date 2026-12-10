@@ -176,7 +176,8 @@
         .pg-spread > img { position: absolute; top: 0; width: 800px; max-width: none; height: 600px; object-fit: cover; z-index: 1; margin: 0; }
         .pg-spread.right > img { left: -400px; }
         .pg-spread.left > img { left: 0; }
-        .pg-spread .sp-cap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; padding: 40px 26px 18px; text-align: right; font: italic 15px/1.35 'EB Garamond', serif; color: #3a2414; background: linear-gradient(transparent, rgba(243, 232, 207, 0.92) 45%); }
+        .pg-bleed > img { position: absolute; inset: 0; z-index: 1; width: 100%; max-width: none; height: 100%; object-fit: cover; mix-blend-mode: multiply; filter: sepia(0.38) saturate(0.78) contrast(0.88) brightness(1.1) blur(0.25px); -webkit-mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent), linear-gradient(to bottom, transparent, #000 4%, #000 96%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent), linear-gradient(to bottom, transparent, #000 4%, #000 96%, transparent); mask-composite: intersect; }
+        .pg-spread .sp-cap, .pg-bleed .sp-cap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; padding: 40px 26px 18px; text-align: right; font: italic 15px/1.35 'EB Garamond', serif; color: #3a2414; background: linear-gradient(transparent, rgba(243, 232, 207, 0.92) 45%); }
 
         /* opções */
         .book-bar { position: relative; }
@@ -275,7 +276,7 @@
         let opts = { style: 'dobra', speed: 'normal', layout: 'auto', sound: localStorage.getItem('codex.livro.som') !== '0' };
         try { Object.assign(opts, JSON.parse(localStorage.getItem(OPT_KEY) || '{}')); } catch {}
         const SPEED = { lenta: 1.6, normal: 1, rapida: 0.55 };
-        const IMG_SIZES = ['normal', 'left', 'right', 'wide', 'page', 'spread'];
+        const IMG_SIZES = ['normal', 'left', 'right', 'wide', 'page', 'bleed', 'spread'];
         const imgInfo = new Map();
 
         // ---------- dados ----------
@@ -386,6 +387,12 @@
                     if (bl.type === 'image') {
                         const info = imgInfo.get(bl.src);
                         if (!info) continue;
+                        if (bl.size === 'bleed') {
+                            // a imagem ocupa a página inteira, de borda a borda
+                            if (count || opening) flush();
+                            out.push({ kind: 'bleed', ch: ci, src: bl.src, caption: bl.caption, info });
+                            continue;
+                        }
                         if (bl.size === 'page') {
                             if (count || opening) flush();
                             out.push({ kind: 'plate', ch: ci, src: bl.src, caption: bl.caption, info });
@@ -498,6 +505,8 @@
                     const head = p.opening ? '' : esc(idx % 2 ? BOOK.title : (BOOK.chapters[p.ch].title || BOOK.title));
                     return `<div class="${cls} pg-text"><div class="pg-head">${head}</div><div class="pg-body">${p.html}</div>${foot}</div>`;
                 }
+                case 'bleed':
+                    return `<div class="${cls}"><img src="${esc(p.src)}" alt="${esc(p.caption)}">${p.caption ? `<p class="sp-cap">${esc(p.caption)}</p>` : ''}</div>`;
                 case 'plate': {
                     const s = fitSize(p.info, 330, p.caption ? 480 : 520);
                     return `<div class="${cls} pg-plate"><figure class="plate"><span class="ink"><img src="${esc(p.src)}" alt="${esc(p.caption)}" style="width:${s.w}px;height:${s.h}px"></span>${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ''}</figure>${foot}</div>`;
