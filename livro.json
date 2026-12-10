@@ -15,7 +15,7 @@
           "type": "image",
           "src": "./images/livro-mxi30dl4-1.jpg",
           "caption": "",
-          "size": "normal"
+          "size": "wide"
         },
         {
           "type": "text",
@@ -25,7 +25,7 @@
           "type": "image",
           "src": "./images/livro-mxi30dl4-2.jpg",
           "caption": "",
-          "size": "normal"
+          "size": "spread"
         }
       ]
     }
