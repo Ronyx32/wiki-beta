@@ -2107,16 +2107,22 @@ vec2 star(vec2 c, float t) { return c + 0.5 + 0.35 * vec2(sin(t * 0.2 + hash(c) 
         function renderStats() {
             const container = document.getElementById('statsDetailed');
             const stats = currentView().stats;
+            // numa forma, o ganho (ou a perda) aparece em relação à base
+            const base = currentFormIndex > 0 ? currentView(0).stats : null;
+            const pct = v => Math.max(0, Math.min(100, Number(v) || 0));
 
             container.innerHTML = Object.entries(stats).map(([key, value]) => {
-                const diff = compareStats ? (Number(value) || 0) - (Number(compareStats[key]) || 0) : 0;
-                const delta = diff ? `<span class="stat-delta ${diff > 0 ? 'up' : 'down'}" aria-label="${diff > 0 ? 'subiu' : 'caiu'} ${Math.abs(diff)}">${diff > 0 ? '+' : '−'}${Math.abs(diff)} ${diff > 0 ? '⬆' : '⬇'}</span>` : '';
+                const was = base ? pct(base[key]) : pct(value), now = pct(value);
+                const diff = base ? (Number(value) || 0) - (Number(base[key]) || 0) : 0;
+                const delta = diff ? `<span class="stat-delta ${diff > 0 ? 'up' : 'down'}" aria-label="${diff > 0 ? 'acima' : 'abaixo'} da base em ${Math.abs(diff)}">${diff > 0 ? '+' : '−'}${Math.abs(diff)}</span>` : '';
+                const extra = now > was ? `<div class="stat-bar-gain" style="left: ${was}%; width: ${now - was}%"></div>`
+                    : now < was ? `<div class="stat-bar-loss" style="left: ${now}%; width: ${was - now}%"></div>` : '';
                 return `
-                <div class="stat-detailed">
+                <div class="stat-detailed${diff > 0 ? ' is-up' : diff < 0 ? ' is-down' : ''}">
                     <div class="stat-detailed-label">${STAT_LABELS[key] || key}</div>
                     <div class="stat-detailed-value"><span class="stat-num">${value}</span>${delta}</div>
                     <div class="stat-bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${value}" aria-label="${escapeHtml(RADAR_LABELS[key] || key)}">
-                        <div class="stat-bar-fill" data-value="${Math.max(0, Math.min(100, value))}"></div>
+                        <div class="stat-bar-fill" data-value="${now}"></div>${extra}
                     </div>
                 </div>`;
             }).join('');
@@ -2373,9 +2379,10 @@ vec2 star(vec2 c, float t) { return c + 0.5 + 0.35 * vec2(sin(t * 0.2 + hash(c) 
             const numStats = statsArray.length;
 
             ctx.clearRect(0, 0, size, size);
+            const color = viewColor(currentView());
 
-            // Desenhar grid
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+            // Desenhar grid (na cor do personagem)
+            ctx.strokeStyle = hexToRgba(color, 0.22);
             ctx.lineWidth = 1;
             for (let i = 1; i <= 5; i++) {
                 ctx.beginPath();
@@ -2391,7 +2398,7 @@ vec2 star(vec2 c, float t) { return c + 0.5 + 0.35 * vec2(sin(t * 0.2 + hash(c) 
             }
 
             // Desenhar linhas dos eixos
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+            ctx.strokeStyle = hexToRgba(color, 0.32);
             for (let i = 0; i < numStats; i++) {
                 const angle = (Math.PI * 2 * i) / numStats - Math.PI / 2;
                 ctx.beginPath();
@@ -2420,8 +2427,9 @@ vec2 star(vec2 c, float t) { return c + 0.5 + 0.35 * vec2(sin(t * 0.2 + hash(c) 
                 ctx.fillText(String(statsArray[i]), x, y + fontSize * 0.65);
             }
 
-            // Sombra tracejada: como era antes da última transformação
-            if (compareStats) {
+            // Contorno fantasma: numa forma, a base; de volta à base, a forma de onde veio
+            const ghost = currentFormIndex > 0 ? currentView(0).stats : compareStats;
+            if (ghost) {
                 ctx.save();
                 ctx.setLineDash([6, 5]);
                 ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
@@ -2430,22 +2438,36 @@ vec2 star(vec2 c, float t) { return c + 0.5 + 0.35 * vec2(sin(t * 0.2 + hash(c) 
                 ctx.beginPath();
                 keys.forEach((k, i) => {
                     const angle = (Math.PI * 2 * i) / numStats - Math.PI / 2;
-                    const d = ((Number(compareStats[k]) || 0) / 100) * radius;
+                    const d = ((Number(ghost[k]) || 0) / 100) * radius;
                     const x = centerX + Math.cos(angle) * d, y = centerY + Math.sin(angle) * d;
                     if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
                 });
                 ctx.closePath();
                 ctx.fill();
                 ctx.stroke();
+                // legenda do contorno
+                ctx.setLineDash([5, 4]);
+                ctx.beginPath();
+                ctx.moveTo(8, size - 12); ctx.lineTo(30, size - 12);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+                ctx.font = `600 ${Math.max(11, fontSize - 2)}px 'Segoe UI', system-ui, sans-serif`;
+                ctx.textAlign = 'left';
+                ctx.fillText(currentFormIndex > 0 ? 'Base' : 'Forma anterior', 36, size - 12);
                 ctx.restore();
             }
 
             // Desenhar dados do personagem
-            const color = viewColor(currentView());
+            const fillGrad = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, radius);
+            fillGrad.addColorStop(0, hexToRgba(color, 0.08));
+            fillGrad.addColorStop(1, hexToRgba(color, 0.5));
             ctx.strokeStyle = color;
-            ctx.fillStyle = hexToRgba(color, 0.3);
+            ctx.fillStyle = fillGrad;
             ctx.lineWidth = 3;
             ctx.lineJoin = 'round';
+            ctx.shadowColor = color;
+            ctx.shadowBlur = 16;
 
             ctx.beginPath();
             for (let i = 0; i <= numStats; i++) {
@@ -2462,7 +2484,7 @@ vec2 star(vec2 c, float t) { return c + 0.5 + 0.35 * vec2(sin(t * 0.2 + hash(c) 
             ctx.fill();
             ctx.stroke();
 
-            // Desenhar pontos
+            // Desenhar pontos (miolo claro)
             ctx.fillStyle = color;
             for (let i = 0; i < numStats; i++) {
                 const stat = statsArray[i];
@@ -2474,7 +2496,15 @@ vec2 star(vec2 c, float t) { return c + 0.5 + 0.35 * vec2(sin(t * 0.2 + hash(c) 
                 ctx.beginPath();
                 ctx.arc(x, y, 5, 0, Math.PI * 2);
                 ctx.fill();
+                ctx.save();
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = '#fff';
+                ctx.beginPath();
+                ctx.arc(x, y, 2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
             }
+            ctx.shadowBlur = 0;
 
             canvas.setAttribute('aria-label', 'Gráfico radar dos atributos: ' +
                 labels.map((l, i) => `${l} ${statsArray[i]}`).join(', '));
