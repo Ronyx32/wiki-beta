@@ -3,5 +3,31 @@
   "subtitle": "A história desde o início",
   "author": "",
   "cover": "",
-  "chapters": []
+  "chapters": [
+    {
+      "title": "O início",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Blalalslslslslsl"
+        },
+        {
+          "type": "image",
+          "src": "./images/livro-mxi30dl4-1.jpg",
+          "caption": "",
+          "size": "normal"
+        },
+        {
+          "type": "text",
+          "text": "Blalslslslsl"
+        },
+        {
+          "type": "image",
+          "src": "./images/livro-mxi30dl4-2.jpg",
+          "caption": "",
+          "size": "normal"
+        }
+      ]
+    }
+  ]
 }
