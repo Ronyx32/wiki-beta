@@ -206,6 +206,70 @@
             .bk-arrow { min-width: 72px; height: 56px; font-size: 2.1rem; }
             .bk-hint { font-size: 0.78rem; margin-top: 8px; }
         }
+        /* 🏰 reinos: cada capítulo pode mudar a cara do papel (só cor e enfeite; o tamanho do texto não muda) */
+        .rm-fx { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+        .rm-fx::before, .rm-fx::after { content: ''; position: absolute; pointer-events: none; }
+        /* vulcânico */
+        .page.rm-vulcao { background-color: #2a1410; color: #f1d6b6; }
+        .page.rm-vulcao::before { opacity: 0.55; }
+        .rm-vulcao .pg-head { color: rgba(232, 131, 58, 0.8); border-color: rgba(232, 131, 58, 0.3); }
+        .rm-vulcao .pg-foot, .rm-vulcao .ch-num, .rm-vulcao .ch-orn, .rm-vulcao .pg-body p.scene { color: #e8833a; }
+        .rm-vulcao .ch-title { color: #ffb35c; }
+        .rm-vulcao .pg-body p.dc::first-letter { color: #ff7a1a; text-shadow: 0 0 10px rgba(255, 110, 20, 0.65); }
+        .rm-vulcao .fig figcaption, .rm-vulcao .plate figcaption { color: #d9a47a; }
+        .rm-vulcao .rm-fx { box-shadow: inset 0 0 0 2px rgba(150, 45, 12, 0.7), inset 0 -60px 70px -30px rgba(230, 80, 15, 0.55); animation: rm-pulse 5s ease-in-out infinite; }
+        .rm-vulcao .rm-fx::before { inset: 0; opacity: 0.85;
+            background: radial-gradient(circle at 12% 20%, #ffb35c 0 1.6px, transparent 2.6px), radial-gradient(circle at 37% 61%, #ff7a1a 0 1.3px, transparent 2.3px), radial-gradient(circle at 64% 33%, #ffd08a 0 1.1px, transparent 2px), radial-gradient(circle at 86% 78%, #ff8a2a 0 1.5px, transparent 2.5px), radial-gradient(circle at 52% 92%, #ffb35c 0 1px, transparent 1.9px);
+            background-size: 400px 600px;
+            -webkit-mask-image: linear-gradient(to top, #000 15%, transparent 60%); mask-image: linear-gradient(to top, #000 15%, transparent 60%);
+            animation: rm-rise 16s linear infinite; }
+        /* gelo */
+        .page.rm-gelo { background-color: #eaf3f8; color: #1d3a52; }
+        .page.rm-gelo::before { filter: hue-rotate(175deg) saturate(0.55); }
+        .rm-gelo .pg-head { color: rgba(74, 134, 173, 0.85); border-color: rgba(74, 134, 173, 0.3); }
+        .rm-gelo .pg-foot, .rm-gelo .ch-num, .rm-gelo .ch-orn, .rm-gelo .pg-body p.scene { color: #4a86ad; }
+        .rm-gelo .ch-title { color: #1f5d87; }
+        .rm-gelo .pg-body p.dc::first-letter { color: #2f7fb3; text-shadow: 0 0 8px rgba(255, 255, 255, 0.9); }
+        .rm-gelo .fig figcaption, .rm-gelo .plate figcaption { color: #3f6f92; }
+        .rm-gelo .rm-fx { box-shadow: inset 0 0 0 2px rgba(156, 196, 221, 0.8), inset 0 0 34px rgba(170, 214, 238, 0.75);
+            background: radial-gradient(ellipse at 0 0, rgba(255, 255, 255, 0.95), rgba(200, 230, 248, 0.5) 12%, transparent 22%), radial-gradient(ellipse at 100% 0, rgba(255, 255, 255, 0.9), rgba(200, 230, 248, 0.45) 10%, transparent 19%), radial-gradient(ellipse at 0 100%, rgba(255, 255, 255, 0.85), rgba(200, 230, 248, 0.4) 10%, transparent 18%), radial-gradient(ellipse at 100% 100%, rgba(255, 255, 255, 0.95), rgba(200, 230, 248, 0.5) 12%, transparent 22%); }
+        .rm-gelo .rm-fx::before { inset: 0; opacity: 0.9;
+            background: radial-gradient(circle at 15% 10%, #fff 0 1.8px, transparent 2.8px), radial-gradient(circle at 42% 47%, #fff 0 1.4px, transparent 2.4px), radial-gradient(circle at 71% 22%, #fff 0 2px, transparent 3px), radial-gradient(circle at 88% 66%, #fff 0 1.3px, transparent 2.3px), radial-gradient(circle at 30% 83%, #fff 0 1.6px, transparent 2.6px);
+            background-size: 400px 600px; filter: drop-shadow(0 0 1px rgba(80, 140, 190, 0.9));
+            animation: rm-fall 26s linear infinite; }
+        /* natureza */
+        .page.rm-natureza { background-color: #eef0dc; color: #2e3a1c; }
+        .page.rm-natureza::before { filter: hue-rotate(28deg) saturate(0.8); }
+        .rm-natureza .pg-head { color: rgba(95, 125, 46, 0.85); border-color: rgba(95, 125, 46, 0.3); }
+        .rm-natureza .pg-foot, .rm-natureza .ch-num, .rm-natureza .ch-orn, .rm-natureza .pg-body p.scene { color: #5f7d2e; }
+        .rm-natureza .ch-title { color: #3f6420; }
+        .rm-natureza .pg-body p.dc::first-letter { color: #4f7a22; text-shadow: 1px 1px 0 rgba(255, 255, 230, 0.7); }
+        .rm-natureza .fig figcaption, .rm-natureza .plate figcaption { color: #52682e; }
+        .rm-natureza .rm-fx { box-shadow: inset 0 0 0 2px rgba(125, 154, 74, 0.6), inset 0 0 26px rgba(150, 180, 100, 0.35);
+            background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='90' height='90' fill='none'><path d='M2 2 C30 8 40 30 44 60 M2 2 C10 30 28 42 60 46' stroke='%23587a2a' stroke-width='1.6'/><path d='M18 8 c6 -6 14 -4 14 2 c-6 4 -12 4 -14 -2z M34 34 c8 -4 14 0 12 6 c-6 2 -12 0 -12 -6z M8 20 c-2 8 2 14 8 12 c0 -6 -4 -10 -8 -12z M26 44 c-2 8 2 14 8 12 c0 -6 -4 -10 -8 -12z' fill='%236f9a34' opacity='0.85'/></svg>") no-repeat 0 0 / 90px, url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='90' height='90' fill='none'><g transform='rotate(180 45 45)'><path d='M2 2 C30 8 40 30 44 60 M2 2 C10 30 28 42 60 46' stroke='%23587a2a' stroke-width='1.6'/><path d='M18 8 c6 -6 14 -4 14 2 c-6 4 -12 4 -14 -2z M34 34 c8 -4 14 0 12 6 c-6 2 -12 0 -12 -6z M8 20 c-2 8 2 14 8 12 c0 -6 -4 -10 -8 -12z M26 44 c-2 8 2 14 8 12 c0 -6 -4 -10 -8 -12z' fill='%236f9a34' opacity='0.85'/></g></svg>") no-repeat 100% 100% / 90px; }
+        .rm-natureza .rm-fx::after { width: 16px; height: 16px; left: 0; top: 0; opacity: 0;
+            background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M2 14 C2 6 8 2 14 2 C14 8 10 14 2 14z' fill='%23789f3a'/><path d='M2 14 L11 5' stroke='%234d6b22' stroke-width='0.8'/></svg>") no-repeat center / contain;
+            animation: rm-leaf 19s ease-in-out infinite; }
+        /* raio */
+        .page.rm-raio { background-color: #16142b; color: #dcd8f5; }
+        .page.rm-raio::before { opacity: 0.45; }
+        .rm-raio .pg-head { color: rgba(169, 156, 255, 0.85); border-color: rgba(169, 156, 255, 0.3); }
+        .rm-raio .pg-foot, .rm-raio .ch-num, .rm-raio .pg-body p.scene { color: #a99cff; }
+        .rm-raio .ch-title, .rm-raio .ch-orn { color: #f2e45c; }
+        .rm-raio .pg-body p.dc::first-letter { color: #f2e45c; text-shadow: 0 0 10px rgba(242, 228, 92, 0.75); }
+        .rm-raio .fig figcaption, .rm-raio .plate figcaption { color: #b6addf; }
+        .rm-raio .rm-fx { box-shadow: inset 0 0 0 2px rgba(91, 79, 196, 0.75), inset 0 0 36px rgba(70, 55, 170, 0.6);
+            background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='60' height='110' fill='none'><path d='M38 2 L18 48 L32 48 L14 108 L48 40 L32 40 L46 2z' fill='%23f2e45c' opacity='0.16'/></svg>") no-repeat calc(100% - 14px) 14px / 34px; }
+        .rm-raio .rm-fx::after { inset: 0; background: #e9e4ff; opacity: 0; animation: rm-flash 11s linear infinite; }
+        /* imagens em papel escuro: a tinta não pode "multiplicar", senão some no escuro */
+        .rm-vulcao .ink, .rm-raio .ink, .rm-vulcao.pg-spread > img, .rm-raio.pg-spread > img, .rm-vulcao.pg-bleed > img, .rm-raio.pg-bleed > img { mix-blend-mode: normal; }
+        .rm-vulcao .sp-cap, .rm-raio .sp-cap { color: #f1d6b6; background: linear-gradient(transparent, rgba(20, 12, 20, 0.85) 45%); }
+        @keyframes rm-pulse { 50% { box-shadow: inset 0 0 0 2px rgba(170, 55, 15, 0.8), inset 0 -70px 80px -30px rgba(255, 100, 20, 0.7); } }
+        @keyframes rm-rise { to { background-position: 0 -600px; } }
+        @keyframes rm-fall { to { background-position: 0 600px; } }
+        @keyframes rm-leaf { 0%, 70% { opacity: 0; transform: translate(40px, -20px) rotate(0); } 73% { opacity: 0.9; } 97% { opacity: 0.9; transform: translate(330px, 560px) rotate(540deg); } 100% { opacity: 0; transform: translate(340px, 600px) rotate(560deg); } }
+        @keyframes rm-flash { 0%, 90% { opacity: 0; } 90.6% { opacity: 0.32; } 91.2% { opacity: 0; } 92.4% { opacity: 0.2; } 93.2%, 100% { opacity: 0; } }
+        @media (prefers-reduced-motion: reduce) { .rm-fx, .rm-fx::before, .rm-fx::after { animation: none !important; } }
         /* 📖 tela cheia: só o livro e os controles */
         .fs-out { display: none; }
         body.reading .fs-in { display: none; }
@@ -268,6 +332,11 @@
                     <button type="button" data-v="normal">Normal</button>
                     <button type="button" data-v="rapida">Rápida</button>
                 </div>
+                <p class="bk-opt-title">Visual dos reinos</p>
+                <div class="bk-seg" data-opt="realms">
+                    <button type="button" data-v="1">🏰 Ligado</button>
+                    <button type="button" data-v="0">📜 Sempre clássico</button>
+                </div>
                 <p class="bk-opt-title">Música tema</p>
                 <div class="bk-seg" data-opt="music">
                     <button type="button" data-v="off">🔇 Desligada</button>
@@ -318,7 +387,7 @@
         let BOOK = null, P = [], seq = [], chapterIdx = [], contentStart = 0;
         let mode = 'spread', pos = 0, busy = null, queued = 0, scale = 1;
         const OPT_KEY = 'codex.livro.opts';
-        let opts = { style: 'dobra', speed: 'normal', layout: 'auto', amb: 'baixo', music: 'baixa', muffle: '1', sound: localStorage.getItem('codex.livro.som') !== '0' };
+        let opts = { style: 'dobra', speed: 'normal', layout: 'auto', amb: 'baixo', music: 'baixa', muffle: '1', realms: '1', sound: localStorage.getItem('codex.livro.som') !== '0' };
         try { Object.assign(opts, JSON.parse(localStorage.getItem(OPT_KEY) || '{}')); } catch {}
         const SPEED = { lenta: 1.6, normal: 1, rapida: 0.55 };
         const IMG_SIZES = ['normal', 'left', 'right', 'wide', 'page', 'bleed', 'spread'];
@@ -783,6 +852,7 @@
                 chapters: (Array.isArray(b.chapters) ? b.chapters : []).map(c => ({
                     title: str(c && c.title).trim(),
                     ambient: str(c && c.ambient),
+                    realm: REALMS.includes(c && c.realm) ? c.realm : '',
                     music: musicKey(c && c.music),
                     blocks: (Array.isArray(c && c.blocks) ? c.blocks : []).map(x => x && x.type === 'image'
                         ? { type: 'image', src: safeSrc(str(x.src).trim()), caption: str(x.caption).trim(), size: IMG_SIZES.includes(x.size) ? x.size : 'normal' }
@@ -960,7 +1030,16 @@
 
         // ---------- páginas ----------
         const numOf = idx => idx - contentStart + 1;
+        // 🏰 reinos: o capítulo pode vestir a página de vulcão, gelo, natureza ou raio
+        const REALMS = ['vulcao', 'gelo', 'natureza', 'raio'];
         function pageHTML(idx, side) {
+            const h = pageHTML0(idx, side), p = P[idx];
+            const c = p && p.ch !== undefined && BOOK ? BOOK.chapters[p.ch] : null;
+            if (!h || !c || !c.realm || opts.realms === '0' || !/^<div class="page /.test(h)) return h;
+            const end = h.lastIndexOf('</div>');
+            return h.replace('<div class="page ', '<div class="page rm-' + c.realm + ' ').slice(0, end + (' rm-' + c.realm).length) + '<div class="rm-fx" aria-hidden="true"></div></div>';
+        }
+        function pageHTML0(idx, side) {
             const p = P[idx];
             if (!p) return '';
             const cls = `page ${side} pg-${p.kind}`;
@@ -1624,6 +1703,7 @@
             if (key === 'sound' && opts.sound) rustle();
             if (key === 'style' || key === 'speed') { toggleOpts(false); go(pos < maxPos() ? 1 : -1); }
             if (key === 'layout') fit();
+            if (key === 'realms') fit();
             if (key === 'amb' || key === 'music' || key === 'muffle') { unlockAudio(); updateUI(); }
         });
         document.addEventListener('click', () => { if (!$('opts').hidden) toggleOpts(false); });

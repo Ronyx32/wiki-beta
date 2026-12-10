@@ -6619,6 +6619,7 @@
                 chapters: (Array.isArray(b.chapters) ? b.chapters : []).map(c => ({
                     title: str(c && c.title),
                     ambient: BOOK_AMB.some(([v]) => v && v === c.ambient) ? c.ambient : '',
+                    realm: BOOK_REALMS.some(([v]) => v && v === (c && c.realm)) ? c.realm : '',
                     music: str(c && c.music),
                     musicPending: keepPending(c && c.musicPending),
                     musicOwn: !!(c && (c.musicOwn || (c.music && c.music !== 'none') || keepPending(c.musicPending))),
@@ -6658,6 +6659,9 @@
         const musOwner = key => key === 'book' ? bookDraft : bookDraft.chapters[Number(key)];
         function drawBookMusic() { $('#bkMusic').innerHTML = musicFields(bookDraft, 'book', 'música tema do livro'); }
         const fileToBase64 = f => new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => fail(new Error('Não consegui ler o arquivo de música.')); r.readAsDataURL(f); });
+        // 🏰 reino do capítulo: muda a cara da página no livro e sugere um som que combina
+        const BOOK_REALMS = [['', '📜 Nenhum (papel clássico)'], ['vulcao', '🌋 Vulcânico'], ['gelo', '❄️ Gelo'], ['natureza', '🌿 Natureza'], ['raio', '⚡ Raio']];
+        const REALM_AMB = { vulcao: 'fogueira', gelo: 'vento', natureza: 'floresta', raio: 'tempestade' };
         const BOOK_AMB = [['', 'Sem som'], ['chuva', '🌧️ Chuva'], ['tempestade', '⛈️ Tempestade'], ['fogueira', '🔥 Fogueira'], ['vento', '🌬️ Vento'], ['mar', '🌊 Mar'], ['floresta', '🌲 Floresta'], ['noite', '🌙 Noite (grilos e coruja)'], ['caverna', '🕳️ Caverna'], ['batalha', '⚔️ Batalha ao longe'], ['misterio', '🌑 Mistério']];
         const bookJSON = d => JSON.stringify(d);
         let bookDraftTimer = 0;
@@ -6733,6 +6737,7 @@
                         <button type="button" class="icon-btn danger" data-bk-act="ch-del" data-ci="${ci}" aria-label="Apagar ${label}">🗑️</button>
                     </div>
                     <p class="bk-meta" id="bkmeta-${ci}">${wordsOf(c)} palavras${imgs ? ` · ${imgs} imagem${imgs > 1 ? 's' : ''}` : ''}</p>
+                    <label class="bk-amb"><span>🏰 Reino</span><select data-bk-realm="${ci}" aria-label="Reino do capítulo ${ci + 1}">${BOOK_REALMS.map(([v, t]) => `<option value="${v}" ${c.realm === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
                     <label class="bk-amb"><span>🎧 Som ambiente</span><select data-bk-ch="${ci}" data-field="ambient" aria-label="Som ambiente do capítulo ${ci + 1}">${BOOK_AMB.map(([v, t]) => `<option value="${v}" ${c.ambient === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
                     ${(() => { const mm = c.music === 'none' ? 'none' : c.musicOwn ? 'own' : ''; return `<label class="bk-amb"><span>🎵 Música</span><select data-bk-musmode="${ci}" aria-label="Música do capítulo ${ci + 1}"><option value="" ${mm === '' ? 'selected' : ''}>Tema do livro</option><option value="none" ${mm === 'none' ? 'selected' : ''}>Sem música</option><option value="own" ${mm === 'own' ? 'selected' : ''}>Outra música…</option></select></label>${mm === 'own' ? `<div class="bk-mus-ch">${musicFields(c, ci, `música do capítulo ${ci + 1}`)}</div>` : ''}`; })()}
                     <div class="bk-blocks">${c.blocks.map((b, bi) => {
@@ -6807,6 +6812,17 @@
                 o.music = '';
                 if (key === 'book') drawBookMusic(); else { o.musicOwn = true; drawBookChapters(); }
                 $('#bkNotice').hidden = true;
+                setBookDirty();
+                return;
+            }
+            if (t.dataset.bkRealm !== undefined) {
+                const ci = Number(t.dataset.bkRealm), c = bookDraft.chapters[ci];
+                c.realm = t.value;
+                // sugestão: se o capítulo ainda não tem som, já põe o que combina com o reino
+                let msg = '';
+                if (c.realm && !c.ambient && REALM_AMB[c.realm]) { c.ambient = REALM_AMB[c.realm]; msg = (BOOK_AMB.find(([v]) => v === c.ambient) || [])[1]; }
+                drawBookChapters(`[data-bk-realm="${ci}"]`);
+                if (msg) showNotice($('#bkNotice'), 'info', `Coloquei o som ${msg} no capítulo ${ci + 1} porque combina com o reino. Dá para trocar no campo Som ambiente.`);
                 setBookDirty();
                 return;
             }
@@ -6961,6 +6977,7 @@
                     title: c.title.trim(),
                     ...(chMusic[i] ? { music: chMusic[i] } : {}),
                     ...(c.ambient ? { ambient: c.ambient } : {}),
+                    ...(c.realm ? { realm: c.realm } : {}),
                     blocks: c.blocks.map(b => b.type === 'image'
                         ? { type: 'image', src: b.pending ? take(b.pending) : b.src, caption: b.caption.trim(), size: b.size }
                         : { type: 'text', text: b.text.replace(/\s+$/, '') })
