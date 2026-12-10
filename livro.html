@@ -125,7 +125,7 @@
         .tp-rule { width: 120px; height: 1px; margin: 8px 0; background: linear-gradient(90deg, transparent, #8a5a2b, transparent); }
         .tp-by { font: italic 15px 'EB Garamond', serif; color: #6a4a2a; }
         .tp-author { font: 600 15px 'Cinzel', serif; letter-spacing: 0.24em; text-transform: uppercase; color: #3a2414; }
-        .tp-house { position: absolute; bottom: 44px; font: 600 11px 'Cinzel', serif; letter-spacing: 0.4em; text-transform: uppercase; color: #8a5a2b; }
+        .tp-house { position: absolute; bottom: 44px; text-align: center; font: 600 11px 'Cinzel', serif; letter-spacing: 0.4em; text-transform: uppercase; color: #8a5a2b; }
         .toc { padding: 50px 38px; }
         .toc h2 { font: 700 24px 'Cinzel', serif; color: #2a1a0f; letter-spacing: 0.12em; }
         .toc .ch-orn { margin: 6px 0 20px; }
@@ -146,7 +146,7 @@
 
         /* barra */
         .book-bar { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
-        .bk-btn { min-width: 44px; height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); font: 600 0.95rem var(--font-display); cursor: pointer; display: inline-grid; place-items: center; text-decoration: none; transition: background 0.2s, border-color 0.2s, opacity 0.2s; }
+        .bk-btn { min-width: 44px; height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); font: 600 0.95rem var(--font-display); white-space: nowrap; cursor: pointer; display: inline-grid; place-items: center; text-decoration: none; transition: background 0.2s, border-color 0.2s, opacity 0.2s; }
         .bk-btn:hover { background: var(--surface-3); border-color: rgba(220, 180, 100, 0.6); }
         .bk-btn:disabled { opacity: 0.35; cursor: default; }
         .bk-arrow { font-size: 1.6rem; line-height: 1; padding: 0 0 4px; }
@@ -581,7 +581,9 @@
                 p: dir > 0 ? 0 : 1,
                 set(p) {
                     ctrl.p = p;
-                    const base = -180 * p, extra = bend * Math.sin(Math.PI * p);
+                    // no modo de uma página só, a parte visível da virada é a primeira metade
+                    const q = mode === 'single' ? p * 0.62 : p;
+                    const base = -180 * q, extra = bend * Math.sin(Math.PI * q);
                     let prev = 0, cum = 0, x = 0;
                     for (let k = 0; k < N; k++) {
                         cum += k;
@@ -598,7 +600,7 @@
                         strips[k].fs.style.background = `linear-gradient(to right, rgba(20,10,0,${sh[k].toFixed(3)}), rgba(20,10,0,${sh[k + 1].toFixed(3)}))`;
                         strips[k].bs.style.background = `linear-gradient(to left, rgba(20,10,0,${(sh[k] * 0.8).toFixed(3)}), rgba(20,10,0,${(sh[k + 1] * 0.8).toFixed(3)}))`;
                     }
-                    const a = Math.sin(Math.PI * p);
+                    const a = Math.sin(Math.PI * q);
                     const spine = mode === 'spread' ? PW : 0;
                     if (x >= 0) {
                         const wd = Math.max(0, Math.min(70 * a + 10, PW - x));
