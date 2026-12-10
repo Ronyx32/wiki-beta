@@ -289,6 +289,21 @@
         }
 
         const viewColor = view => view.aura || getRarityColor(view.rarity);
+        // cor dos atributos: a do personagem, mas clareada se for escura demais para aparecer no fundo
+        function statColor(view) {
+            const c = viewColor(view);
+            const m = /^#?([0-9a-f]{6})$/i.exec(String(c || '').trim());
+            if (!m) return c;
+            const n = parseInt(m[1], 16);
+            const r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+            const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+            if (l >= 0.45) return c;
+            const d = max - min;
+            let h = 0;
+            if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+            const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+            return `hsl(${Math.round(h * 60 + 360) % 360}, ${Math.round(Math.max(s, d ? 0.6 : 0) * 100)}%, 58%)`;
+        }
         const pickOcular = o => (o && typeof o === 'object' && (Codex.OCULAR_PATTERNS || []).some(p => p.key === o.pattern) ? o : null);
 
         // ========================================
@@ -759,6 +774,7 @@
                 opBtn.title = view.formName ? `Abertura de ${view.formName}` : '';
             }
             content.style.setProperty('--rarity-color', viewColor(view));
+            content.style.setProperty('--stat-color', statColor(view));
             const dmBtn = document.getElementById('domainBtn');
             if (dmBtn) dmBtn.hidden = !view.domain;
             const ocBtn = document.getElementById('ocularBtn');
@@ -2379,10 +2395,11 @@ vec2 star(vec2 c, float t) { return c + 0.5 + 0.35 * vec2(sin(t * 0.2 + hash(c) 
             const numStats = statsArray.length;
 
             ctx.clearRect(0, 0, size, size);
-            const color = viewColor(currentView());
+            const color = statColor(currentView());
+            const tint = (c, a) => c.startsWith('hsl(') ? c.replace('hsl(', 'hsla(').replace(')', `, ${a})`) : hexToRgba(c, a);
 
             // Desenhar grid (na cor do personagem)
-            ctx.strokeStyle = hexToRgba(color, 0.22);
+            ctx.strokeStyle = tint(color, 0.22);
             ctx.lineWidth = 1;
             for (let i = 1; i <= 5; i++) {
                 ctx.beginPath();
@@ -2398,7 +2415,7 @@ vec2 star(vec2 c, float t) { return c + 0.5 + 0.35 * vec2(sin(t * 0.2 + hash(c) 
             }
 
             // Desenhar linhas dos eixos
-            ctx.strokeStyle = hexToRgba(color, 0.32);
+            ctx.strokeStyle = tint(color, 0.32);
             for (let i = 0; i < numStats; i++) {
                 const angle = (Math.PI * 2 * i) / numStats - Math.PI / 2;
                 ctx.beginPath();
@@ -2460,8 +2477,8 @@ vec2 star(vec2 c, float t) { return c + 0.5 + 0.35 * vec2(sin(t * 0.2 + hash(c) 
 
             // Desenhar dados do personagem
             const fillGrad = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, radius);
-            fillGrad.addColorStop(0, hexToRgba(color, 0.08));
-            fillGrad.addColorStop(1, hexToRgba(color, 0.5));
+            fillGrad.addColorStop(0, tint(color, 0.08));
+            fillGrad.addColorStop(1, tint(color, 0.5));
             ctx.strokeStyle = color;
             ctx.fillStyle = fillGrad;
             ctx.lineWidth = 3;

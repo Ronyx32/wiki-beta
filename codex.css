@@ -1246,10 +1246,10 @@ body.modal-open { overflow: hidden; }
 .stat-bar-fill {
     height: 100%;
     width: 0;
-    background: linear-gradient(90deg, color-mix(in srgb, var(--rarity-color) 50%, #0b0820), var(--rarity-color) 70%, color-mix(in srgb, var(--rarity-color) 55%, #fff));
+    background: linear-gradient(90deg, color-mix(in srgb, var(--stat-color, var(--rarity-color)) 50%, #0b0820), var(--stat-color, var(--rarity-color)) 70%, color-mix(in srgb, var(--stat-color, var(--rarity-color)) 55%, #fff));
     border-radius: 10px;
     transition: width 0.9s var(--ease);
-    box-shadow: 0 0 10px color-mix(in srgb, var(--rarity-color) 60%, transparent);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--stat-color, var(--rarity-color)) 60%, transparent);
 }
 
 .radar-chart {
@@ -2805,16 +2805,16 @@ footer.site-footer {
 @keyframes holdShake { 0%, 100% { translate: 0 0; } 25% { translate: -1px 1px; } 75% { translate: 1px -1px; } }
 
 /* 🎨 Atributos na cor do personagem; numa forma, o pedaço ganho brilha e o perdido fica riscado */
-.stat-detailed { background: linear-gradient(135deg, color-mix(in srgb, var(--rarity-color) 12%, transparent), rgba(255, 255, 255, 0.03) 65%); }
+.stat-detailed { border-left-color: var(--stat-color, var(--rarity-color)); background: linear-gradient(135deg, color-mix(in srgb, var(--stat-color, var(--rarity-color)) 12%, transparent), rgba(255, 255, 255, 0.03) 65%); }
 .stat-bar-gain, .stat-bar-loss { position: absolute; top: 0; bottom: 0; border-radius: 0 10px 10px 0; pointer-events: none; }
 .stat-bar-gain {
-    background: linear-gradient(90deg, color-mix(in srgb, var(--rarity-color) 30%, #fff), #fff);
-    box-shadow: 0 0 10px #fff, 0 0 16px var(--rarity-color);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--stat-color, var(--rarity-color)) 30%, #fff), #fff);
+    box-shadow: 0 0 10px #fff, 0 0 16px var(--stat-color, var(--rarity-color));
     transform-origin: left center;
     animation: statGainIn 0.6s 0.55s var(--ease) both, statGainPulse 1.8s 1.2s ease-in-out infinite;
 }
 .stat-bar-loss { background: repeating-linear-gradient(-45deg, rgba(255, 107, 107, 0.55) 0 3px, rgba(255, 107, 107, 0.12) 3px 7px); animation: fadeIn 0.5s 0.5s both; }
-.stat-detailed.is-up { border-color: color-mix(in srgb, var(--rarity-color) 45%, var(--border)); box-shadow: 0 0 18px -6px var(--rarity-color); }
+.stat-detailed.is-up { border-color: color-mix(in srgb, var(--stat-color, var(--rarity-color)) 45%, var(--border)); border-left-color: var(--stat-color, var(--rarity-color)); box-shadow: 0 0 18px -6px var(--stat-color, var(--rarity-color)); }
 @keyframes statGainIn { from { transform: scaleX(0); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes statGainPulse { 50% { filter: brightness(1.4); } }
 @media (prefers-reduced-motion: reduce) { .stat-bar-gain, .stat-bar-loss { animation: none; } }
