@@ -228,6 +228,12 @@
                     <button type="button" data-v="curva">🌀 Curva 3D</button>
                     <button type="button" data-v="simples">➡️ Simples</button>
                 </div>
+                <p class="bk-opt-title">Páginas na tela</p>
+                <div class="bk-seg" data-opt="layout">
+                    <button type="button" data-v="auto">Automático</button>
+                    <button type="button" data-v="1">📄 Uma</button>
+                    <button type="button" data-v="2">📖 Duas</button>
+                </div>
                 <p class="bk-opt-title">Velocidade</p>
                 <div class="bk-seg" data-opt="speed">
                     <button type="button" data-v="lenta">Lenta</button>
@@ -263,7 +269,7 @@
         let BOOK = null, P = [], seq = [], chapterIdx = [], contentStart = 0;
         let mode = 'spread', pos = 0, busy = null, queued = 0, scale = 1;
         const OPT_KEY = 'codex.livro.opts';
-        let opts = { style: 'dobra', speed: 'normal', sound: localStorage.getItem('codex.livro.som') !== '0' };
+        let opts = { style: 'dobra', speed: 'normal', layout: 'auto', sound: localStorage.getItem('codex.livro.som') !== '0' };
         try { Object.assign(opts, JSON.parse(localStorage.getItem(OPT_KEY) || '{}')); } catch {}
         const SPEED = { lenta: 1.6, normal: 1, rapida: 0.55 };
         const IMG_SIZES = ['normal', 'left', 'right', 'wide', 'page', 'spread'];
@@ -589,6 +595,8 @@
         }
 
         // ---------- tamanho ----------
+        // Automático: duas páginas quando a tela é larga (PC ou celular deitado); dá para forçar uma ou duas
+        const pickMode = (w, h) => opts.layout === '2' ? 'spread' : opts.layout === '1' ? 'single' : (w >= 640 && w > h * 1.05 ? 'spread' : 'single');
         function fit() {
             if (!P.length) return;
             const availW = Math.max(280, stage.clientWidth - 8);
@@ -596,7 +604,7 @@
             const fixedNav = links && getComputedStyle(links).position === 'fixed' ? links.offsetHeight + 26 : 0;
             const used = $('siteNav').offsetHeight + $('bar').offsetHeight + 74 + fixedNav;
             const availH = Math.max(340, window.innerHeight - used);
-            const newMode = availW >= 640 && availW > availH * 1.05 ? 'spread' : 'single';
+            const newMode = pickMode(availW, availH);
             if (newMode !== mode && !busy) {
                 const idx = idxOfPos();
                 mode = newMode;
@@ -1062,6 +1070,7 @@
             syncOpts();
             if (key === 'sound' && opts.sound) rustle();
             if (key === 'style' || key === 'speed') { toggleOpts(false); go(pos < maxPos() ? 1 : -1); }
+            if (key === 'layout') fit();
         });
         document.addEventListener('click', () => { if (!$('opts').hidden) toggleOpts(false); });
         document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('opts').hidden) { toggleOpts(false); $('optsBtn').focus(); } });
@@ -1088,7 +1097,7 @@
             const m = location.hash.match(/^#p\/(\d+)$/);
             const start = m ? Math.min(P.length - 1, Number(m[1])) : 0;
             const availW = stage.clientWidth;
-            mode = availW >= 640 && availW > (window.innerHeight - 200) * 1.05 ? 'spread' : 'single';
+            mode = pickMode(availW, window.innerHeight - 200);
             pos = mode === 'spread' ? spreadOf(start) : seqOf(start);
             $('loading').remove();
             fit();
