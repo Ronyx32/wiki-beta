@@ -297,7 +297,8 @@
         body.reading .fs-out { display: inline; }
         body.reading #siteNav, body.reading .site-nav, body.reading .bk-hint, body.reading .skip-link { display: none !important; }
         body.reading, body.reading.has-site-nav { padding-bottom: 0 !important; }
-        body.reading .book-main { min-height: 100vh; min-height: 100dvh; justify-content: center; padding: 10px 8px calc(10px + env(safe-area-inset-bottom)); }
+        html:has(body.reading), body.reading { overflow: hidden; overscroll-behavior: none; }
+        body.reading .book-main { min-height: 100vh; min-height: 100dvh; justify-content: center; padding: 10px max(8px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
         body.reading .book-bar { margin-top: 12px; transition: opacity 0.5s; }
         body.reading.idle .book-bar { opacity: 0.12; }
         body.reading.idle { cursor: none; }
@@ -1445,7 +1446,8 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
 
         // ---------- tamanho ----------
         // Automático: duas páginas quando a tela é larga (PC ou celular deitado); dá para forçar uma ou duas
-        const pickMode = (w, h) => opts.layout === '2' ? 'spread' : opts.layout === '1' ? 'single' : (w >= 640 && w > h * 1.05 ? 'spread' : 'single');
+        const narrowUp = () => window.innerHeight > window.innerWidth && window.innerWidth < 700;
+        const pickMode = (w, h) => opts.layout === '2' ? (reading && narrowUp() ? 'single' : 'spread') : opts.layout === '1' ? 'single' : (w >= 640 && w > h * 1.05 ? 'spread' : 'single');
         // ---------- tela cheia ----------
         let reading = false, idleT = 0, wakeLock = null;
         const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
@@ -1475,12 +1477,13 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
         function toggleReading() {
             const de = document.documentElement;
             if (!reading) {
+                const wantLand = portraitSpread();
                 setReading(true);
                 // tela cheia de verdade onde o navegador deixa; no iPhone fica só o modo leitura (sem menu)
                 const req = de.requestFullscreen || de.webkitRequestFullscreen;
-                const lockLand = () => { if (!portraitSpread()) return; try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(rotTip); else rotTip(); } catch { rotTip(); } };
-                if (req) { try { const p = req.call(de); if (p && p.then) p.then(lockLand, () => { if (portraitSpread()) rotTip(); }); else lockLand(); } catch { if (portraitSpread()) rotTip(); } }
-                else if (portraitSpread()) rotTip();
+                const lockLand = () => { if (!wantLand) return; try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(rotTip); else rotTip(); } catch { rotTip(); } };
+                if (req) { try { const p = req.call(de); if (p && p.then) p.then(lockLand, () => { if (wantLand) rotTip(); }); else lockLand(); } catch { if (wantLand) rotTip(); } }
+                else if (wantLand) rotTip();
             } else {
                 if (fsEl()) { const ex = document.exitFullscreen || document.webkitExitFullscreen; try { const p = ex.call(document); if (p && p.catch) p.catch(() => {}); } catch {} }
                 setReading(false);
@@ -1496,7 +1499,8 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             const links = document.querySelector('.site-nav-links');
             const fixedNav = links && getComputedStyle(links).position === 'fixed' ? links.offsetHeight + 26 : 0;
             const used = reading ? $('bar').offsetHeight + 40 : $('siteNav').offsetHeight + $('bar').offsetHeight + 74 + fixedNav;
-            const availH = Math.max(reading ? 150 : 340, window.innerHeight - used); // na tela cheia o livro encolhe para a barra nunca sair da tela (celular deitado)
+            const vh = reading && window.visualViewport ? Math.min(window.innerHeight, Math.round(window.visualViewport.height)) : window.innerHeight;
+            const availH = Math.max(reading ? 150 : 340, vh - used); // na tela cheia o livro encolhe para a barra nunca sair da tela (celular deitado)
             const newMode = pickMode(availW, availH);
             if (newMode !== mode && !busy) {
                 const idx = idxOfPos();
@@ -1974,11 +1978,11 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
         function rotTip() {
             let t = $('rotTip');
             if (!t) { t = document.createElement('div'); t.id = 'rotTip'; t.className = 'rot-tip'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
-            t.textContent = '📱 Deite o celular para ler as duas páginas';
+            t.textContent = reading ? '📱 Deite o celular para ver as duas páginas' : '📱 Deite o celular para ler as duas páginas';
             t.classList.add('on');
             clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 3800);
         }
-        const portraitSpread = () => mode === 'spread' && window.innerHeight > window.innerWidth && window.innerWidth < 700;
+        const portraitSpread = () => (mode === 'spread' || opts.layout === '2') && narrowUp();
         $('optsBtn').addEventListener('click', e => { e.stopPropagation(); toggleOpts(); });
         $('opts').addEventListener('click', e => {
             e.stopPropagation();
@@ -2022,7 +2026,11 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             book.focus({ preventScroll: true });
         }
         let rt = 0;
-        window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(fit, 120); });
+        let rt2 = 0, rt3 = 0;
+        const refit = () => { clearTimeout(rt); clearTimeout(rt2); clearTimeout(rt3); rt = setTimeout(fit, 120); rt2 = setTimeout(fit, 450); rt3 = setTimeout(fit, 1000); };
+        window.addEventListener('resize', refit);
+        window.addEventListener('orientationchange', refit);
+        if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { if (reading) refit(); });
         init();
     })();
     </script>
