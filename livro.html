@@ -275,6 +275,8 @@
         .page.rm-cos { background-color: var(--rm-bg); color: var(--rm-ink); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75); }
         .page.rm-cos.rm-lt { text-shadow: 0 0 6px rgba(255, 255, 255, 0.85); }
         .page.rm-cos > canvas.cos { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; opacity: 0.85; }
+        .page.rm-cos > .cos-veil { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+        .page.rm-cos.pg-text > .cos-veil { background: radial-gradient(ellipse 78% 62% at 50% 54%, color-mix(in srgb, var(--rm-bg) 62%, transparent), color-mix(in srgb, var(--rm-bg) 25%, transparent) 70%, transparent); }
         .page.rm-cos::before { opacity: 0.3; }
         .page.rm-cos.rm-lt::before { opacity: 0.55; }
         .rm-cos .pg-head { color: var(--rm-head); border-color: color-mix(in srgb, var(--rm-head) 35%, transparent); }
@@ -1197,7 +1199,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
                 const st = `--rm-bg:${T.bg};--rm-ink:${T.ink};--rm-head:${T.head};--rm-acc:${T.acc}`;
                 const h2 = h.replace('<div class="page ', `<div style="${st}" class="page rm-cos ${T.light ? 'rm-lt ' : ''}rm-${c.realm} `);
                 const gt = h2.indexOf('>') + 1;
-                return h2.slice(0, gt) + `<canvas class="cos" width="600" height="900" data-rm="${c.realm}" data-side="${side}" aria-hidden="true"></canvas>` + h2.slice(gt);
+                return h2.slice(0, gt) + `<canvas class="cos" width="600" height="900" data-rm="${c.realm}" data-side="${side}" aria-hidden="true"></canvas><i class="cos-veil"></i>` + h2.slice(gt);
             }
             const end = h.lastIndexOf('</div>');
             return h.replace('<div class="page ', '<div class="page rm-' + c.realm + ' ').slice(0, end + (' rm-' + c.realm).length) + '<div class="rm-fx" aria-hidden="true"></div></div>';
