@@ -1439,7 +1439,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             scaleBox.style.height = PH * scale + 'px';
             inner.style.transform = `scale(${scale})`;
             const spare = availH - PH * scale;
-            scaleBox.style.marginTop = !reading && scale === availW / w && spare > 60 ? Math.round(Math.min(spare * 0.45, 170)) + 'px' : '';
+            scaleBox.style.marginTop = !reading && mode === 'spread' && scale === availW / w && spare > 60 ? Math.round(Math.min(spare * 0.45, 170)) + 'px' : '';
             if (!busy) render();
             placeOpts();
         }
