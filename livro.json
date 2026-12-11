@@ -6,16 +6,19 @@
   "chapters": [
     {
       "title": "O início",
+      "music": "https://youtu.be/y2ArPx4nyX0?is=qB4JmQylJr4PQKwv",
+      "ambient": "misterio",
+      "realm": "origem",
       "blocks": [
         {
           "type": "text",
-          "text": "Blalalslslslslsl"
+          "text": "I. Antes do tempo\n \nAntes do tempo, antes do espaço, antes de haver onde pisar ou o que respirar, existiam duas forças vivas.\n \nNão eram deuses. Não eram pessoas. Não tinham rosto, nem nome, nem vontade parecida com a nossa. Eram funções — coisas que simplesmente eram porque o universo precisava que fossem.\n \nA primeira era a Calamidade da Criação.\n \nEla não era boa. Não era mãe. Não era gentil. Era o impulso que faz algo existir onde havia nada. Tudo o que veio a ser — luz, matéria, pensamento, sonho, medo, memória — veio do toque dela. Ela não criava por amor. Criava porque não sabia fazer outra coisa. Era o bater de um coração que não podia parar.\n \nA segunda era a Calamidade da Destruição.\n \nEla também não era má. Não era vilã. Era a função que devolve tudo ao nada para que o nada não entupa. Sem ela, a criação se acumularia sobre si mesma até rachar a realidade como um vidro que recebe peso demais. Ela não destruía por ódio. Destruía porque era o único jeito de o universo continuar cabendo dentro de si.\n \nAs duas eram primordiais. Vieram antes de tudo. Antes do primeiro segundo, antes da primeira pedra, antes da primeira sombra. E, por serem opostas, um dia se encontraram."
         },
         {
           "type": "image",
-          "src": "./images/livro-mxi30dl4-1.jpg",
+          "src": "./images/livro-mxj4w0jk-1.jpg",
           "caption": "",
-          "size": "wide"
+          "size": "left"
         },
         {
           "type": "text",
