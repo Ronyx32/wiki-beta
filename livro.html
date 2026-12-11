@@ -191,7 +191,11 @@
         .book-bar { position: relative; }
         .bk-btn[aria-expanded="true"] { background: var(--surface-3); border-color: rgba(220, 180, 100, 0.7); }
         .bk-opts { position: absolute; bottom: calc(100% + 12px); left: 50%; translate: -50% 0; z-index: 40; width: min(360px, calc(100vw - 24px)); padding: 14px 14px 16px; border-radius: 18px; background: rgba(18, 16, 40, 0.96); border: 1px solid rgba(220, 180, 100, 0.35); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+        .bk-opts { overflow-y: auto; overscroll-behavior: contain; }
+        .bk-opts.down { bottom: auto; top: calc(100% + 12px); }
         .bk-opts[hidden] { display: none; }
+        .rot-tip { position: fixed; left: 50%; top: 16px; translate: -50% -20px; z-index: 60; max-width: calc(100vw - 32px); padding: 9px 16px; border-radius: 999px; background: rgba(18, 16, 40, 0.95); color: #f3e3bd; border: 1px solid rgba(220, 180, 100, 0.4); font-size: 0.9rem; text-align: center; opacity: 0; pointer-events: none; transition: opacity 0.3s, translate 0.3s; }
+        .rot-tip.on { opacity: 1; translate: -50% 0; }
         .bk-opt-title { margin: 10px 0 6px; font: 700 0.78rem var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; color: #e3bd6c; }
         .bk-opt-title:first-child { margin-top: 0; }
         .bk-seg { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -1394,6 +1398,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             $('fsBtn').setAttribute('aria-label', on ? 'Sair da tela cheia' : 'Ler em tela cheia');
             $('fsBtn').title = on ? 'Sair da tela cheia (Esc)' : 'Ler em tela cheia (F)';
             wake(on);
+            if (!on) { try { const o = screen.orientation; if (o && o.unlock) o.unlock(); } catch {} }
             poke();
             fit();
         }
@@ -1403,7 +1408,9 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
                 setReading(true);
                 // tela cheia de verdade onde o navegador deixa; no iPhone fica só o modo leitura (sem menu)
                 const req = de.requestFullscreen || de.webkitRequestFullscreen;
-                if (req) { try { const p = req.call(de); if (p && p.catch) p.catch(() => {}); } catch {} }
+                const lockLand = () => { if (!portraitSpread()) return; try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(rotTip); else rotTip(); } catch { rotTip(); } };
+                if (req) { try { const p = req.call(de); if (p && p.then) p.then(lockLand, () => { if (portraitSpread()) rotTip(); }); else lockLand(); } catch { if (portraitSpread()) rotTip(); } }
+                else if (portraitSpread()) rotTip();
             } else {
                 if (fsEl()) { const ex = document.exitFullscreen || document.webkitExitFullscreen; try { const p = ex.call(document); if (p && p.catch) p.catch(() => {}); } catch {} }
                 setReading(false);
@@ -1431,7 +1438,10 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             scaleBox.style.width = w * scale + 'px';
             scaleBox.style.height = PH * scale + 'px';
             inner.style.transform = `scale(${scale})`;
+            const spare = availH - PH * scale;
+            scaleBox.style.marginTop = !reading && scale === availW / w && spare > 60 ? Math.round(Math.min(spare * 0.45, 170)) + 'px' : '';
             if (!busy) render();
+            placeOpts();
         }
 
         // ---------- a folha: 10 tiras encadeadas que curvam ao virar ----------
@@ -1875,7 +1885,30 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             open = open === undefined ? box.hidden : open;
             box.hidden = !open;
             $('optsBtn').setAttribute('aria-expanded', String(open));
+            if (open) placeOpts();
         }
+        // o menu abre para o lado com mais espaço e nunca sai da tela (com duas páginas no celular a barra sobe)
+        function placeOpts() {
+            const box = $('opts');
+            if (box.hidden) return;
+            box.classList.remove('down'); box.style.maxHeight = '';
+            const r = $('bar').getBoundingClientRect();
+            const links = document.querySelector('.site-nav-links');
+            let floor = window.innerHeight;
+            if (!reading && links && getComputedStyle(links).position === 'fixed') { const lr = links.getBoundingClientRect(); if (lr.top > window.innerHeight / 2) floor = lr.top; }
+            const up = r.top - 20, down = floor - r.bottom - 20, need = box.scrollHeight;
+            const goDown = need > up && down > up;
+            box.classList.toggle('down', goDown);
+            box.style.maxHeight = Math.max(160, goDown ? down : up) + 'px';
+        }
+        function rotTip() {
+            let t = $('rotTip');
+            if (!t) { t = document.createElement('div'); t.id = 'rotTip'; t.className = 'rot-tip'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+            t.textContent = '📱 Deite o celular para ler as duas páginas';
+            t.classList.add('on');
+            clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 3800);
+        }
+        const portraitSpread = () => mode === 'spread' && window.innerHeight > window.innerWidth && window.innerWidth < 700;
         $('optsBtn').addEventListener('click', e => { e.stopPropagation(); toggleOpts(); });
         $('opts').addEventListener('click', e => {
             e.stopPropagation();
@@ -1887,7 +1920,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             syncOpts();
             if (key === 'sound' && opts.sound) rustle();
             if (key === 'style' || key === 'speed') { toggleOpts(false); go(pos < maxPos() ? 1 : -1); }
-            if (key === 'layout') fit();
+            if (key === 'layout') { fit(); if (portraitSpread()) rotTip(); }
             if (key === 'realms') fit();
             if (key === 'amb' || key === 'music' || key === 'muffle') { unlockAudio(); updateUI(); }
         });
