@@ -1426,7 +1426,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             const links = document.querySelector('.site-nav-links');
             const fixedNav = links && getComputedStyle(links).position === 'fixed' ? links.offsetHeight + 26 : 0;
             const used = reading ? $('bar').offsetHeight + 40 : $('siteNav').offsetHeight + $('bar').offsetHeight + 74 + fixedNav;
-            const availH = Math.max(340, window.innerHeight - used);
+            const availH = Math.max(reading ? 150 : 340, window.innerHeight - used); // na tela cheia o livro encolhe para a barra nunca sair da tela (celular deitado)
             const newMode = pickMode(availW, availH);
             if (newMode !== mode && !busy) {
                 const idx = idxOfPos();
