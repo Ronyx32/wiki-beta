@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="O livro do universo do Character Codex: a história desde o início.">
     <meta name="theme-color" content="#0a0e27">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>Livro - Character Codex</title>
     <link rel="icon" href="icon.svg" type="image/svg+xml">
     <link rel="icon" href="icon-32.png" sizes="32x32" type="image/png">
@@ -298,6 +301,12 @@
         body.reading #siteNav, body.reading .site-nav, body.reading .bk-hint, body.reading .skip-link { display: none !important; }
         body.reading, body.reading.has-site-nav { padding-bottom: 0 !important; }
         html:has(body.reading), body.reading { overflow: hidden; overscroll-behavior: none; }
+        /* tela baixa (celular deitado): o livro usa a altura toda e os botões flutuam por cima, sumindo sozinhos */
+        body.reading.short .book-main { padding: 6px max(6px, env(safe-area-inset-right)) 6px max(6px, env(safe-area-inset-left)); }
+        body.reading.short .book-bar { position: fixed; left: 50%; bottom: calc(8px + env(safe-area-inset-bottom)); translate: -50% 0; z-index: 50; margin: 0; width: max-content; max-width: calc(100vw - 16px); flex-wrap: nowrap; padding: 6px 10px; border-radius: 999px; background: rgba(14, 12, 32, 0.86); border: 1px solid rgba(220, 180, 100, 0.3); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: opacity 0.4s; }
+        body.reading.short .bk-btn { height: 40px; min-width: 40px; }
+        body.reading.short.idle .book-bar { opacity: 0; pointer-events: none; }
+        body.reading.short .bk-progress { position: fixed; left: 0; right: 0; bottom: 0; width: auto; margin: 0; border-radius: 0; z-index: 49; }
         body.reading .book-main { min-height: 100vh; min-height: 100dvh; justify-content: center; padding: 10px max(8px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
         body.reading .book-bar { margin-top: 12px; transition: opacity 0.5s; }
         body.reading.idle .book-bar { opacity: 0.12; }
@@ -1498,7 +1507,9 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             const availW = Math.max(280, stage.clientWidth - 8);
             const links = document.querySelector('.site-nav-links');
             const fixedNav = links && getComputedStyle(links).position === 'fixed' ? links.offsetHeight + 26 : 0;
-            const used = reading ? $('bar').offsetHeight + 40 : $('siteNav').offsetHeight + $('bar').offsetHeight + 74 + fixedNav;
+            const short = reading && Math.min(window.innerHeight, window.visualViewport ? window.visualViewport.height : 1e9) < 600;
+            document.body.classList.toggle('short', short);
+            const used = reading ? (short ? 14 : $('bar').offsetHeight + 40) : $('siteNav').offsetHeight + $('bar').offsetHeight + 74 + fixedNav;
             const vh = reading && window.visualViewport ? Math.min(window.innerHeight, Math.round(window.visualViewport.height)) : window.innerHeight;
             const availH = Math.max(reading ? 150 : 340, vh - used); // na tela cheia o livro encolhe para a barra nunca sair da tela (celular deitado)
             const newMode = pickMode(availW, availH);
