@@ -1173,7 +1173,7 @@ function frame(ms) {
     if (!list.length) return;
     const st = still.matches, t = st ? 14 : ms / 1000, drawn = new Set();
     for (const cv of list) {
-        if (st && cv.__d) continue;
+        if (cv.__d && (st || cv.closest('.leaf'))) continue; // virada curva: as fatias ficam paradas (são muitas cópias)
         if (!cv.getClientRects().length) continue;
         const k = cv.dataset.rm, T = MAP[k];
         if (!T) continue;
