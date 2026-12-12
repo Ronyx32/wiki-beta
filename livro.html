@@ -460,7 +460,7 @@
         try { Object.assign(opts, JSON.parse(localStorage.getItem(OPT_KEY) || '{}')); } catch {}
         // 👁️ prévia: o editor abre o livro num quadro e manda o rascunho; aqui sem som e sem salvar opções
         const PREVIEW = new URLSearchParams(location.search).has('preview') && window.parent !== window;
-        if (PREVIEW) { opts.amb = 'off'; opts.music = 'off'; document.body.classList.add('preview'); }
+        if (PREVIEW) { opts.amb = 'off'; opts.music = 'off'; opts.layout = 'auto'; document.body.classList.add('preview'); }
         const PV_MISS = new Set(), pvIdx = new Map();
         const SPEED = { lenta: 1.6, normal: 1, rapida: 0.55 };
         const IMG_SIZES = ['normal', 'left', 'right', 'wide', 'page', 'bleed', 'spread', 'duo'];
