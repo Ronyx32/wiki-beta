@@ -89,8 +89,8 @@
         .plate { flex: 1; min-height: 0; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
         .pg-duo { padding: 26px 22px 22px; }
         .duo { flex: 1; min-height: 0; display: flex; gap: 10px; }
-        .duo.st { flex-direction: column; }
-        .duo.sb { flex-direction: row; align-items: center; }
+        .duo.duo-col { flex-direction: column; }
+        .duo.duo-row { flex-direction: row; align-items: center; }
         .duo .plate { min-width: 0; }
         .duo figcaption { font-size: 13px; margin-top: 4px; }
 
@@ -1375,7 +1375,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
                         const s = side ? fitSize(x.info, 160, caps ? 440 : 490) : fitSize(x.info, 330, caps ? 222 : 246);
                         return `<figure class="plate"><span class="ink"><img src="${esc(x.src)}" alt="${esc(x.caption)}" style="width:${s.w}px;height:${s.h}px"></span>${x.caption ? `<figcaption>${esc(x.caption)}</figcaption>` : ''}</figure>`;
                     }).join('');
-                    return `<div class="${cls} pg-plate pg-duo"><div class="duo ${side ? 'sb' : 'st'}">${figs}</div>${foot}</div>`;
+                    return `<div class="${cls} pg-plate"><div class="duo ${side ? 'duo-row' : 'duo-col'}">${figs}</div>${foot}</div>`;
                 }
                 case 'spreadL':
                 case 'spreadR': {
