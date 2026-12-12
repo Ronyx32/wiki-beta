@@ -1679,10 +1679,10 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             let t = document.querySelector('.zoom-tip');
             if (!t) { t = document.createElement('div'); t.className = 'zoom-tip'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
             const z = stage.classList.contains('zoomed');
-            t.textContent = `🔍 Livro ${{ p: 'P', m: 'M', g: 'G', gg: 'GG' }[opts.size] || 'M'}` + (z ? ' · role a página para ler o resto' : '') + ' · as páginas continuam iguais';
+            t.textContent = `🔍 Livro ${{ p: 'P', m: 'M', g: 'G', gg: 'GG' }[opts.size] || 'M'}` + (stage.classList.contains('zx') && window.innerHeight > window.innerWidth ? ' · 📱 deite o celular para ler sem arrastar para o lado' : z ? ' · role a página para ler o resto' : '') + ' · as páginas continuam iguais';
             t.classList.add('on');
             clearTimeout(zt);
-            zt = setTimeout(() => t.classList.remove('on'), 2600);
+            zt = setTimeout(() => t.classList.remove('on'), 3400);
         }
         function fit() {
             if (!P.length) return;
