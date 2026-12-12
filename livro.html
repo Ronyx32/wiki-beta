@@ -957,7 +957,7 @@
                     realm: REALMS.includes(c && c.realm) ? c.realm : '',
                     music: musicKey(c && c.music),
                     blocks: (Array.isArray(c && c.blocks) ? c.blocks : []).map((x, oi) => x && x.type === 'image'
-                        ? { oi, type: 'image', src: safeSrc(str(x.src).trim()), caption: str(x.caption).trim(), size: IMG_SIZES.includes(x.size) ? x.size : 'normal' }
+                        ? { oi, type: 'image', src: safeSrc(str(x.src).trim()), caption: str(x.caption).trim(), size: IMG_SIZES.includes(x.size) ? x.size : 'normal', w: PREVIEW && x.w > 0 ? Math.round(x.w) : 0, h: PREVIEW && x.h > 0 ? Math.round(x.h) : 0 }
                         : { oi, type: 'text', text: str(x && x.text) })
                         .filter(x => x.type === 'image' ? x.src : x.text.trim())
                 })).filter(c => c.title || c.blocks.length)
@@ -996,7 +996,7 @@
         function loadImg(src) {
             return new Promise(res => {
                 const im = new Image();
-                const t = setTimeout(() => res(null), 9000);
+                const t = setTimeout(() => res(null), 20000);
                 im.onload = () => { clearTimeout(t); res({ w: im.naturalWidth, h: im.naturalHeight }); };
                 im.onerror = () => { clearTimeout(t); res(null); };
                 im.src = src;
@@ -2083,8 +2083,9 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             PV_MISS.clear();
             await Promise.race([applyFont(BOOK.font), new Promise(r => setTimeout(r, 3500))]);
             const srcs = new Set();
-            BOOK.chapters.forEach(c => c.blocks.forEach(b => { if (b.type === 'image' && !imgInfo.has(b.src)) srcs.add(b.src); }));
-            await Promise.all([...srcs].map(async s => { const i = await loadImg(s); if (i) imgInfo.set(s, i); }));
+            // na prévia o editor já manda o tamanho das imagens que abriu; as outras são baixadas (com uma segunda tentativa se a internet falhar)
+            BOOK.chapters.forEach(c => c.blocks.forEach(b => { if (b.type !== 'image' || imgInfo.has(b.src)) return; if (b.w && b.h) imgInfo.set(b.src, { w: b.w, h: b.h }); else srcs.add(b.src); }));
+            await Promise.all([...srcs].map(async s => { const i = await loadImg(s) || (s.startsWith('data:') ? null : await loadImg(s + (s.includes('?') ? '&' : '?') + 'r=' + Date.now())); if (i) imgInfo.set(s, i); }));
         }
         function firstShow(start) {
             mode = pickMode(stage.clientWidth, window.innerHeight - 200);

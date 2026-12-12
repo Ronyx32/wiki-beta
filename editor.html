@@ -7053,7 +7053,7 @@
         });
         // 👁️ prévia: abre o livro de verdade (livro.html?preview=1) num quadro e manda o rascunho, com as imagens novas ainda não salvas.
         // O livro responde em que página caiu cada bloco e se alguma imagem precisou diminuir para caber.
-        let pvFrame = null, pvReady = false, pvTimer = 0, pvMap = null, pvOpen = false;
+        let pvFrame = null, pvReady = false, pvTimer = 0, pvMap = null, pvOpen = false, pvRetried = false;
         const pvBox = document.createElement('aside');
         pvBox.className = 'bk-pv';
         pvBox.setAttribute('aria-label', 'Prévia do livro');
@@ -7064,11 +7064,16 @@
             return {
                 title: d.title.trim() || 'Crônicas do Codex', subtitle: d.subtitle.trim(), author: d.author.trim(),
                 cover: d.coverPending ? d.coverPending.dataUrl : d.cover, font: d.font,
-                chapters: d.chapters.map(c => ({
+                chapters: d.chapters.map((c, ci) => ({
                     title: c.title.trim(), ambient: c.ambient, realm: c.realm,
-                    blocks: c.blocks.map(b => b.type === 'image' ? { type: 'image', src: src(b), caption: b.caption.trim(), size: b.size } : { type: 'text', text: b.text })
+                    blocks: c.blocks.map((b, bi) => b.type === 'image' ? { type: 'image', src: src(b), caption: b.caption.trim(), size: b.size, ...pvDim(ci, bi) } : { type: 'text', text: b.text })
                 }))
             };
+        }
+        // tamanho das imagens que o editor já abriu: a prévia não precisa baixar de novo (no 4G do celular isso demorava e dava "não carregou")
+        function pvDim(ci, bi) {
+            const im = $(`#bkChapters .bk-block[data-ci="${ci}"][data-bi="${bi}"] .bk-img img`);
+            return im && im.complete && im.naturalWidth ? { w: im.naturalWidth, h: im.naturalHeight } : {};
         }
         function pvCurAt() {
             const a = document.activeElement, el = a && a.closest && a.closest('#bkChapters .bk-block');
@@ -7108,6 +7113,7 @@
             $('#bkPvInfo').textContent = pvMap.pages ? `A história ocupa ${pvMap.pages} página${pvMap.pages === 1 ? '' : 's'}. Clique num texto para ver onde ele cai.` : 'O livro ainda está em branco.';
             $$('#bkChapters .bk-block').forEach(el => {
                 const e = pvMap.map[el.dataset.ci + ':' + el.dataset.bi];
+                if (e && e.miss && !pvRetried) { pvRetried = true; setTimeout(pvSend, 4000); }
                 let chip = el.querySelector('.bk-pg');
                 if (!e) { if (chip) chip.remove(); return; }
                 if (!chip) {
@@ -7120,8 +7126,8 @@
                     el.querySelector('.bk-grip').after(chip);
                 }
                 chip.classList.toggle('warn', !!(e.sh || e.miss));
-                chip.textContent = e.miss ? '⚠️ A imagem não carregou' : `📄 ${e.a === e.z ? 'Página ' + e.a : 'Páginas ' + e.a + '–' + e.z}${e.sh ? ' · ⚠️ diminuiu para caber' : ''}`;
-                chip.title = e.miss ? 'Esta imagem não abriu. Tente pôr ela de novo.' : e.sh ? 'Faltou espaço na página, então a imagem ficou menor. Para ela ficar grande, escolha "Página inteira" ou mude o texto de lugar.' : 'Ver esta parte na prévia';
+                chip.textContent = e.miss ? '⚠️ A prévia ainda não abriu esta imagem' : `📄 ${e.a === e.z ? 'Página ' + e.a : 'Páginas ' + e.a + '–' + e.z}${e.sh ? ' · ⚠️ diminuiu para caber' : ''}`;
+                chip.title = e.miss ? 'Pode ser a internet lenta: a imagem continua no livro. Ela aparece aqui sozinha quando terminar de baixar.' : e.sh ? 'Faltou espaço na página, então a imagem ficou menor. Para ela ficar grande, escolha "Página inteira" ou mude o texto de lugar.' : 'Ver esta parte na prévia';
             });
             $$('#bkChapters .bk-ch').forEach((el, ci) => {
                 let s = el.querySelector('.bk-ch-pg');
