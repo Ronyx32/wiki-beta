@@ -1249,6 +1249,8 @@
         .bk-img img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; background: #000; }
         .bk-img-fields { display: grid; gap: 8px; min-width: 0; }
         .bk-img-fields .bk-new { font-size: 0.8rem; color: var(--teal); }
+        .bk-img-fields .bk-duo { font-size: 0.8rem; color: #f0cd7c; }
+        .bk-img-fields .bk-duo.ok { color: var(--teal); }
         .bk-add-row { display: flex; gap: 8px; flex-wrap: wrap; }
         @media (max-width: 600px) {
             .bk-top { grid-template-columns: 1fr; }
@@ -6680,7 +6682,7 @@
                     musicPending: keepPending(c && c.musicPending),
                     musicOwn: !!(c && (c.musicOwn || (c.music && c.music !== 'none') || keepPending(c.musicPending))),
                     blocks: (Array.isArray(c && c.blocks) ? c.blocks : []).map(x => x && x.type === 'image'
-                        ? { type: 'image', src: str(x.src), caption: str(x.caption), size: ['normal', 'left', 'right', 'wide', 'page', 'bleed', 'spread'].includes(x.size) ? x.size : 'normal', pending: x.pending || null }
+                        ? { type: 'image', src: str(x.src), caption: str(x.caption), size: ['normal', 'left', 'right', 'wide', 'page', 'bleed', 'spread', 'duo'].includes(x.size) ? x.size : 'normal', pending: x.pending || null }
                         : { type: 'text', text: str(x && x.text) })
                 }))
             };
@@ -6818,9 +6820,13 @@
                                 <div class="bk-img-fields">
                                     <input type="text" id="bkcap-${ci}-${bi}" data-bk-ch="${ci}" data-bk-bl="${bi}" data-field="caption" value="${escapeHtml(b.caption)}" maxlength="140" placeholder="Legenda (opcional)" aria-label="Legenda da imagem">
                                     <select data-bk-ch="${ci}" data-bk-bl="${bi}" data-field="size" aria-label="Tamanho da imagem">
-                                        ${[['normal', '⬛ No meio do texto (centralizada)'], ['left', '◧ À esquerda, com o texto ao lado'], ['right', '◨ À direita, com o texto ao lado'], ['wide', '▬ Grande, na largura toda'], ['page', '📄 Página inteira (com margem)'], ['bleed', '🖼️ Página inteira, de borda a borda'], ['spread', '📖 Página dupla (melhor com imagem deitada)']]
+                                        ${[['normal', '⬛ No meio do texto (centralizada)'], ['left', '◧ À esquerda, com o texto ao lado'], ['right', '◨ À direita, com o texto ao lado'], ['wide', '▬ Grande, na largura toda'], ['page', '📄 Página inteira (com margem)'], ['bleed', '🖼️ Página inteira, de borda a borda'], ['spread', '📖 Página dupla (melhor com imagem deitada)'], ['duo', '🖼️🖼️ Duas na mesma página (com a imagem de baixo)']]
                                             .map(([v, t]) => `<option value="${v}" ${b.size === v ? 'selected' : ''}>${t}</option>`).join('')}
                                     </select>
+                                    ${b.size === 'duo' ? (() => { const pv = c.blocks[bi - 1], nx = c.blocks[bi + 1], isD = x => x && x.type === 'image' && x.size === 'duo';
+                                        let k = bi; while (k > 0 && isD(c.blocks[k - 1])) k--;
+                                        const pairedBelow = isD(nx) && (bi - k) % 2 === 0, pairedAbove = isD(pv) && (bi - k) % 2 === 1;
+                                        return pairedBelow ? '<span class="bk-duo ok">🖼️🖼️ Divide a página com a imagem de baixo</span>' : pairedAbove ? '<span class="bk-duo ok">🖼️🖼️ Divide a página com a imagem de cima</span>' : '<span class="bk-duo">Ponha outra imagem logo abaixo com esta mesma opção. Sozinha, ela ocupa a página inteira.</span>'; })() : ''}
                                     ${b.pending ? '<span class="bk-new">Nova · vai junto quando salvar</span>' : ''}
                                 </div></div></div>`;
                         }
@@ -6915,8 +6921,10 @@
             }
             if (t.tagName === 'SELECT' && t.dataset.bkCh !== undefined) {
                 const b = bookDraft.chapters[Number(t.dataset.bkCh)].blocks[Number(t.dataset.bkBl)];
+                const wasDuo = b.size === 'duo';
                 b.size = t.value;
                 setBookDirty();
+                if (wasDuo || b.size === 'duo') drawBookChapters(`[data-bk-ch="${t.dataset.bkCh}"][data-bk-bl="${t.dataset.bkBl}"][data-field="size"]`);
                 return;
             }
             if (t.dataset.bkImg === undefined) return;
