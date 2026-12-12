@@ -17,7 +17,7 @@
         },
         {
           "type": "image",
-          "src": "./images/livro-mxjw1tnd-1.jpg",
+          "src": "./images/livro-mxk8hu15-1.jpg",
           "caption": "",
           "size": "bleed"
         },
@@ -27,13 +27,7 @@
         },
         {
           "type": "image",
-          "src": "./images/livro-mxjw1tnd-2.jpg",
-          "caption": "",
-          "size": "bleed"
-        },
-        {
-          "type": "image",
-          "src": "./images/livro-mxi30dl4-2.jpg",
+          "src": "./images/livro-mxk8hu15-2.jpg",
           "caption": "",
           "size": "bleed"
         },
@@ -44,6 +38,12 @@
         {
           "type": "text",
           "text": "A Fenda caiu no planeta como uma veia sob a pele do mundo.\n \nNão foi um meteoro. Não foi uma nave. Não foi um corpo celeste. Foi uma rachadura na realidade — uma linha vertical no ar, invisível para quem não sabia olhar, que atravessou o céu e se enterrou no chão.\n \nNo começo, ninguém percebeu. Não havia trovão, nem luz, nem estrondo. Só uma coisa estranha começou a acontecer com o tempo.\n \nO chão perto da Fenda começou a pulsar. Devagar. Como se alguma coisa embaixo da terra estivesse respirando.\n \nE de tempos em tempos, a Fenda vazava."
+        },
+        {
+          "type": "image",
+          "src": "./images/livro-mxi30dl4-2.jpg",
+          "caption": "",
+          "size": "bleed"
         }
       ]
     }
