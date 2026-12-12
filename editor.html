@@ -1241,7 +1241,7 @@
         .bk-org .bk-amb, .bk-org .bk-mus-ch, .bk-org .bk-meta, .bk-org .bk-ins { display: none; }
         .bk-org .bk-img { grid-template-columns: 56px minmax(0, 1fr); padding: 6px; }
         .bk-org .bk-img img { width: 56px; height: 56px; }
-        @media (max-width: 600px) { .bk-moveto { max-width: 112px; } .bk-grip { padding: 0 10px; } }
+        @media (max-width: 600px) { .bk-bl-bar { gap: 4px; flex-wrap: nowrap; } .bk-moveto { max-width: 84px; } .bk-grip { padding: 0 8px; gap: 4px; } .bk-grip i { display: none; } .bk-bl-bar .icon-btn { width: 32px; height: 32px; } }
         .bk-block textarea { min-height: 140px; font: 1.05rem/1.6 Georgia, 'Times New Roman', serif; background: #f3e8cf; color: #2d2117; border-color: rgba(200, 160, 90, 0.6); overflow: hidden; }
         .bk-block textarea::placeholder { color: #8a7458; }
         .bk-bl-tools { display: grid; gap: 6px; }
@@ -6794,7 +6794,7 @@
                         <button type="button" class="icon-btn" data-bk-act="ch-down" data-ci="${ci}" ${ci === chs.length - 1 ? 'disabled' : ''} aria-label="Descer ${label}">↓</button>
                         <button type="button" class="icon-btn danger" data-bk-act="ch-del" data-ci="${ci}" aria-label="Apagar ${label}">🗑️</button>
                     </div>
-                    <p class="bk-meta" id="bkmeta-${ci}">${wordsOf(c)} palavras${imgs ? ` · ${imgs} imagem${imgs > 1 ? 's' : ''}` : ''}</p>
+                    <p class="bk-meta" id="bkmeta-${ci}">${wordsOf(c)} palavras${imgs ? ` · ${imgs} ${imgs > 1 ? 'imagens' : 'imagem'}` : ''}</p>
                     <label class="bk-amb"><span>🏰 Reino</span><select data-bk-realm="${ci}" aria-label="Reino do capítulo ${ci + 1}">${realmOptions(c.realm)}</select></label>
                     <label class="bk-amb"><span>🎧 Som ambiente</span><select data-bk-ch="${ci}" data-field="ambient" aria-label="Som ambiente do capítulo ${ci + 1}">${BOOK_AMB.map(([v, t]) => `<option value="${v}" ${c.ambient === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
                     ${(() => { const mm = c.music === 'none' ? 'none' : c.musicOwn ? 'own' : ''; return `<label class="bk-amb"><span>🎵 Música</span><select data-bk-musmode="${ci}" aria-label="Música do capítulo ${ci + 1}"><option value="" ${mm === '' ? 'selected' : ''}>Tema do livro</option><option value="none" ${mm === 'none' ? 'selected' : ''}>Sem música</option><option value="own" ${mm === 'own' ? 'selected' : ''}>Outra música…</option></select></label>${mm === 'own' ? `<div class="bk-mus-ch">${musicFields(c, ci, `música do capítulo ${ci + 1}`)}</div>` : ''}`; })()}
@@ -6802,7 +6802,7 @@
                         const isImg = b.type === 'image';
                         const moveOpts = `<option value="">Mover para…</option>${bi > 0 ? '<option value="top">⤒ Começo do capítulo</option>' : ''}${bi < c.blocks.length - 1 ? '<option value="end">⤓ Fim do capítulo</option>' : ''}${chs.map((o, k) => k === ci ? '' : `<option value="ch:${k}">${romanNum(k)} · ${escapeHtml((o.title.trim() || `Capítulo ${k + 1}`).slice(0, 28))} (no fim)</option>`).join('')}`;
                         const tools = `<div class="bk-bl-bar">
-                                <span class="bk-grip" title="Segure e arraste para mover" aria-hidden="true"><b>⠿</b>${isImg ? '🖼️ Imagem' : '📝 Texto'}</span>
+                                <span class="bk-grip" title="Segure e arraste para mover" aria-hidden="true"><b>⠿</b>${isImg ? '🖼️<i> Imagem</i>' : '📝<i> Texto</i>'}</span>
                                 <span class="bk-bl-sp"></span>
                                 ${isImg ? '' : `<button type="button" class="icon-btn" data-bk-act="bl-split" data-ci="${ci}" data-bi="${bi}" title="Dividir o texto onde está o cursor (para pôr uma imagem no meio)" aria-label="Dividir o texto onde está o cursor">✂️</button>`}
                                 <button type="button" class="icon-btn" data-bk-act="bl-up" data-ci="${ci}" data-bi="${bi}" ${bi === 0 ? 'disabled' : ''} aria-label="Subir bloco">↑</button>
