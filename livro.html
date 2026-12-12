@@ -1519,7 +1519,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
         // ---------- tamanho ----------
         // Automático: duas páginas quando a tela é larga (PC ou celular deitado); dá para forçar uma ou duas
         const narrowUp = () => window.innerHeight > window.innerWidth && window.innerWidth < 700;
-        const pickMode = (w, h) => opts.layout === '2' ? (reading && narrowUp() ? 'single' : 'spread') : opts.layout === '1' ? 'single' : (w >= 640 && w > h * 1.05 ? 'spread' : 'single');
+        const pickMode = (w, h) => opts.layout === '2' ? (reading && narrowUp() ? 'single' : 'spread') : opts.layout === '1' ? 'single' : (w >= (PREVIEW ? 900 : 640) && w > h * 1.05 ? 'spread' : 'single');
         // ---------- tela cheia ----------
         let reading = false, idleT = 0, wakeLock = null;
         const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
