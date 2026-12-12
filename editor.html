@@ -1249,7 +1249,26 @@
         .bk-pg { display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 10px; border-radius: 999px; border: 1px solid rgba(240, 205, 124, 0.35); background: rgba(240, 205, 124, 0.08); color: #f0cd7c; font-size: 0.78rem; cursor: pointer; white-space: nowrap; }
         .bk-pg:hover { border-color: #f0cd7c; }
         .bk-pg.warn { border-color: rgba(255, 170, 90, 0.6); color: #ffb070; background: rgba(255, 140, 60, 0.1); }
-        .bk-ch-pg { font-size: 0.78rem; color: #f0cd7c; margin: -2px 0 8px; }
+        .bk-ch-pg { font-size: 0.78rem; color: #f0cd7c; margin: -2px 0 8px; }
+        /* 📄 páginas manuais */
+        .bk-man-hint { margin: 4px 0 10px; }
+        .bk-pages { display: grid; gap: 14px; margin-bottom: 10px; }
+        .bk-page { border: 1px solid rgba(240, 205, 124, 0.3); border-radius: 14px; padding: 10px; background: rgba(240, 205, 124, 0.035); }
+        .bk-page-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+        .bk-page-head b { color: #f0cd7c; font-size: 0.9rem; white-space: nowrap; }
+        .bk-page-head .icon-btn { width: 32px; height: 32px; min-height: 0; flex-shrink: 0; }
+        .bk-fill { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: var(--text-2); }
+        .bk-fill .bar { flex: 0 0 80px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+        .bk-fill .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #4ecdc4, #f0cd7c); transition: width 0.4s; }
+        .bk-fill.full .bar i { background: #f0cd7c; }
+        .bk-fill.over { color: #ffb070; }
+        .bk-fill.over .bar i { background: #ff8a4c; }
+        .bk-page-empty { margin: 0; padding: 18px 12px; text-align: center; border: 1px dashed var(--border-strong); border-radius: 10px; color: var(--text-3); font-size: 0.85rem; }
+        .bk-page-add { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+        .bk-brk .bk-bl-bar { padding-top: 6px; border-top: 2px dashed rgba(240, 205, 124, 0.5); }
+        .bk-brk-t { font-size: 0.8rem; color: #f0cd7c; }
+        .bk-org .bk-page-add, .bk-org .bk-man-hint { display: none; }
+        @media (max-width: 600px) { .bk-fill .bar { flex-basis: 50px; } .bk-fill .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
         .bk-org-bar .bk-hint-sm { margin: 0; flex: 1; min-width: 200px; }
         .bk-org .bk-block textarea { min-height: 0; max-height: 5.4em !important; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
         .bk-org .bk-block textarea:focus { max-height: none !important; -webkit-mask-image: none; mask-image: none; }
@@ -6718,7 +6737,8 @@
                     music: str(c && c.music),
                     musicPending: keepPending(c && c.musicPending),
                     musicOwn: !!(c && (c.musicOwn || (c.music && c.music !== 'none') || keepPending(c.musicPending))),
-                    blocks: (Array.isArray(c && c.blocks) ? c.blocks : []).map(x => x && x.type === 'image'
+                    manual: !!(c && c.manual),
+                    blocks: (Array.isArray(c && c.blocks) ? c.blocks : []).map(x => x && x.type === 'break' ? { type: 'break' } : x && x.type === 'image'
                         ? { type: 'image', src: str(x.src), caption: str(x.caption), size: ['normal', 'left', 'right', 'wide', 'page', 'bleed', 'spread', 'duo'].includes(x.size) ? x.size : 'normal', pending: x.pending || null }
                         : { type: 'text', text: str(x && x.text) })
                 }))
@@ -6820,11 +6840,38 @@
         const wordsOf = c => c.blocks.reduce((n, b) => n + (b.type === 'text' ? (b.text.match(/\S+/g) || []).length : 0), 0);
         function growArea(t) { t.style.height = 'auto'; t.style.height = Math.max(140, t.scrollHeight + 2) + 'px'; }
 
+        // 📄 páginas manuais: as quebras ({type:'break'}) separam as páginas do capítulo
+        function pageSplit(c) {
+            const pages = [{ s: 0, brk: -1 }], of = [];
+            c.blocks.forEach((b, i) => {
+                if (b.type === 'break') { pages[pages.length - 1].e = i; pages.push({ s: i + 1, brk: i }); }
+                of[i] = pages.length - 1;
+            });
+            pages[pages.length - 1].e = c.blocks.length;
+            return { pages, of };
+        }
+        function blocksHTML(c, ci, render) {
+            const brkRow = bi => `<div class="bk-block bk-brk" data-ci="${ci}" data-bi="${bi}"><div class="bk-bl-bar"><span class="bk-grip" title="Segure e arraste para mover" aria-hidden="true"><b>⠿</b>⤓</span><span class="bk-brk-t">Página nova a partir daqui</span><span class="bk-bl-sp"></span><button type="button" class="icon-btn danger" data-bk-act="bl-del" data-ci="${ci}" data-bi="${bi}" aria-label="Tirar esta quebra de página">✕</button></div></div>`;
+            if (!c.manual) return `<div class="bk-blocks">${c.blocks.map((b, bi) => b.type === 'break' ? brkRow(bi) : render(b, bi)).join('')}</div>`;
+            return `<div class="bk-pages">${pageSplit(c).pages.map((p, k) => {
+                const inner = [];
+                for (let i = p.s; i < p.e; i++) inner.push(render(c.blocks[i], i));
+                return `<section class="bk-page" data-ci="${ci}" data-at="${p.e}" aria-label="Página ${k + 1} do capítulo ${ci + 1}">
+                    <div class="bk-page-head"><b>📄 Página ${k + 1}</b><span class="bk-fill" id="bkfill-${ci}-${k}"><span class="bar"><i></i></span><span class="t">Medindo…</span></span>
+                        <button type="button" class="icon-btn" data-bk-act="pg-add" data-ci="${ci}" data-bi="${p.e}" title="Criar uma página vazia depois desta" aria-label="Criar página depois da página ${k + 1}">＋</button>
+                        ${k > 0 ? `<button type="button" class="icon-btn" data-bk-act="pg-merge" data-ci="${ci}" data-bi="${p.brk}" title="Juntar com a página anterior (o conteúdo sobe para ela)" aria-label="Juntar a página ${k + 1} com a anterior">⤒</button>` : ''}
+                    </div>
+                    <div class="bk-blocks">${inner.join('') || '<p class="bk-page-empty">Página vazia. Arraste um texto ou imagem para cá, ou use os botões abaixo.</p>'}</div>
+                    <div class="bk-page-add"><button type="button" class="btn btn-sm" data-bk-act="ins-text" data-ci="${ci}" data-bi="${p.e}">＋ Texto nesta página</button><label class="btn btn-sm file-btn">＋ Imagem nesta página<input type="file" accept="image/*" data-bk-img="${ci}" data-bk-at="${p.e}" aria-label="Pôr imagem na página ${k + 1}"></label></div>
+                </section>`;
+            }).join('')}</div>`;
+        }
         function drawBookChapters(focusSel) {
             const chs = bookDraft.chapters;
             $('#bkChapters').innerHTML = chs.length ? chs.map((c, ci) => {
                 const label = escapeHtml(c.title.trim() || `Capítulo ${ci + 1}`);
                 const imgs = c.blocks.filter(b => b.type === 'image').length;
+                const pgs = c.manual ? pageSplit(c) : null;
                 return `
                 <div class="bk-ch" role="group" aria-label="Capítulo ${ci + 1}">
                     <div class="bk-ch-head">
@@ -6838,9 +6885,11 @@
                     <label class="bk-amb"><span>🏰 Reino</span><select data-bk-realm="${ci}" aria-label="Reino do capítulo ${ci + 1}">${realmOptions(c.realm)}</select></label>
                     <label class="bk-amb"><span>🎧 Som ambiente</span><select data-bk-ch="${ci}" data-field="ambient" aria-label="Som ambiente do capítulo ${ci + 1}">${BOOK_AMB.map(([v, t]) => `<option value="${v}" ${c.ambient === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
                     ${(() => { const mm = c.music === 'none' ? 'none' : c.musicOwn ? 'own' : ''; return `<label class="bk-amb"><span>🎵 Música</span><select data-bk-musmode="${ci}" aria-label="Música do capítulo ${ci + 1}"><option value="" ${mm === '' ? 'selected' : ''}>Tema do livro</option><option value="none" ${mm === 'none' ? 'selected' : ''}>Sem música</option><option value="own" ${mm === 'own' ? 'selected' : ''}>Outra música…</option></select></label>${mm === 'own' ? `<div class="bk-mus-ch">${musicFields(c, ci, `música do capítulo ${ci + 1}`)}</div>` : ''}`; })()}
-                    <div class="bk-blocks">${c.blocks.map((b, bi) => {
+                    <label class="bk-amb"><span>📄 Páginas</span><select data-bk-pgmode="${ci}" aria-label="Como as páginas do capítulo ${ci + 1} são montadas"><option value="" ${c.manual ? '' : 'selected'}>Automáticas (o livro monta)</option><option value="manual" ${c.manual ? 'selected' : ''}>Manuais (eu monto cada página)</option></select></label>
+                    ${c.manual ? '<p class="bk-hint-sm bk-man-hint">Cada cartão é uma página do livro. Arraste textos e imagens entre as páginas pelo ⠿. A barrinha mostra o espaço usado; se passar, a página encolhe a letra para caber.</p>' : ''}
+                    ${blocksHTML(c, ci, (b, bi) => {
                         const isImg = b.type === 'image';
-                        const moveOpts = `<option value="">Mover para…</option>${bi > 0 ? '<option value="top">⤒ Começo do capítulo</option>' : ''}${bi < c.blocks.length - 1 ? '<option value="end">⤓ Fim do capítulo</option>' : ''}${chs.map((o, k) => k === ci ? '' : `<option value="ch:${k}">${romanNum(k)} · ${escapeHtml((o.title.trim() || `Capítulo ${k + 1}`).slice(0, 28))} (no fim)</option>`).join('')}`;
+                        const moveOpts = `<option value="">Mover para…</option>${bi > 0 ? '<option value="top">⤒ Começo do capítulo</option>' : ''}${bi < c.blocks.length - 1 ? '<option value="end">⤓ Fim do capítulo</option>' : ''}${pgs ? pgs.pages.map((p, k) => k === pgs.of[bi] ? '' : `<option value="pg:${k}">📄 Página ${k + 1} (no fim)</option>`).join('') : ''}${chs.map((o, k) => k === ci ? '' : `<option value="ch:${k}">${romanNum(k)} · ${escapeHtml((o.title.trim() || `Capítulo ${k + 1}`).slice(0, 28))} (no fim)</option>`).join('')}`;
                         const tools = `<div class="bk-bl-bar">
                                 <span class="bk-grip" title="Segure e arraste para mover" aria-hidden="true"><b>⠿</b>${isImg ? '🖼️<i> Imagem</i>' : '📝<i> Texto</i>'}</span>
                                 <span class="bk-bl-sp"></span>
@@ -6850,7 +6899,7 @@
                                 <select class="bk-moveto" data-bk-moveto="${ci}" data-bi="${bi}" aria-label="Mover este bloco para">${moveOpts}</select>
                                 <button type="button" class="icon-btn danger" data-bk-act="bl-del" data-ci="${ci}" data-bi="${bi}" aria-label="Remover bloco">🗑️</button>
                             </div>`;
-                        const ins = bi > 0 ? `<div class="bk-ins"><button type="button" class="btn btn-sm" data-bk-act="ins-text" data-ci="${ci}" data-bi="${bi}">＋ Texto aqui</button><label class="btn btn-sm file-btn">＋ Imagem aqui<input type="file" accept="image/*" data-bk-img="${ci}" data-bk-at="${bi}" aria-label="Pôr imagem aqui"></label></div>` : '';
+                        const ins = bi > 0 && c.blocks[bi - 1].type !== 'break' ? `<div class="bk-ins"><button type="button" class="btn btn-sm" data-bk-act="ins-text" data-ci="${ci}" data-bi="${bi}">＋ Texto aqui</button><label class="btn btn-sm file-btn">＋ Imagem aqui<input type="file" accept="image/*" data-bk-img="${ci}" data-bk-at="${bi}" aria-label="Pôr imagem aqui"></label><button type="button" class="btn btn-sm" data-bk-act="ins-break" data-ci="${ci}" data-bi="${bi}">${c.manual ? '✂️ Nova página daqui' : '⤓ Nova página aqui'}</button></div>` : '';
                         if (b.type === 'image') {
                             const src = b.pending ? b.pending.dataUrl : b.src;
                             return `${ins}<div class="bk-block" data-ci="${ci}" data-bi="${bi}">${tools}<div class="bk-img">
@@ -6869,10 +6918,11 @@
                                 </div></div></div>`;
                         }
                         return `${ins}<div class="bk-block" data-ci="${ci}" data-bi="${bi}">${tools}<textarea id="bktx-${ci}-${bi}" data-bk-ch="${ci}" data-bk-bl="${bi}" data-field="text" placeholder="Era uma vez…" aria-label="Texto do capítulo ${ci + 1}">${escapeHtml(b.text)}</textarea></div>`;
-                    }).join('')}</div>
+                    })}
                     <div class="bk-add-row">
                         <button type="button" class="btn btn-sm" data-bk-act="bl-text" data-ci="${ci}">＋ Texto</button>
                         <label class="btn btn-sm file-btn">＋ Imagem<input type="file" accept="image/*" data-bk-img="${ci}" aria-label="Adicionar imagem ao capítulo ${ci + 1}"></label>
+                        ${c.manual ? `<button type="button" class="btn btn-sm" data-bk-act="pg-new" data-ci="${ci}">📄 ＋ Página nova</button>` : ''}
                     </div>
                 </div>`;
             }).join('') : '<p class="empty-hint">Nenhum capítulo ainda. Comece pelo primeiro: o início de tudo.</p>';
@@ -6910,13 +6960,33 @@
         });
         $('#homeBook').addEventListener('change', async e => {
             const t = e.target;
+            if (t.dataset.bkPgmode !== undefined) {
+                const ci = Number(t.dataset.bkPgmode), c = bookDraft.chapters[ci];
+                if (!c) return;
+                if (t.value === 'manual') {
+                    t.disabled = true;
+                    showNotice($('#bkNotice'), 'info', 'Separando o capítulo nas páginas de hoje…');
+                    const items = c.blocks.some(b => b.type !== 'break') ? await pvSplit(ci) : null;
+                    if (items && items.length) c.blocks = applySplit(c, items);
+                    c.manual = true;
+                    const n = pageSplit(c).pages.length;
+                    showNotice($('#bkNotice'), 'success', items && items.length ? `📄 Pronto: o capítulo ficou com ${n} página${n > 1 ? 's' : ''}, iguais às de antes. Agora é com você: arraste textos e imagens entre as páginas.` : '📄 Agora o capítulo é montado à mão. Use "✂️ Nova página daqui" ou "＋ Página nova" para separar as páginas.');
+                } else {
+                    c.manual = false;
+                    showNotice($('#bkNotice'), 'success', 'O livro volta a montar as páginas sozinho. As divisões que você fez continuam valendo (aparecem como ⤓).');
+                }
+                drawBookChapters();
+                setBookDirty();
+                return;
+            }
             if (t.dataset.bkMoveto !== undefined) {
                 const ci = Number(t.dataset.bkMoveto), bi = Number(t.dataset.bi), v = t.value;
                 if (!v) return;
                 const len = bookDraft.chapters[ci].blocks.length;
                 if (v === 'top') moveBlock(ci, bi, ci, 0);
                 else if (v === 'end') moveBlock(ci, bi, ci, len);
-                else if (v.startsWith('ch:')) { const k = Number(v.slice(3)); moveBlock(ci, bi, k, bookDraft.chapters[k].blocks.length); }
+                else if (v.startsWith('ch:')) { const k = Number(v.slice(3)); moveBlock(ci, bi, k, bookDraft.chapters[k].blocks.length); }
+                else if (v.startsWith('pg:')) { const p = pageSplit(bookDraft.chapters[ci]).pages[Number(v.slice(3))]; if (p) moveBlock(ci, bi, ci, p.e); }
                 return;
             }
             if (t.dataset.bkMusFile !== undefined) {
@@ -7021,6 +7091,17 @@
                     break;
                 case 'bl-up': moveBlock(ci, bi, ci, bi - 1, `[data-bk-act="bl-up"][data-ci="${ci}"][data-bi="${bi - 1}"]`); return;
                 case 'bl-down': moveBlock(ci, bi, ci, bi + 2, `[data-bk-act="bl-down"][data-ci="${ci}"][data-bi="${bi + 1}"]`); return;
+                case 'ins-break':
+                case 'pg-add':
+                    chs[ci].blocks.splice(bi, 0, { type: 'break' });
+                    break;
+                case 'pg-merge':
+                    if (chs[ci].blocks[bi] && chs[ci].blocks[bi].type === 'break') chs[ci].blocks.splice(bi, 1);
+                    break;
+                case 'pg-new':
+                    chs[ci].blocks.push({ type: 'break' }, { type: 'text', text: '' });
+                    focus = `#bktx-${ci}-${chs[ci].blocks.length - 1}`;
+                    break;
                 case 'ins-text':
                     chs[ci].blocks.splice(bi, 0, { type: 'text', text: '' });
                     focus = `#bktx-${ci}-${bi}`;
@@ -7065,8 +7146,8 @@
                 title: d.title.trim() || 'Crônicas do Codex', subtitle: d.subtitle.trim(), author: d.author.trim(),
                 cover: d.coverPending ? d.coverPending.dataUrl : d.cover, font: d.font,
                 chapters: d.chapters.map((c, ci) => ({
-                    title: c.title.trim(), ambient: c.ambient, realm: c.realm,
-                    blocks: c.blocks.map((b, bi) => b.type === 'image' ? { type: 'image', src: src(b), caption: b.caption.trim(), size: b.size, ...pvDim(ci, bi) } : { type: 'text', text: b.text })
+                    title: c.title.trim(), ambient: c.ambient, realm: c.realm, manual: c.manual,
+                    blocks: c.blocks.map((b, bi) => b.type === 'break' ? { type: 'break' } : b.type === 'image' ? { type: 'image', src: src(b), caption: b.caption.trim(), size: b.size, ...pvDim(ci, bi) } : { type: 'text', text: b.text })
                 }))
             };
         }
@@ -7075,6 +7156,40 @@
             const im = $(`#bkChapters .bk-block[data-ci="${ci}"][data-bi="${bi}"] .bk-img img`);
             return im && im.complete && im.naturalWidth ? { w: im.naturalWidth, h: im.naturalHeight } : {};
         }
+        function pvSplit(ci) {
+            return new Promise(res => {
+                pvEnsure();
+                let tries = 0;
+                const go = () => {
+                    if (!pvReady) { if (++tries > 40) return res(null); return setTimeout(go, 250); }
+                    const done = r => { window.removeEventListener('message', on); clearTimeout(to); res(r); };
+                    const on = e => { if (e.source === pvFrame.contentWindow && e.data && e.data.type === 'codex-preview-split-result' && e.data.c === ci) done(e.data.items); };
+                    const to = setTimeout(() => done(null), 15000);
+                    window.addEventListener('message', on);
+                    clearTimeout(pvTimer);
+                    pvSend();
+                    pvPost({ type: 'codex-preview-split', c: ci });
+                };
+                go();
+            });
+        }
+        // monta os blocos manuais: textos cortados onde as páginas viravam, imagens no lugar, quebras entre as páginas; nada se perde
+        function applySplit(c, items) {
+            const used = new Set(), out = [];
+            for (const it of items) {
+                if (it.t === 'break') { if (out.length && out[out.length - 1].x.type !== 'break') out.push({ x: { type: 'break' }, src: -1 }); }
+                else if (it.t === 'img') { const b = c.blocks[it.b]; if (b && b.type === 'image' && !used.has(it.b)) { used.add(it.b); out.push({ x: b, src: it.b }); } }
+                else if (it.t === 'text' && c.blocks[it.b] && c.blocks[it.b].type === 'text') { used.add(it.b); out.push({ x: { type: 'text', text: it.text }, src: it.b }); }
+            }
+            c.blocks.forEach((b, i) => {
+                if (used.has(i) || b.type === 'break' || (b.type === 'text' && !b.text.trim())) return;
+                let at = 0;
+                for (let k = out.length - 1; k >= 0; k--) if (out[k].src >= 0 && out[k].src < i) { at = k + 1; break; }
+                out.splice(at, 0, { x: b, src: i });
+            });
+            while (out.length && out[out.length - 1].x.type === 'break') out.pop();
+            return out.map(o => o.x);
+        }
         function pvCurAt() {
             const a = document.activeElement, el = a && a.closest && a.closest('#bkChapters .bk-block');
             if (!el) return null;
@@ -7129,7 +7244,19 @@
                 chip.textContent = e.miss ? '⚠️ A prévia ainda não abriu esta imagem' : `📄 ${e.a === e.z ? 'Página ' + e.a : 'Páginas ' + e.a + '–' + e.z}${e.sh ? ' · ⚠️ diminuiu para caber' : ''}`;
                 chip.title = e.miss ? 'Pode ser a internet lenta: a imagem continua no livro. Ela aparece aqui sozinha quando terminar de baixar.' : e.sh ? 'Faltou espaço na página, então a imagem ficou menor. Para ela ficar grande, escolha "Página inteira" ou mude o texto de lugar.' : 'Ver esta parte na prévia';
             });
-            $$('#bkChapters .bk-ch').forEach((el, ci) => {
+            const segs = pvMap.segs || {};
+            $$('#bkChapters .bk-fill').forEach(el => {
+                const [ci, k] = el.id.slice(7).split('-').map(Number);
+                const s = segs[ci] && segs[ci][k], t = el.querySelector('.t'), bar = el.querySelector('.bar i');
+                el.classList.remove('full', 'over');
+                if (!s) { t.textContent = 'Página vazia'; bar.style.width = '0'; return; }
+                if (s.fill === null) { t.textContent = `🖼️ Imagem de página inteira · pág. ${s.n} do livro`; bar.style.width = '100%'; return; }
+                const pct = Math.round(s.fill * 100);
+                bar.style.width = Math.min(100, pct) + '%';
+                if (s.fill > 1.02) { el.classList.add('over'); t.textContent = `⚠️ Passou ${pct - 100}% do espaço: a letra desta página fica menor · pág. ${s.n}`; }
+                else { if (pct >= 90) el.classList.add('full'); t.textContent = `${Math.min(100, pct)}% cheia · pág. ${s.n} do livro`; }
+            });
+            $$('#bkChapters .bk-ch').forEach((el, ci) => {
                 let s = el.querySelector('.bk-ch-pg');
                 const n = pvMap.chs[ci];
                 if (!n) { if (s) s.remove(); return; }
@@ -7215,7 +7342,7 @@
             const d = bkDrag;
             d.ghost.style.top = (d.y - d.dy) + 'px';
             const el = document.elementFromPoint(d.x, d.y);
-            const over = el && el.closest('#bkChapters .bk-block, #bkChapters .bk-ch');
+            const over = el && el.closest('#bkChapters .bk-block, #bkChapters .bk-page, #bkChapters .bk-ch');
             if (!over) return;
             if (over.classList.contains('bk-block')) {
                 if (over === d.blk) { d.target = null; d.line.remove(); return; }
@@ -7224,7 +7351,10 @@
                 const ref = after ? over.nextElementSibling : (over.previousElementSibling && over.previousElementSibling.classList.contains('bk-ins') ? over.previousElementSibling : over);
                 over.parentNode.insertBefore(d.line, ref);
                 d.target = { ci, bi };
-            } else {
+            } else if (over.classList.contains('bk-page')) {
+                over.querySelector('.bk-blocks').appendChild(d.line);
+                d.target = { ci: Number(over.dataset.ci), bi: Number(over.dataset.at) };
+            } else {
                 const box = over.querySelector('.bk-blocks');
                 if (!box) return;
                 const chi = [...document.querySelectorAll('#bkChapters .bk-ch')].indexOf(over);
@@ -7310,10 +7440,11 @@
                     ...(chMusic[i] ? { music: chMusic[i] } : {}),
                     ...(c.ambient ? { ambient: c.ambient } : {}),
                     ...(c.realm ? { realm: c.realm } : {}),
-                    blocks: c.blocks.map(b => b.type === 'image'
+                    ...(c.manual ? { manual: true } : {}),
+                    blocks: c.blocks.map(b => b.type === 'break' ? { type: 'break' } : b.type === 'image'
                         ? { type: 'image', src: b.pending ? take(b.pending) : b.src, caption: b.caption.trim(), size: b.size }
                         : { type: 'text', text: b.text.replace(/\s+$/, '') })
-                        .filter(b => b.type === 'image' ? b.src : b.text.trim())
+                        .filter(b => b.type === 'image' ? b.src : b.type === 'break' ? true : b.text.trim())
                 })).filter(c => c.title || c.blocks.length)
             };
             $('#bkSave').disabled = true;
