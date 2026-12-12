@@ -1580,7 +1580,9 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             if (!p) return '';
             return { cover: 'Capa', back: 'Contracapa', title: 'Folha de rosto', toc: 'Sumário', endpaper: '', blank: '' }[p.kind] ?? String(numOf(idx));
         }
+        let lastPos = -1;
         function updateUI() {
+            if (pos !== lastPos) { lastPos = pos; if (stage.scrollTop || stage.scrollLeft) stage.scrollTo(0, 0); } // virou: começa no topo da página nova
             const max = maxPos();
             $('prevBtn').disabled = pos <= 0;
             $('nextBtn').disabled = pos >= max;
@@ -1607,9 +1609,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             $('progress').style.width = (max ? pos / max * 100 : 0) + '%';
             try { history.replaceState(null, '', '#p/' + idxOfPos()); } catch {}
         }
-        let lastPos = -1;
         function render() {
-            if (pos !== lastPos) { lastPos = pos; if (stage.scrollTop || stage.scrollLeft) stage.scrollTo(0, 0); }
             book.classList.toggle('single', mode === 'single');
             if (mode === 'spread') {
                 setSlot(slotL, leftOf(pos), 'left');
