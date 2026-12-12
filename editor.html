@@ -7249,11 +7249,11 @@
                 const [ci, k] = el.id.slice(7).split('-').map(Number);
                 const s = segs[ci] && segs[ci][k], t = el.querySelector('.t'), bar = el.querySelector('.bar i');
                 el.classList.remove('full', 'over');
-                if (!s) { t.textContent = 'Página vazia'; bar.style.width = '0'; return; }
+                if (!s || s.fill === 0) { t.textContent = s ? `Página vazia · pág. ${s.n} do livro` : 'Página vazia'; bar.style.width = '0'; return; }
                 if (s.fill === null) { t.textContent = `🖼️ Imagem de página inteira · pág. ${s.n} do livro`; bar.style.width = '100%'; return; }
                 const pct = Math.round(s.fill * 100);
                 bar.style.width = Math.min(100, pct) + '%';
-                if (s.fill > 1.02) { el.classList.add('over'); t.textContent = `⚠️ Passou ${pct - 100}% do espaço: a letra desta página fica menor · pág. ${s.n}`; }
+                if (s.fill > 1.05) { el.classList.add('over'); t.textContent = `⚠️ Passou ${pct - 100}% do espaço: a letra desta página fica menor · pág. ${s.n}`; }
                 else { if (pct >= 90) el.classList.add('full'); t.textContent = `${Math.min(100, pct)}% cheia · pág. ${s.n} do livro`; }
             });
             $$('#bkChapters .bk-ch').forEach((el, ci) => {

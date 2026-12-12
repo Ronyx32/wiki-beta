@@ -1169,7 +1169,9 @@
                             }
                         }
                         const avail = mp.clientHeight;
-                        let fill = mp.scrollHeight / avail;
+                        const top0 = mp.getBoundingClientRect().top;
+                        const used = [...mp.children].reduce((m, el) => Math.max(m, el.getBoundingClientRect().bottom - top0), 0);
+                        const fill = (inline.length ? Math.max(used, mp.scrollHeight > avail + 1 ? mp.scrollHeight : 0) : 0) / avail;
                         // 1º: imagens diminuem até o mínimo
                         for (let k = figs.length - 1; k >= 0 && mp.scrollHeight > avail + 1; k--) {
                             const f = figs[k], over = mp.scrollHeight - avail;
