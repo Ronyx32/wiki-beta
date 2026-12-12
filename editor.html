@@ -1215,7 +1215,33 @@
         .bk-warn { color: #f3b9a8; }
         .bk-hint-sm { font-size: 0.8rem; color: var(--text-3); margin: 0 0 8px; }
         .bk-blocks { display: grid; gap: 10px; margin-bottom: 10px; }
-        .bk-block { display: grid; grid-template-columns: minmax(0, 1fr) 38px; gap: 8px; align-items: start; }
+        .bk-block { display: grid; gap: 6px; border-radius: 12px; }
+        /* ✋ mover textos e imagens: barra de cada bloco, arrastar pelo ⠿, inserir entre blocos, modo organizar */
+        .bk-bl-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.8rem; color: var(--text-2); }
+        .bk-grip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border-strong); background: rgba(255, 255, 255, 0.05); color: var(--text); font-size: 0.8rem; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+        .bk-grip b { font-size: 1.15rem; line-height: 1; letter-spacing: -1px; }
+        .bk-grip:hover { border-color: var(--teal); }
+        .bk-bl-sp { flex: 1; }
+        .bk-bl-bar .icon-btn { width: 34px; height: 34px; min-height: 0; }
+        .bk-moveto { width: auto; max-width: 180px; height: 34px; min-height: 0; padding: 0 8px; font-size: 0.8rem; }
+        .bk-ins { display: flex; justify-content: center; gap: 6px; margin: -6px 0; opacity: 0.35; transition: opacity 0.2s; }
+        .bk-ins:hover, .bk-ins:focus-within { opacity: 1; }
+        @media (hover: none) { .bk-ins { opacity: 0.75; } }
+        .bk-ins .btn { min-height: 28px; padding: 2px 12px; font-size: 0.75rem; }
+        .bk-ghost { position: fixed; z-index: 1000; pointer-events: none; max-height: 170px; overflow: hidden; opacity: 0.92; border-radius: 12px; background: #1b1838; box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55); outline: 2px solid var(--teal); }
+        .bk-dragging { opacity: 0.3; }
+        .bk-drop-line { height: 4px; margin: 1px 0; border-radius: 2px; background: var(--teal); box-shadow: 0 0 12px var(--teal); }
+        body.bk-drag-on, body.bk-drag-on * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+        .bk-flash { animation: bkFlash 1.6s ease; }
+        @keyframes bkFlash { 0%, 35% { box-shadow: 0 0 0 3px rgba(240, 205, 124, 0.95); } 100% { box-shadow: 0 0 0 3px rgba(240, 205, 124, 0); } }
+        .bk-org-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; }
+        .bk-org-bar .bk-hint-sm { margin: 0; flex: 1; min-width: 200px; }
+        .bk-org .bk-block textarea { min-height: 0; max-height: 5.4em !important; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+        .bk-org .bk-block textarea:focus { max-height: none !important; -webkit-mask-image: none; mask-image: none; }
+        .bk-org .bk-amb, .bk-org .bk-mus-ch, .bk-org .bk-meta, .bk-org .bk-ins { display: none; }
+        .bk-org .bk-img { grid-template-columns: 56px minmax(0, 1fr); padding: 6px; }
+        .bk-org .bk-img img { width: 56px; height: 56px; }
+        @media (max-width: 600px) { .bk-moveto { max-width: 112px; } .bk-grip { padding: 0 10px; } }
         .bk-block textarea { min-height: 140px; font: 1.05rem/1.6 Georgia, 'Times New Roman', serif; background: #f3e8cf; color: #2d2117; border-color: rgba(200, 160, 90, 0.6); overflow: hidden; }
         .bk-block textarea::placeholder { color: #8a7458; }
         .bk-bl-tools { display: grid; gap: 6px; }
@@ -1364,6 +1390,10 @@
                 <div class="panel">
                     <h2 class="panel-title">Capítulos</h2>
                     <p class="panel-sub">Cada linha do texto vira um parágrafo. Use <b>**negrito**</b>, <i>*itálico*</i> e <b>***</b> sozinho numa linha para uma pausa de cena. Ponha imagens entre os textos e escolha onde ficam: no meio, à esquerda ou à direita com o texto em volta, grande, página inteira (com margem ou de borda a borda) ou página dupla (a imagem ocupa o livro aberto).</p>
+                    <div class="bk-org-bar">
+                        <button type="button" class="btn btn-sm" id="bkOrgBtn" aria-pressed="false">🧩 Modo organizar</button>
+                        <p class="bk-hint-sm">Arraste pelo <b>⠿</b> para mover textos e imagens, até para outro capítulo. O modo organizar encolhe os textos para ficar fácil de arrumar.</p>
+                    </div>
                     <div class="bk-chapters" id="bkChapters" aria-live="polite"></div>
                     <button type="button" class="add-btn" data-bk-act="ch-add">＋ Novo capítulo</button>
                 </div>
@@ -6769,14 +6799,21 @@
                     <label class="bk-amb"><span>🎧 Som ambiente</span><select data-bk-ch="${ci}" data-field="ambient" aria-label="Som ambiente do capítulo ${ci + 1}">${BOOK_AMB.map(([v, t]) => `<option value="${v}" ${c.ambient === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
                     ${(() => { const mm = c.music === 'none' ? 'none' : c.musicOwn ? 'own' : ''; return `<label class="bk-amb"><span>🎵 Música</span><select data-bk-musmode="${ci}" aria-label="Música do capítulo ${ci + 1}"><option value="" ${mm === '' ? 'selected' : ''}>Tema do livro</option><option value="none" ${mm === 'none' ? 'selected' : ''}>Sem música</option><option value="own" ${mm === 'own' ? 'selected' : ''}>Outra música…</option></select></label>${mm === 'own' ? `<div class="bk-mus-ch">${musicFields(c, ci, `música do capítulo ${ci + 1}`)}</div>` : ''}`; })()}
                     <div class="bk-blocks">${c.blocks.map((b, bi) => {
-                        const tools = `<div class="bk-bl-tools">
+                        const isImg = b.type === 'image';
+                        const moveOpts = `<option value="">Mover para…</option>${bi > 0 ? '<option value="top">⤒ Começo do capítulo</option>' : ''}${bi < c.blocks.length - 1 ? '<option value="end">⤓ Fim do capítulo</option>' : ''}${chs.map((o, k) => k === ci ? '' : `<option value="ch:${k}">${romanNum(k)} · ${escapeHtml((o.title.trim() || `Capítulo ${k + 1}`).slice(0, 28))} (no fim)</option>`).join('')}`;
+                        const tools = `<div class="bk-bl-bar">
+                                <span class="bk-grip" title="Segure e arraste para mover" aria-hidden="true"><b>⠿</b>${isImg ? '🖼️ Imagem' : '📝 Texto'}</span>
+                                <span class="bk-bl-sp"></span>
+                                ${isImg ? '' : `<button type="button" class="icon-btn" data-bk-act="bl-split" data-ci="${ci}" data-bi="${bi}" title="Dividir o texto onde está o cursor (para pôr uma imagem no meio)" aria-label="Dividir o texto onde está o cursor">✂️</button>`}
                                 <button type="button" class="icon-btn" data-bk-act="bl-up" data-ci="${ci}" data-bi="${bi}" ${bi === 0 ? 'disabled' : ''} aria-label="Subir bloco">↑</button>
                                 <button type="button" class="icon-btn" data-bk-act="bl-down" data-ci="${ci}" data-bi="${bi}" ${bi === c.blocks.length - 1 ? 'disabled' : ''} aria-label="Descer bloco">↓</button>
+                                <select class="bk-moveto" data-bk-moveto="${ci}" data-bi="${bi}" aria-label="Mover este bloco para">${moveOpts}</select>
                                 <button type="button" class="icon-btn danger" data-bk-act="bl-del" data-ci="${ci}" data-bi="${bi}" aria-label="Remover bloco">🗑️</button>
                             </div>`;
+                        const ins = bi > 0 ? `<div class="bk-ins"><button type="button" class="btn btn-sm" data-bk-act="ins-text" data-ci="${ci}" data-bi="${bi}">＋ Texto aqui</button><label class="btn btn-sm file-btn">＋ Imagem aqui<input type="file" accept="image/*" data-bk-img="${ci}" data-bk-at="${bi}" aria-label="Pôr imagem aqui"></label></div>` : '';
                         if (b.type === 'image') {
                             const src = b.pending ? b.pending.dataUrl : b.src;
-                            return `<div class="bk-block"><div class="bk-img">
+                            return `${ins}<div class="bk-block" data-ci="${ci}" data-bi="${bi}">${tools}<div class="bk-img">
                                 <img src="${escapeHtml(src)}" alt="">
                                 <div class="bk-img-fields">
                                     <input type="text" id="bkcap-${ci}-${bi}" data-bk-ch="${ci}" data-bk-bl="${bi}" data-field="caption" value="${escapeHtml(b.caption)}" maxlength="140" placeholder="Legenda (opcional)" aria-label="Legenda da imagem">
@@ -6785,9 +6822,9 @@
                                             .map(([v, t]) => `<option value="${v}" ${b.size === v ? 'selected' : ''}>${t}</option>`).join('')}
                                     </select>
                                     ${b.pending ? '<span class="bk-new">Nova · vai junto quando salvar</span>' : ''}
-                                </div></div>${tools}</div>`;
+                                </div></div></div>`;
                         }
-                        return `<div class="bk-block"><textarea id="bktx-${ci}-${bi}" data-bk-ch="${ci}" data-bk-bl="${bi}" data-field="text" placeholder="Era uma vez…" aria-label="Texto do capítulo ${ci + 1}">${escapeHtml(b.text)}</textarea>${tools}</div>`;
+                        return `${ins}<div class="bk-block" data-ci="${ci}" data-bi="${bi}">${tools}<textarea id="bktx-${ci}-${bi}" data-bk-ch="${ci}" data-bk-bl="${bi}" data-field="text" placeholder="Era uma vez…" aria-label="Texto do capítulo ${ci + 1}">${escapeHtml(b.text)}</textarea></div>`;
                     }).join('')}</div>
                     <div class="bk-add-row">
                         <button type="button" class="btn btn-sm" data-bk-act="bl-text" data-ci="${ci}">＋ Texto</button>
@@ -6827,6 +6864,15 @@
         });
         $('#homeBook').addEventListener('change', async e => {
             const t = e.target;
+            if (t.dataset.bkMoveto !== undefined) {
+                const ci = Number(t.dataset.bkMoveto), bi = Number(t.dataset.bi), v = t.value;
+                if (!v) return;
+                const len = bookDraft.chapters[ci].blocks.length;
+                if (v === 'top') moveBlock(ci, bi, ci, 0);
+                else if (v === 'end') moveBlock(ci, bi, ci, len);
+                else if (v.startsWith('ch:')) { const k = Number(v.slice(3)); moveBlock(ci, bi, k, bookDraft.chapters[k].blocks.length); }
+                return;
+            }
             if (t.dataset.bkMusFile !== undefined) {
                 const file = t.files[0], key = t.dataset.bkMusFile;
                 t.value = '';
@@ -6881,9 +6927,10 @@
             showNotice($('#bkNotice'), 'info', 'Preparando a imagem…');
             try {
                 const img = await processImageFile(file, 1600, '#f3e8cf');
-                bookDraft.chapters[ci].blocks.push({ type: 'image', src: '', caption: '', size: 'normal', pending: { dataUrl: img.dataUrl, ext: img.ext } });
+                const bl = bookDraft.chapters[ci].blocks, at = t.dataset.bkAt !== undefined ? Math.min(bl.length, Number(t.dataset.bkAt)) : bl.length;
+                bl.splice(at, 0, { type: 'image', src: '', caption: '', size: 'normal', pending: { dataUrl: img.dataUrl, ext: img.ext } });
                 $('#bkNotice').hidden = true;
-                drawBookChapters(`#bkcap-${ci}-${bookDraft.chapters[ci].blocks.length - 1}`);
+                drawBookChapters(`#bkcap-${ci}-${at}`);
                 setBookDirty();
             } catch (error) {
                 showNotice($('#bkNotice'), 'error', error.message);
@@ -6923,8 +6970,24 @@
                     chs[ci].blocks.push({ type: 'text', text: '' });
                     focus = `#bktx-${ci}-${chs[ci].blocks.length - 1}`;
                     break;
-                case 'bl-up': swap(chs[ci].blocks, bi, bi - 1); break;
-                case 'bl-down': swap(chs[ci].blocks, bi, bi + 1); break;
+                case 'bl-up': moveBlock(ci, bi, ci, bi - 1, `[data-bk-act="bl-up"][data-ci="${ci}"][data-bi="${bi - 1}"]`); return;
+                case 'bl-down': moveBlock(ci, bi, ci, bi + 2, `[data-bk-act="bl-down"][data-ci="${ci}"][data-bi="${bi + 1}"]`); return;
+                case 'ins-text':
+                    chs[ci].blocks.splice(bi, 0, { type: 'text', text: '' });
+                    focus = `#bktx-${ci}-${bi}`;
+                    break;
+                case 'bl-split': {
+                    const ta = $(`#bktx-${ci}-${bi}`), x = chs[ci].blocks[bi];
+                    const p = ta ? ta.selectionStart : 0;
+                    if (!ta || p <= 0 || p >= x.text.length) { showNotice($('#bkNotice'), 'info', '✂️ Clique no texto onde quer dividir e depois no ✂️. Aí dá para pôr uma imagem entre as duas partes.'); return; }
+                    chs[ci].blocks.splice(bi + 1, 0, { type: 'text', text: x.text.slice(p).replace(/^\s+/, '') });
+                    x.text = x.text.slice(0, p).replace(/\s+$/, '');
+                    $('#bkNotice').hidden = true;
+                    drawBookChapters();
+                    setBookDirty();
+                    flashBlock(ci, bi + 1, `#bktx-${ci}-${bi + 1}`);
+                    return;
+                }
                 case 'bl-del': {
                     const x = chs[ci].blocks[bi];
                     if (x.type === 'text' && x.text.trim().length > 40) {
@@ -6938,6 +7001,96 @@
             }
             drawBookChapters(focus);
             setBookDirty();
+        });
+        // ✋ move um bloco para (capítulo, posição) — posição conta antes de tirar o bloco do lugar
+        function moveBlock(fc, fb, tc, tb, focusSel) {
+            const chs = bookDraft.chapters;
+            if (!chs[fc] || !chs[tc] || !chs[fc].blocks[fb]) return;
+            if (fc === tc && (tb === fb || tb === fb + 1)) return;
+            const [x] = chs[fc].blocks.splice(fb, 1);
+            if (fc === tc && tb > fb) tb--;
+            tb = Math.max(0, Math.min(tb, chs[tc].blocks.length));
+            chs[tc].blocks.splice(tb, 0, x);
+            drawBookChapters();
+            setBookDirty();
+            flashBlock(tc, tb, focusSel);
+        }
+        function flashBlock(ci, bi, focusSel) {
+            const el = $(`#bkChapters .bk-block[data-ci="${ci}"][data-bi="${bi}"]`);
+            if (!el) return;
+            el.classList.add('bk-flash');
+            setTimeout(() => el.classList.remove('bk-flash'), 1700);
+            el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            const f = focusSel && $(focusSel);
+            if (f && !f.disabled) f.focus({ preventScroll: true });
+        }
+        // arrastar pelo ⠿ (mouse ou dedo): mostra uma linha onde o bloco vai cair, rola a página sozinho perto das bordas
+        let bkDrag = null;
+        function bkDragEnd(apply) {
+            const d = bkDrag;
+            if (!d) return;
+            bkDrag = null;
+            cancelAnimationFrame(d.raf);
+            d.ghost.remove(); d.line.remove();
+            d.blk.classList.remove('bk-dragging');
+            document.body.classList.remove('bk-drag-on');
+            if (apply && d.target) moveBlock(d.ci, d.bi, d.target.ci, d.target.bi);
+        }
+        $('#bkChapters').addEventListener('pointerdown', e => {
+            const g = e.target.closest('.bk-grip');
+            if (!g || e.button > 0 || !bookDraft) return;
+            e.preventDefault();
+            const blk = g.closest('.bk-block'), r = blk.getBoundingClientRect();
+            const ghost = blk.cloneNode(true);
+            ghost.classList.add('bk-ghost');
+            ghost.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+            Object.assign(ghost.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px' });
+            document.body.appendChild(ghost);
+            const line = document.createElement('div');
+            line.className = 'bk-drop-line';
+            blk.classList.add('bk-dragging');
+            document.body.classList.add('bk-drag-on');
+            bkDrag = { ci: Number(blk.dataset.ci), bi: Number(blk.dataset.bi), blk, ghost, line, dy: Math.min(e.clientY - r.top, 60), x: e.clientX, y: e.clientY, target: null, raf: 0 };
+            const tick = () => {
+                if (!bkDrag) return;
+                const y = bkDrag.y, edge = 80;
+                if (y < edge) window.scrollBy(0, -Math.ceil((edge - y) / 5));
+                else if (y > window.innerHeight - edge) window.scrollBy(0, Math.ceil((y - window.innerHeight + edge) / 5));
+                bkDragOver();
+                bkDrag.raf = requestAnimationFrame(tick);
+            };
+            bkDrag.raf = requestAnimationFrame(tick);
+        });
+        function bkDragOver() {
+            const d = bkDrag;
+            d.ghost.style.top = (d.y - d.dy) + 'px';
+            const el = document.elementFromPoint(d.x, d.y);
+            const over = el && el.closest('#bkChapters .bk-block, #bkChapters .bk-ch');
+            if (!over) return;
+            if (over.classList.contains('bk-block')) {
+                if (over === d.blk) { d.target = null; d.line.remove(); return; }
+                const r = over.getBoundingClientRect(), after = d.y > r.top + r.height / 2;
+                const ci = Number(over.dataset.ci), bi = Number(over.dataset.bi) + (after ? 1 : 0);
+                const ref = after ? over.nextElementSibling : (over.previousElementSibling && over.previousElementSibling.classList.contains('bk-ins') ? over.previousElementSibling : over);
+                over.parentNode.insertBefore(d.line, ref);
+                d.target = { ci, bi };
+            } else {
+                const box = over.querySelector('.bk-blocks');
+                if (!box) return;
+                const chi = [...document.querySelectorAll('#bkChapters .bk-ch')].indexOf(over);
+                box.appendChild(d.line);
+                d.target = { ci: chi, bi: bookDraft.chapters[chi].blocks.length };
+            }
+        }
+        document.addEventListener('pointermove', e => { if (bkDrag) { bkDrag.x = e.clientX; bkDrag.y = e.clientY; } });
+        document.addEventListener('pointerup', () => bkDragEnd(true));
+        document.addEventListener('pointercancel', () => bkDragEnd(false));
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && bkDrag) bkDragEnd(false); });
+        $('#bkOrgBtn').addEventListener('click', () => {
+            const on = !$('#bkChapters').classList.contains('bk-org');
+            $('#bkChapters').classList.toggle('bk-org', on);
+            $('#bkOrgBtn').setAttribute('aria-pressed', String(on));
+            $('#bkOrgBtn').textContent = on ? '📝 Voltar a escrever' : '🧩 Modo organizar';
         });
         $('#bkCoverFile').addEventListener('change', async e => {
             const file = e.target.files[0];
