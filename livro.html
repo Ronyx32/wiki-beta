@@ -1697,8 +1697,8 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             const availH = Math.max(reading || PREVIEW ? 150 : 340, vh - used); // na tela cheia o livro encolhe para a barra nunca sair da tela (celular deitado)
             const Z = zoomOf();
             let newMode = pickMode(availW / Z, availH / Z);
-            // no automático, se as duas páginas grandes não cabem lado a lado, mostra uma de cada vez (fica maior sem rolar para o lado)
-            if (newMode === 'spread' && opts.layout !== '2' && Z > 1 && PW * 2 * Math.min(availW / (PW * 2), availH / PH, 1.55) * Z > availW + 1) newMode = 'single';
+            // se as duas páginas grandes não cabem lado a lado, mostra uma de cada vez (fica maior sem rolar para o lado)
+            if (newMode === 'spread' && Z > 1 && PW * 2 * Math.min(availW / (PW * 2), availH / PH, 1.55) * Z > availW + 1) newMode = 'single';
             if (newMode !== mode && !busy) {
                 const idx = idxOfPos();
                 mode = newMode;
