@@ -26,8 +26,15 @@
     <style>
         body.livro { overflow-x: hidden; }
         .book-main { display: flex; flex-direction: column; align-items: center; padding: 14px 10px 18px; }
-        .book-stage { position: relative; width: 100%; max-width: 1400px; display: grid; place-items: center; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+        .book-stage { position: relative; width: 100%; max-width: 1400px; display: grid; place-items: center; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; }
         .book-scale { position: relative; }
+        /* 🔍 livro maior que a tela: rola por dentro (as páginas não mudam) */
+        .book-stage.zoomed { overflow: auto; place-items: start center; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(240, 205, 124, 0.45) transparent; }
+        .book-stage.zoomed.zx { place-items: start; }
+        .book-stage.zoomed::-webkit-scrollbar { width: 8px; height: 8px; }
+        .book-stage.zoomed::-webkit-scrollbar-thumb { background: rgba(240, 205, 124, 0.45); border-radius: 4px; }
+        .zoom-tip { position: fixed; left: 50%; top: 16px; translate: -50% 0; z-index: 60; max-width: calc(100vw - 32px); padding: 8px 16px; border-radius: 999px; background: rgba(18, 16, 40, 0.92); border: 1px solid rgba(240, 205, 124, 0.4); color: #f0e6cc; font-size: 0.85rem; text-align: center; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
+        .zoom-tip.on { opacity: 1; }
         .book-inner { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
         .book { position: relative; width: 800px; height: 600px; perspective: 2400px; transition: transform 0.9s cubic-bezier(0.45, 0, 0.25, 1); }
         .book.no-tr { transition: none; }
@@ -386,11 +393,12 @@
                     <button type="button" data-v="normal">Normal</button>
                     <button type="button" data-v="rapida">Rápida</button>
                 </div>
-                <p class="bk-opt-title">Tamanho da letra</p>
+                <p class="bk-opt-title">🔍 Tamanho do livro</p>
                 <div class="bk-seg" data-opt="size">
-                    <button type="button" data-v="p">A− Menor</button>
-                    <button type="button" data-v="m">A Normal</button>
-                    <button type="button" data-v="g">A+ Maior</button>
+                    <button type="button" data-v="p">P</button>
+                    <button type="button" data-v="m">M</button>
+                    <button type="button" data-v="g">G</button>
+                    <button type="button" data-v="gg">GG</button>
                 </div>
                 <p class="bk-opt-title">Contraste</p>
                 <div class="bk-seg" data-opt="contrast">
@@ -937,7 +945,6 @@
             return ready.then(() => document.fonts && document.fonts.load ? Promise.all([`400 17px ${f.b}`, `italic 400 17px ${f.b}`, `600 17px ${f.b}`, `700 28px ${f.h}`, `900 40px ${f.h}`, `600 12px ${f.h}`].map(x => document.fonts.load(x).catch(() => {}))) : null);
         }
         function applyRead() {
-            document.documentElement.style.setProperty('--bk-sz', { p: '0.9', m: '1', g: '1.14' }[opts.size] || '1');
             document.body.classList.toggle('bk-hc', opts.contrast === 'alto');
             document.body.classList.toggle('bk-fine', opts.finish === '1');
         }
@@ -1600,7 +1607,9 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             $('progress').style.width = (max ? pos / max * 100 : 0) + '%';
             try { history.replaceState(null, '', '#p/' + idxOfPos()); } catch {}
         }
+        let lastPos = -1;
         function render() {
+            if (pos !== lastPos) { lastPos = pos; if (stage.scrollTop || stage.scrollLeft) stage.scrollTo(0, 0); }
             book.classList.toggle('single', mode === 'single');
             if (mode === 'spread') {
                 setSlot(slotL, leftOf(pos), 'left');
@@ -1663,8 +1672,21 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
         ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => { if (!fsEl() && reading) setReading(false); }));
         ['pointermove', 'pointerdown', 'keydown', 'focusin'].forEach(ev => document.addEventListener(ev, poke, { passive: true }));
         document.addEventListener('visibilitychange', () => { if (!document.hidden && reading) wake(true); });
+        const ZOOM = { p: 0.85, m: 1, g: 1.3, gg: 1.6 };
+        const zoomOf = () => PREVIEW ? 1 : ZOOM[opts.size] || 1;
+        let zt = 0;
+        function zoomTip() {
+            let t = document.querySelector('.zoom-tip');
+            if (!t) { t = document.createElement('div'); t.className = 'zoom-tip'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+            const z = stage.classList.contains('zoomed');
+            t.textContent = `🔍 Livro ${{ p: 'P', m: 'M', g: 'G', gg: 'GG' }[opts.size] || 'M'}` + (z ? ' · role a página para ler o resto' : '') + ' · as páginas continuam iguais';
+            t.classList.add('on');
+            clearTimeout(zt);
+            zt = setTimeout(() => t.classList.remove('on'), 2600);
+        }
         function fit() {
             if (!P.length) return;
+            if (window.visualViewport && window.visualViewport.scale > 1.01) return; // 🤏 pinça no celular: não remonta enquanto está ampliado
             const availW = Math.max(280, stage.clientWidth - 8);
             const links = document.querySelector('.site-nav-links');
             const fixedNav = links && getComputedStyle(links).position === 'fixed' ? links.offsetHeight + 26 : 0;
@@ -1673,19 +1695,27 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             const used = PREVIEW ? $('bar').offsetHeight + 24 : reading ? (short ? 14 : $('bar').offsetHeight + 40) : $('siteNav').offsetHeight + $('bar').offsetHeight + 74 + fixedNav;
             const vh = reading && window.visualViewport ? Math.min(window.innerHeight, Math.round(window.visualViewport.height)) : window.innerHeight;
             const availH = Math.max(reading || PREVIEW ? 150 : 340, vh - used); // na tela cheia o livro encolhe para a barra nunca sair da tela (celular deitado)
-            const newMode = pickMode(availW, availH);
+            const Z = zoomOf();
+            let newMode = pickMode(availW / Z, availH / Z);
+            // no automático, se as duas páginas grandes não cabem lado a lado, mostra uma de cada vez (fica maior sem rolar para o lado)
+            if (newMode === 'spread' && opts.layout !== '2' && Z > 1 && PW * 2 * Math.min(availW / (PW * 2), availH / PH, 1.55) * Z > availW + 1) newMode = 'single';
             if (newMode !== mode && !busy) {
                 const idx = idxOfPos();
                 mode = newMode;
                 pos = mode === 'spread' ? spreadOf(idx) : seqOf(idx);
             }
             const w = mode === 'spread' ? PW * 2 : PW;
-            scale = Math.min(availW / w, availH / PH, 1.55);
+            const base = Math.min(availW / w, availH / PH, 1.55);
+            scale = base * Z;
             scaleBox.style.width = w * scale + 'px';
             scaleBox.style.height = PH * scale + 'px';
             inner.style.transform = `scale(${scale})`;
+            const ox = w * scale > availW + 1, oy = PH * scale > availH + 1;
+            stage.classList.toggle('zoomed', ox || oy);
+            stage.classList.toggle('zx', ox);
+            stage.style.height = ox || oy ? availH + 'px' : '';
             const spare = availH - PH * scale;
-            scaleBox.style.marginTop = !reading && mode === 'spread' && scale === availW / w && spare > 60 ? Math.round(Math.min(spare * 0.45, 170)) + 'px' : '';
+            scaleBox.style.marginTop = !reading && !(ox || oy) && mode === 'spread' && base === availW / w && spare > 60 ? Math.round(Math.min(spare * 0.45, 170)) + 'px' : '';
             if (!busy) render();
             placeOpts();
         }
@@ -2013,7 +2043,14 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             if (drag && e.pointerId === drag.id) {
                 const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
                 if (!drag.ctrl) {
+                    if (drag.pan) { stage.scrollLeft = drag.sl0 - (e.clientX - drag.px); return; }
                     if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy)) return;
+                    const maxL = stage.scrollWidth - stage.clientWidth;
+                    if (maxL > 1 && (dx < 0 ? stage.scrollLeft < maxL - 1 : stage.scrollLeft > 1)) {
+                        drag.pan = true; drag.sl0 = stage.scrollLeft; drag.px = e.clientX;
+                        try { book.setPointerCapture(e.pointerId); } catch {}
+                        return;
+                    }
                     if (!canGo(drag.dir)) { drag = null; return; }
                     try { book.setPointerCapture(e.pointerId); } catch {}
                     hideHint();
@@ -2168,7 +2205,8 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             if (key === 'style' || key === 'speed') { toggleOpts(false); go(pos < maxPos() ? 1 : -1); }
             if (key === 'layout') { fit(); if (portraitSpread()) rotTip(); }
             if (key === 'realms') fit();
-            if (key === 'size' || key === 'contrast' || key === 'finish') { applyRead(); if (key !== 'contrast') rebuild(); }
+            if (key === 'size') { fit(); zoomTip(); }
+            if (key === 'contrast' || key === 'finish') { applyRead(); if (key !== 'contrast') rebuild(); }
             if (key === 'amb' || key === 'music' || key === 'muffle') { unlockAudio(); updateUI(); }
         });
         document.addEventListener('click', () => { if (!$('opts').hidden) toggleOpts(false); });
