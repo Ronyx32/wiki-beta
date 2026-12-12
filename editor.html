@@ -3971,6 +3971,7 @@
                 t.fillStyle = tint;
                 t.fillRect(0, 0, m.width, m.height);
                 x.drawImage(m, 0, 0, cv.width, cv.height);
+                freeCanvas(m);
             };
             draw();
             const at = e => {
@@ -4100,6 +4101,7 @@
                     dx.globalCompositeOperation = 'destination-out';
                     dx.drawImage(m, 0, 0, dark.width, dark.height);
                     x.drawImage(dark, 0, 0);
+                    freeCanvas(dark); freeCanvas(m);
                     const edge = Codex.Mask.create(lpMask.w, lpMask.h, false);
                     for (let y = 0; y < lpMask.h; y++) for (let xx = 0; xx < lpMask.w; xx++) {
                         const i = y * lpMask.w + xx;
@@ -4114,6 +4116,7 @@
                     x.imageSmoothingEnabled = false;
                     x.globalAlpha = 0.9;
                     x.drawImage(e, 0, 0, cv.width, cv.height);
+                    freeCanvas(e);
                     x.globalAlpha = 1;
                     x.imageSmoothingEnabled = true;
                 }
@@ -4131,6 +4134,7 @@
                     hx.putImageData(d, 0, 0);
                     x.imageSmoothingEnabled = false;
                     x.drawImage(hc, 0, 0, cv.width, cv.height);
+                    freeCanvas(hc);
                     x.imageSmoothingEnabled = true;
                 }
                 // retângulo
@@ -4307,6 +4311,7 @@
             canvas.width = Math.round(w * scale);
             canvas.height = Math.round(h * scale);
             const ctx = canvas.getContext('2d');
+            if (!ctx) { freeCanvas(canvas); if (source.close) source.close(); throw new Error('O navegador ficou sem memória para preparar a imagem. Recarregue a página e tente de novo.'); }
             ctx.fillStyle = fill; // fundo para PNG transparente
             ctx.fillRect(0, 0, canvas.width, canvas.height);
             ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
@@ -4318,22 +4323,38 @@
             const toBlob = q => new Promise(res => canvas.toBlob(res, 'image/jpeg', q));
             let blob = await toBlob(0.85);
             if (blob && blob.size > 700 * 1024) blob = await toBlob(0.72);
-            if (!blob) throw new Error('Não foi possível processar a imagem neste navegador.');
+            freeCanvas(canvas);
+            if (!blob) throw new Error('Não foi possível preparar a imagem. Recarregue a página e tente de novo.');
             return { dataUrl: await blobToDataUrl(blob), thumbDataUrl, hdDataUrl, tinyDataUrl, ext: 'jpg', originalSize: file.size, newSize: blob.size };
         }
 
         // Versão reduzida (pela largura) que vai para images/thumbs/:
         // 400 px (leve), 720 px (-hd, telas nítidas) e 24 px (-tiny, aparece desfocada enquanto carrega)
+        // 📱 no iPhone a memória de desenho (canvas) é pequena e só volta quando o canvas é zerado; sem isso, depois de algumas fotos a próxima falha
+        const freeCanvas = c => { if (c) { c.width = 0; c.height = 0; } };
+        document.addEventListener('error', e => {
+            const im = e.target;
+            if (!(im instanceof HTMLImageElement)) return;
+            const src = im.getAttribute('src') || '';
+            if (!/^(\.\/)?images\//.test(src)) return;
+            const n = Number(im.dataset.retry || 0);
+            if (n >= 2) return;
+            e.stopPropagation(); // ainda não mostra o ⚠️
+            im.dataset.retry = n + 1;
+            setTimeout(() => { if (im.isConnected) im.setAttribute('src', src.replace(/[?#].*$/, '') + '?r=' + Date.now()); }, 1500 * (n + 1));
+        }, true);
         async function makeThumb(source, side = 400, quality = 0.75) {
             const scale = Math.min(1, side / source.width);
             const c = document.createElement('canvas');
-            c.width = Math.round(source.width * scale);
-            c.height = Math.round(source.height * scale);
+            c.width = Math.max(1, Math.round(source.width * scale));
+            c.height = Math.max(1, Math.round(source.height * scale));
             const cx = c.getContext('2d');
+            if (!cx) { freeCanvas(c); return ''; }
             cx.fillStyle = '#0a0e27';
             cx.fillRect(0, 0, c.width, c.height);
             cx.drawImage(source, 0, 0, c.width, c.height);
             const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', quality));
+            freeCanvas(c);
             return blob ? blobToDataUrl(blob) : '';
         }
 
