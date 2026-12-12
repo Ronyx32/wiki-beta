@@ -307,6 +307,9 @@
         body.reading #siteNav, body.reading .site-nav, body.reading .bk-hint, body.reading .skip-link { display: none !important; }
         body.reading, body.reading.has-site-nav { padding-bottom: 0 !important; }
         html:has(body.reading), body.reading { overflow: hidden; overscroll-behavior: none; }
+        body.preview #siteNav, body.preview .site-nav, body.preview .site-nav-links, body.preview .skip-link, body.preview .bk-hint, body.preview #fsBtn, body.preview .book-bar a[href^="editor.html"] { display: none !important; }
+        body.preview .book-main { padding: 6px 4px 8px; }
+        body.preview .book-bar { margin-top: 10px; }
         /* tela baixa (celular deitado): o livro usa a altura toda e os botões flutuam por cima, sumindo sozinhos */
         body.reading.short .book-main { padding: 6px max(6px, env(safe-area-inset-right)) 6px max(6px, env(safe-area-inset-left)); }
         body.reading.short .book-bar { position: fixed; left: 50%; bottom: calc(8px + env(safe-area-inset-bottom)); translate: -50% 0; z-index: 50; margin: 0; width: max-content; max-width: calc(100vw - 16px); flex-wrap: nowrap; padding: 6px 10px; border-radius: 999px; background: rgba(14, 12, 32, 0.86); border: 1px solid rgba(220, 180, 100, 0.3); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: opacity 0.4s; }
@@ -455,6 +458,10 @@
         const OPT_KEY = 'codex.livro.opts';
         let opts = { style: 'dobra', speed: 'normal', layout: 'auto', amb: 'baixo', music: 'baixa', muffle: '1', realms: '1', size: 'm', contrast: 'normal', finish: '0', sound: localStorage.getItem('codex.livro.som') !== '0' };
         try { Object.assign(opts, JSON.parse(localStorage.getItem(OPT_KEY) || '{}')); } catch {}
+        // 👁️ prévia: o editor abre o livro num quadro e manda o rascunho; aqui sem som e sem salvar opções
+        const PREVIEW = new URLSearchParams(location.search).has('preview') && window.parent !== window;
+        if (PREVIEW) { opts.amb = 'off'; opts.music = 'off'; document.body.classList.add('preview'); }
+        const PV_MISS = new Set(), pvIdx = new Map();
         const SPEED = { lenta: 1.6, normal: 1, rapida: 0.55 };
         const IMG_SIZES = ['normal', 'left', 'right', 'wide', 'page', 'bleed', 'spread', 'duo'];
         const imgInfo = new Map();
@@ -849,7 +856,7 @@
         }
         $('musClose').addEventListener('click', () => {
             opts.music = 'off';
-            try { localStorage.setItem(OPT_KEY, JSON.stringify(opts)); } catch {}
+            if (!PREVIEW) try { localStorage.setItem(OPT_KEY, JSON.stringify(opts)); } catch {}
             syncOpts();
             updateUI();
         });
@@ -906,7 +913,7 @@
 
         // ---------- dados ----------
         const str = v => typeof v === 'string' ? v : '';
-        const safeSrc = s => /^(\.\/)?images\/[\w\-./]+$/i.test(s) || /^https:\/\/[^\s"'<>]+$/i.test(s) ? s : '';
+        const safeSrc = s => /^(\.\/)?images\/[\w\-./]+$/i.test(s) || /^https:\/\/[^\s"'<>]+$/i.test(s) || (PREVIEW && /^data:image\/[\w.+-]+;base64,[\w+/=]+$/i.test(s)) ? s : '';
         // 🔤 fontes do livro: o editor escolhe; a página carrega só a que for usada
         const FONTS = {
             classica: { h: "'Cinzel'", b: "'EB Garamond'", fs: 1, q: '' },
@@ -943,14 +950,15 @@
                 cover: safeSrc(str(b.cover).trim()),
                 music: musicKey(b.music) === 'none' ? '' : musicKey(b.music),
                 font: Object.prototype.hasOwnProperty.call(FONTS, b.font) ? b.font : 'classica',
-                chapters: (Array.isArray(b.chapters) ? b.chapters : []).map(c => ({
+                chapters: (Array.isArray(b.chapters) ? b.chapters : []).map((c, oc) => ({
+                    oc,
                     title: str(c && c.title).trim(),
                     ambient: str(c && c.ambient),
                     realm: REALMS.includes(c && c.realm) ? c.realm : '',
                     music: musicKey(c && c.music),
-                    blocks: (Array.isArray(c && c.blocks) ? c.blocks : []).map(x => x && x.type === 'image'
-                        ? { type: 'image', src: safeSrc(str(x.src).trim()), caption: str(x.caption).trim(), size: IMG_SIZES.includes(x.size) ? x.size : 'normal' }
-                        : { type: 'text', text: str(x && x.text) })
+                    blocks: (Array.isArray(c && c.blocks) ? c.blocks : []).map((x, oi) => x && x.type === 'image'
+                        ? { oi, type: 'image', src: safeSrc(str(x.src).trim()), caption: str(x.caption).trim(), size: IMG_SIZES.includes(x.size) ? x.size : 'normal' }
+                        : { oi, type: 'text', text: str(x && x.text) })
                         .filter(x => x.type === 'image' ? x.src : x.text.trim())
                 })).filter(c => c.title || c.blocks.length)
             };
@@ -1011,7 +1019,7 @@
             const fits = () => mp.scrollHeight <= mp.clientHeight + 1;
             const out = [], chStart = [];
             chs.forEach((ch, ci) => {
-                let opening = true, count = 0, first = true;
+                let opening = true, count = 0, first = true, curB = -1;
                 const reset = () => { mp.innerHTML = opening ? openingHTML(ch, ci) : ''; count = 0; };
                 const flush = () => { out.push({ kind: 'text', ch: ci, opening, html: mp.innerHTML }); opening = false; reset(); };
                 chStart[ci] = out.length;
@@ -1021,6 +1029,7 @@
                     while (rest.length) {
                         const p = document.createElement('p');
                         if (c) p.className = c;
+                        p.dataset.b = curB;
                         p.innerHTML = renderUnits(rest);
                         mp.appendChild(p);
                         if (fits()) { count++; return; }
@@ -1042,33 +1051,34 @@
                 };
                 for (let bi = 0; bi < ch.blocks.length; bi++) {
                     const bl = ch.blocks[bi];
+                    curB = bl.oi;
                     if (bl.type === 'image') {
                         const info = imgInfo.get(bl.src);
-                        if (!info) continue;
+                        if (!info) { PV_MISS.add(ch.oc + ':' + bl.oi); continue; }
                         if (bl.size === 'bleed') {
                             // a imagem ocupa a página inteira, de borda a borda
                             if (count || opening) flush();
-                            out.push({ kind: 'bleed', ch: ci, src: bl.src, caption: bl.caption, info });
+                            out.push({ kind: 'bleed', ch: ci, b: bl.oi, src: bl.src, caption: bl.caption, info });
                             continue;
                         }
                         if (bl.size === 'duo') {
                             // duas imagens na mesma página: junta com a próxima imagem marcada como 'duo'
                             if (count || opening) flush();
                             const nx = ch.blocks[bi + 1], ni = nx && nx.type === 'image' && nx.size === 'duo' && imgInfo.get(nx.src);
-                            if (ni) { out.push({ kind: 'duo', ch: ci, items: [{ src: bl.src, caption: bl.caption, info }, { src: nx.src, caption: nx.caption, info: ni }] }); bi++; }
-                            else out.push({ kind: 'plate', ch: ci, src: bl.src, caption: bl.caption, info });
+                            if (ni) { out.push({ kind: 'duo', ch: ci, b: bl.oi, b2: nx.oi, items: [{ src: bl.src, caption: bl.caption, info }, { src: nx.src, caption: nx.caption, info: ni }] }); bi++; }
+                            else out.push({ kind: 'plate', ch: ci, b: bl.oi, src: bl.src, caption: bl.caption, info });
                             continue;
                         }
                         if (bl.size === 'page') {
                             if (count || opening) flush();
-                            out.push({ kind: 'plate', ch: ci, src: bl.src, caption: bl.caption, info });
+                            out.push({ kind: 'plate', ch: ci, b: bl.oi, src: bl.src, caption: bl.caption, info });
                             continue;
                         }
                         if (bl.size === 'spread') {
                             // página dupla: começa sempre numa página da esquerda
                             if (count || opening) flush();
                             if (out.length % 2 === 0) out.push({ kind: 'blank', ch: ci });
-                            out.push({ kind: 'spreadL', ch: ci, src: bl.src, caption: bl.caption, info }, { kind: 'spreadR', ch: ci, src: bl.src, caption: bl.caption, info });
+                            out.push({ kind: 'spreadL', ch: ci, b: bl.oi, src: bl.src, caption: bl.caption, info }, { kind: 'spreadR', ch: ci, b: bl.oi, src: bl.src, caption: bl.caption, info });
                             continue;
                         }
                         const side = bl.size === 'left' || bl.size === 'right';
@@ -1076,6 +1086,7 @@
                         let maxH = H0;
                         const fig = document.createElement('figure');
                         fig.className = 'fig' + (bl.size === 'left' ? ' fl' : bl.size === 'right' ? ' fr' : '');
+                        fig.dataset.b = curB;
                         const draw = () => { fig.innerHTML = figHTML(bl, info, maxH, maxW); };
                         draw();
                         mp.appendChild(fig);
@@ -1091,6 +1102,7 @@
                                 if (!fits()) { maxH = Math.max(60, fitSize(info, maxW, maxH).h - (mp.scrollHeight - mp.clientHeight) - 2); draw(); }
                             }
                         }
+                        if (fitSize(info, maxW, maxH).h < fitSize(info, maxW, H0).h - 4) fig.dataset.sh = '1';
                         count++;
                         continue;
                     }
@@ -1099,6 +1111,7 @@
                         if (/^(\*\s*){3,}$|^[~#=]{3,}$/.test(para)) {
                             const p = document.createElement('p');
                             p.className = 'scene';
+                            p.dataset.b = curB;
                             p.textContent = '❦';
                             mp.appendChild(p);
                             if (!fits()) { p.remove(); flush(); }
@@ -1142,6 +1155,30 @@
             P.push({ kind: 'endpaper' }, { kind: 'back' });
             chapterIdx = chStart.map(c => c + contentStart);
             seq = P.map((p, i) => i).filter(i => !['blank', 'endpaper', 'spreadR'].includes(P[i].kind));
+            if (PREVIEW) postMap();
+        }
+        function postMap() {
+            const m = {};
+            pvIdx.clear();
+            const add = (oc, oi, idx, sh) => {
+                const k = oc + ':' + oi, n = numOf(idx);
+                const e = m[k] || (m[k] = { a: n, z: n });
+                e.a = Math.min(e.a, n); e.z = Math.max(e.z, n);
+                if (sh) e.sh = 1;
+                if (!pvIdx.has(k)) pvIdx.set(k, [idx, idx]); else pvIdx.get(k)[1] = Math.max(pvIdx.get(k)[1], idx);
+            };
+            P.forEach((p, idx) => {
+                if (p.ch === undefined) return;
+                const oc = BOOK.chapters[p.ch].oc;
+                if (!pvIdx.has('c' + oc)) pvIdx.set('c' + oc, [idx, idx]);
+                if (p.kind === 'text') for (const mm of p.html.matchAll(/data-b="(\d+)"( data-sh="1")?/g)) add(oc, +mm[1], idx, !!mm[2]);
+                if (p.b !== undefined) add(oc, p.b, idx);
+                if (p.b2 !== undefined) add(oc, p.b2, idx);
+            });
+            PV_MISS.forEach(k => { m[k] = { miss: 1 }; });
+            const chs = {};
+            BOOK.chapters.forEach((c, i) => { if (chapterIdx[i] !== undefined) chs[c.oc] = numOf(chapterIdx[i]); });
+            parent.postMessage({ type: 'codex-preview-map', map: m, chs, pages: P.filter(p => p.ch !== undefined).length }, location.origin);
         }
 
         // ---------- páginas ----------
@@ -1286,6 +1323,7 @@ function buf(k) {
 let last = 0;
 function frame(ms) {
     requestAnimationFrame(frame);
+    if (window.__cosPause) return;
     if (ms - last < 33) return;
     last = ms;
     const list = document.querySelectorAll('canvas.cos');
@@ -1534,9 +1572,9 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             const fixedNav = links && getComputedStyle(links).position === 'fixed' ? links.offsetHeight + 26 : 0;
             const short = reading && Math.min(window.innerHeight, window.visualViewport ? window.visualViewport.height : 1e9) < 600;
             document.body.classList.toggle('short', short);
-            const used = reading ? (short ? 14 : $('bar').offsetHeight + 40) : $('siteNav').offsetHeight + $('bar').offsetHeight + 74 + fixedNav;
+            const used = PREVIEW ? $('bar').offsetHeight + 24 : reading ? (short ? 14 : $('bar').offsetHeight + 40) : $('siteNav').offsetHeight + $('bar').offsetHeight + 74 + fixedNav;
             const vh = reading && window.visualViewport ? Math.min(window.innerHeight, Math.round(window.visualViewport.height)) : window.innerHeight;
-            const availH = Math.max(reading ? 150 : 340, vh - used); // na tela cheia o livro encolhe para a barra nunca sair da tela (celular deitado)
+            const availH = Math.max(reading || PREVIEW ? 150 : 340, vh - used); // na tela cheia o livro encolhe para a barra nunca sair da tela (celular deitado)
             const newMode = pickMode(availW, availH);
             if (newMode !== mode && !busy) {
                 const idx = idxOfPos();
@@ -2026,7 +2064,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             if (!b) return;
             const key = b.closest('[data-opt]').dataset.opt;
             opts[key] = key === 'sound' ? b.dataset.v === '1' : b.dataset.v;
-            try { localStorage.setItem(OPT_KEY, JSON.stringify(opts)); } catch {}
+            if (!PREVIEW) try { localStorage.setItem(OPT_KEY, JSON.stringify(opts)); } catch {}
             syncOpts();
             if (key === 'sound' && opts.sound) rustle();
             if (key === 'style' || key === 'speed') { toggleOpts(false); go(pos < maxPos() ? 1 : -1); }
@@ -2040,25 +2078,64 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
         syncOpts();
 
         // ---------- abrir ----------
+        async function loadBook(raw) {
+            BOOK = normalizeBook(raw);
+            PV_MISS.clear();
+            await Promise.race([applyFont(BOOK.font), new Promise(r => setTimeout(r, 3500))]);
+            const srcs = new Set();
+            BOOK.chapters.forEach(c => c.blocks.forEach(b => { if (b.type === 'image' && !imgInfo.has(b.src)) srcs.add(b.src); }));
+            await Promise.all([...srcs].map(async s => { const i = await loadImg(s); if (i) imgInfo.set(s, i); }));
+        }
+        function firstShow(start) {
+            mode = pickMode(stage.clientWidth, window.innerHeight - 200);
+            pos = mode === 'spread' ? spreadOf(start) : seqOf(start);
+            const l = $('loading');
+            if (l) l.remove();
+            fit();
+        }
+        function goBlock(at) {
+            if (!at || !P.length) return;
+            const r = pvIdx.get(at.b === undefined ? 'c' + at.c : at.c + ':' + at.b) ?? pvIdx.get('c' + at.c);
+            if (!r) return;
+            const i = r[0] + Math.round(Math.min(1, Math.max(0, at.f || 0)) * (r[1] - r[0]));
+            if (busy) { setTimeout(() => goBlock(at), 300); return; }
+            const np = mode === 'spread' ? spreadOf(i) : seqOf(i);
+            if (np === pos) return;
+            pos = np;
+            fit();
+        }
+        let pvQueue = Promise.resolve();
+        function onPreview(e) {
+            if (e.source !== window.parent || !e.data) return;
+            const d = e.data;
+            if (d.type === 'codex-preview-pause') { window.__cosPause = !!d.on; return; }
+            if (d.type === 'codex-preview-go') { goBlock(d.at); return; }
+            if (d.type !== 'codex-preview') return;
+            pvQueue = pvQueue.then(async () => {
+                const first = !P.length;
+                await loadBook(d.book);
+                if (first) { build(); firstShow(0); } else rebuild();
+                if (d.at) goBlock(d.at);
+            }).catch(() => {});
+        }
         async function init() {
+            if (PREVIEW) {
+                $('loading').textContent = 'Montando a prévia…';
+                window.addEventListener('message', onPreview);
+                parent.postMessage({ type: 'codex-preview-ready' }, location.origin);
+                return;
+            }
+            let raw;
             try {
-                BOOK = normalizeBook(await Codex.loadJSON('./livro.json', {}));
+                raw = await Codex.loadJSON('./livro.json', {});
             } catch {
                 $('loading').textContent = 'Não foi possível abrir o livro. Verifique a conexão e recarregue.';
                 return;
             }
-            await Promise.race([applyFont(BOOK.font), new Promise(r => setTimeout(r, 3500))]);
-            const srcs = new Set();
-            BOOK.chapters.forEach(c => c.blocks.forEach(b => { if (b.type === 'image') srcs.add(b.src); }));
-            await Promise.all([...srcs].map(async s => { const i = await loadImg(s); if (i) imgInfo.set(s, i); }));
+            await loadBook(raw);
             build();
             const m = location.hash.match(/^#p\/(\d+)$/);
-            const start = m ? Math.min(P.length - 1, Number(m[1])) : 0;
-            const availW = stage.clientWidth;
-            mode = pickMode(availW, window.innerHeight - 200);
-            pos = mode === 'spread' ? spreadOf(start) : seqOf(start);
-            $('loading').remove();
-            fit();
+            firstShow(m ? Math.min(P.length - 1, Number(m[1])) : 0);
             book.focus({ preventScroll: true });
         }
         let rt = 0;

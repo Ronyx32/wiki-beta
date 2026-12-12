@@ -1235,13 +1235,28 @@
         .bk-flash { animation: bkFlash 1.6s ease; }
         @keyframes bkFlash { 0%, 35% { box-shadow: 0 0 0 3px rgba(240, 205, 124, 0.95); } 100% { box-shadow: 0 0 0 3px rgba(240, 205, 124, 0); } }
         .bk-org-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; }
+        /* 👁️ prévia do livro: o livro de verdade ao lado (ou por cima, no celular) */
+        :root { --pv-w: min(46vw, 640px); }
+        .bk-pv { position: fixed; z-index: 900; display: flex; flex-direction: column; background: #0b0a1d; }
+        .bk-pv:not(.open) { left: -12000px; top: 0; width: 620px; height: 760px; visibility: hidden; pointer-events: none; }
+        .bk-pv.open { top: 0; right: 0; bottom: 0; width: var(--pv-w); border-left: 1px solid var(--border-strong); box-shadow: -20px 0 50px rgba(0, 0, 0, 0.45); }
+        @media (min-width: 1100px) { body.bk-pv-open:has(#homeBook:not([hidden])) .editor { margin-right: var(--pv-w); } }
+        @media (max-width: 1099px) { .bk-pv.open { left: 0; width: auto; border-left: 0; } body.bk-pv-open:has(#homeBook:not([hidden])) { overflow: hidden; } }
+        .bk-pv-head { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-bottom: 1px solid var(--border); padding-top: max(8px, env(safe-area-inset-top)); }
+        .bk-pv-info { flex: 1; min-width: 0; font-size: 0.8rem; color: var(--text-2); }
+        .bk-pv-body { flex: 1; min-height: 0; position: relative; }
+        .bk-pv-body iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #0b0a1d; }
+        .bk-pg { display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 10px; border-radius: 999px; border: 1px solid rgba(240, 205, 124, 0.35); background: rgba(240, 205, 124, 0.08); color: #f0cd7c; font-size: 0.78rem; cursor: pointer; white-space: nowrap; }
+        .bk-pg:hover { border-color: #f0cd7c; }
+        .bk-pg.warn { border-color: rgba(255, 170, 90, 0.6); color: #ffb070; background: rgba(255, 140, 60, 0.1); }
+        .bk-ch-pg { font-size: 0.78rem; color: #f0cd7c; margin: -2px 0 8px; }
         .bk-org-bar .bk-hint-sm { margin: 0; flex: 1; min-width: 200px; }
         .bk-org .bk-block textarea { min-height: 0; max-height: 5.4em !important; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
         .bk-org .bk-block textarea:focus { max-height: none !important; -webkit-mask-image: none; mask-image: none; }
         .bk-org .bk-amb, .bk-org .bk-mus-ch, .bk-org .bk-meta, .bk-org .bk-ins { display: none; }
         .bk-org .bk-img { grid-template-columns: 56px minmax(0, 1fr); padding: 6px; }
         .bk-org .bk-img img { width: 56px; height: 56px; }
-        @media (max-width: 600px) { .bk-bl-bar { gap: 4px; flex-wrap: nowrap; } .bk-moveto { max-width: 84px; } .bk-grip { padding: 0 8px; gap: 4px; } .bk-grip i { display: none; } .bk-bl-bar .icon-btn { width: 32px; height: 32px; } }
+        @media (max-width: 600px) { .bk-bl-bar { gap: 4px; flex-wrap: wrap; } .bk-pg { order: 9; flex-basis: 100%; height: auto; padding: 2px; border: 0; background: none; } .bk-pg.warn { background: none; } .bk-moveto { max-width: 84px; } .bk-grip { padding: 0 8px; gap: 4px; } .bk-grip i { display: none; } .bk-bl-bar .icon-btn { width: 32px; height: 32px; } }
         .bk-block textarea { min-height: 140px; font: 1.05rem/1.6 Georgia, 'Times New Roman', serif; background: #f3e8cf; color: #2d2117; border-color: rgba(200, 160, 90, 0.6); overflow: hidden; }
         .bk-block textarea::placeholder { color: #8a7458; }
         .bk-bl-tools { display: grid; gap: 6px; }
@@ -1393,8 +1408,9 @@
                     <h2 class="panel-title">Capítulos</h2>
                     <p class="panel-sub">Cada linha do texto vira um parágrafo. Use <b>**negrito**</b>, <i>*itálico*</i> e <b>***</b> sozinho numa linha para uma pausa de cena. Ponha imagens entre os textos e escolha onde ficam: no meio, à esquerda ou à direita com o texto em volta, grande, página inteira (com margem ou de borda a borda) ou página dupla (a imagem ocupa o livro aberto).</p>
                     <div class="bk-org-bar">
+                        <button type="button" class="btn btn-sm" id="bkPvBtn" aria-pressed="false">👁️ Ver prévia</button>
                         <button type="button" class="btn btn-sm" id="bkOrgBtn" aria-pressed="false">🧩 Modo organizar</button>
-                        <p class="bk-hint-sm">Arraste pelo <b>⠿</b> para mover textos e imagens, até para outro capítulo. O modo organizar encolhe os textos para ficar fácil de arrumar.</p>
+                        <p class="bk-hint-sm">Arraste pelo <b>⠿</b> para mover textos e imagens, até para outro capítulo. Cada bloco mostra em que página cai; a prévia mostra o livro como vai ficar, antes de salvar.</p>
                     </div>
                     <div class="bk-chapters" id="bkChapters" aria-live="polite"></div>
                     <button type="button" class="add-btn" data-bk-act="ch-add">＋ Novo capítulo</button>
@@ -6725,6 +6741,7 @@
         const bookJSON = d => JSON.stringify(d);
         let bookDraftTimer = 0;
         function setBookDirty() {
+            pvSchedule();
             bookDirty = bookJSON(bookDraft) !== bookSaved;
             $('#bkSave').disabled = !bookDirty;
             $('#bkUndo').disabled = !bookDirty;
@@ -6840,6 +6857,8 @@
             }).join('') : '<p class="empty-hint">Nenhum capítulo ainda. Comece pelo primeiro: o início de tudo.</p>';
             $$('#bkChapters textarea').forEach(growArea);
             if (focusSel) { const el = $(focusSel); if (el) { el.focus(); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }
+            pvApplyMap();
+            pvSchedule();
         }
 
         $('#homeBook').addEventListener('input', e => {
@@ -6947,6 +6966,7 @@
         $('#homeBook').addEventListener('click', async e => {
             const b = e.target.closest('[data-bk-act]');
             if (!b || !bookDraft) return;
+            if (b.dataset.bkAct === 'pv-go') { pvShow(true, { c: Number(b.dataset.ci), b: Number(b.dataset.bi) }); return; }
             if (b.dataset.bkAct === 'mus-del') {
                 const o = musOwner(b.dataset.mus);
                 o.music = ''; o.musicPending = null;
@@ -7010,6 +7030,101 @@
             drawBookChapters(focus);
             setBookDirty();
         });
+        // 👁️ prévia: abre o livro de verdade (livro.html?preview=1) num quadro e manda o rascunho, com as imagens novas ainda não salvas.
+        // O livro responde em que página caiu cada bloco e se alguma imagem precisou diminuir para caber.
+        let pvFrame = null, pvReady = false, pvTimer = 0, pvMap = null, pvOpen = false;
+        const pvBox = document.createElement('aside');
+        pvBox.className = 'bk-pv';
+        pvBox.setAttribute('aria-label', 'Prévia do livro');
+        pvBox.innerHTML = '<div class="bk-pv-head"><b>👁️ Prévia</b><span class="bk-pv-info" id="bkPvInfo">Montando o livro…</span><button type="button" class="icon-btn" id="bkPvClose" aria-label="Fechar prévia">✕</button></div><div class="bk-pv-body"></div>';
+        $('#homeBook').appendChild(pvBox);
+        function pvBook() {
+            const d = bookDraft, src = b => b.pending ? b.pending.dataUrl : b.src;
+            return {
+                title: d.title.trim() || 'Crônicas do Codex', subtitle: d.subtitle.trim(), author: d.author.trim(),
+                cover: d.coverPending ? d.coverPending.dataUrl : d.cover, font: d.font,
+                chapters: d.chapters.map(c => ({
+                    title: c.title.trim(), ambient: c.ambient, realm: c.realm,
+                    blocks: c.blocks.map(b => b.type === 'image' ? { type: 'image', src: src(b), caption: b.caption.trim(), size: b.size } : { type: 'text', text: b.text })
+                }))
+            };
+        }
+        function pvCurAt() {
+            const a = document.activeElement, el = a && a.closest && a.closest('#bkChapters .bk-block');
+            if (!el) return null;
+            const at = { c: Number(el.dataset.ci), b: Number(el.dataset.bi) };
+            if (a.tagName === 'TEXTAREA' && a.value.length) at.f = a.selectionStart / a.value.length;
+            return at;
+        }
+        function pvEnsure() {
+            if (pvFrame || !bookDraft) return;
+            pvFrame = document.createElement('iframe');
+            pvFrame.title = 'Prévia do livro';
+            pvFrame.src = 'livro.html?preview=1';
+            pvBox.querySelector('.bk-pv-body').appendChild(pvFrame);
+        }
+        const pvPost = msg => { if (pvFrame && pvReady) pvFrame.contentWindow.postMessage(msg, location.origin); };
+        function pvSend() { if (bookDraft) pvPost({ type: 'codex-preview', book: pvBook(), at: pvOpen ? pvCurAt() : null }); }
+        function pvSchedule() {
+            if (!bookDraft) return;
+            pvEnsure();
+            clearTimeout(pvTimer);
+            pvTimer = setTimeout(pvSend, 700);
+        }
+        function pvShow(on, at) {
+            pvOpen = on;
+            pvEnsure();
+            pvBox.classList.toggle('open', on);
+            document.body.classList.toggle('bk-pv-open', on);
+            $('#bkPvBtn').setAttribute('aria-pressed', String(on));
+            $('#bkPvBtn').textContent = on ? '👁️ Fechar prévia' : '👁️ Ver prévia';
+            pvPost({ type: 'codex-preview-pause', on: !on });
+            if (on && at) pvPost({ type: 'codex-preview-go', at });
+            if (on) $('#bkPvClose').focus({ preventScroll: true });
+        }
+        function pvApplyMap() {
+            if (!pvMap) return;
+            $('#bkPvInfo').textContent = pvMap.pages ? `A história ocupa ${pvMap.pages} página${pvMap.pages === 1 ? '' : 's'}. Clique num texto para ver onde ele cai.` : 'O livro ainda está em branco.';
+            $$('#bkChapters .bk-block').forEach(el => {
+                const e = pvMap.map[el.dataset.ci + ':' + el.dataset.bi];
+                let chip = el.querySelector('.bk-pg');
+                if (!e) { if (chip) chip.remove(); return; }
+                if (!chip) {
+                    chip = document.createElement('button');
+                    chip.type = 'button';
+                    chip.className = 'bk-pg';
+                    chip.dataset.bkAct = 'pv-go';
+                    chip.dataset.ci = el.dataset.ci;
+                    chip.dataset.bi = el.dataset.bi;
+                    el.querySelector('.bk-grip').after(chip);
+                }
+                chip.classList.toggle('warn', !!(e.sh || e.miss));
+                chip.textContent = e.miss ? '⚠️ A imagem não carregou' : `📄 ${e.a === e.z ? 'Página ' + e.a : 'Páginas ' + e.a + '–' + e.z}${e.sh ? ' · ⚠️ diminuiu para caber' : ''}`;
+                chip.title = e.miss ? 'Esta imagem não abriu. Tente pôr ela de novo.' : e.sh ? 'Faltou espaço na página, então a imagem ficou menor. Para ela ficar grande, escolha "Página inteira" ou mude o texto de lugar.' : 'Ver esta parte na prévia';
+            });
+            $$('#bkChapters .bk-ch').forEach((el, ci) => {
+                let s = el.querySelector('.bk-ch-pg');
+                const n = pvMap.chs[ci];
+                if (!n) { if (s) s.remove(); return; }
+                if (!s) { s = document.createElement('p'); s.className = 'bk-ch-pg'; el.querySelector('.bk-meta').after(s); }
+                s.textContent = `📖 Começa na página ${n}`;
+            });
+        }
+        window.addEventListener('message', e => {
+            if (!pvFrame || e.source !== pvFrame.contentWindow || !e.data) return;
+            if (e.data.type === 'codex-preview-ready') { pvReady = true; pvSend(); pvPost({ type: 'codex-preview-pause', on: !pvOpen }); }
+            else if (e.data.type === 'codex-preview-map') { pvMap = e.data; pvApplyMap(); }
+        });
+        $('#bkPvBtn').addEventListener('click', () => pvShow(!pvOpen, pvCurAt()));
+        $('#bkPvClose').addEventListener('click', () => { pvShow(false); $('#bkPvBtn').focus({ preventScroll: true }); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && pvOpen && !bkDrag) { pvShow(false); $('#bkPvBtn').focus({ preventScroll: true }); } });
+        // com a prévia aberta, ela acompanha o que você está editando
+        let pvFollowT = 0;
+        const pvFollow = () => { if (!pvOpen) return; clearTimeout(pvFollowT); pvFollowT = setTimeout(() => { const at = pvCurAt(); if (at) pvPost({ type: 'codex-preview-go', at }); }, 250); };
+        $('#bkChapters').addEventListener('focusin', pvFollow);
+        $('#bkChapters').addEventListener('click', pvFollow);
+        $('#bkChapters').addEventListener('keyup', e => { if (e.key.startsWith('Arrow') || e.key === 'PageDown' || e.key === 'PageUp') pvFollow(); });
+
         // ✋ move um bloco para (capítulo, posição) — posição conta antes de tirar o bloco do lugar
         function moveBlock(fc, fb, tc, tb, focusSel) {
             const chs = bookDraft.chapters;
