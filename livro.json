@@ -50,6 +50,12 @@
           "src": "./images/livro-mxklorpu-2.jpg",
           "caption": "",
           "size": "bleed"
+        },
+        {
+          "type": "image",
+          "src": "./images/livro-mxklvpik-1.jpg",
+          "caption": "",
+          "size": "bleed"
         }
       ]
     }
