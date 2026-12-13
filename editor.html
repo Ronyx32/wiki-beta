@@ -847,6 +847,9 @@
         .char-row .rarity-badge { font-size: 0.65rem; padding: 3px 8px; display: inline-block; margin-top: 4px; }
         .char-actions { display: flex; gap: 6px; }
 
+        .notice-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+        .branch-warn { margin: 0 0 14px; }
+        .draft-banner .draft-warn { display: block; flex-basis: 100%; margin-top: 4px; color: #ffb070; font-size: 0.85rem; }
         .draft-banner {
             display: flex;
             flex-wrap: wrap;
@@ -2207,13 +2210,14 @@
         let state = blankCharacter();
         let currentStep = 1;
         let draftTimer = null;
+        let draftBase = ''; // impressão digital do personagem publicado quando começou a editar
 
         function saveDraft() {
             clearTimeout(draftTimer);
             draftTimer = setTimeout(() => {
                 // fotos grandes e músicas não cabem no rascunho do aparelho
                 const skipHd = (k, v) => (k === 'hdDataUrl' || k === 'audioData' ? undefined : v);
-                const ok = store.set(KEYS.draft, JSON.stringify({ state, step: currentStep, savedAt: Date.now() }, skipHd));
+                const ok = store.set(KEYS.draft, JSON.stringify({ state, step: currentStep, savedAt: Date.now(), base: draftBase }, skipHd));
                 if (!ok) {
                     // Sem espaço no aparelho: guarda o rascunho sem as fotos ainda não enviadas
                     const copy = JSON.parse(JSON.stringify(state, skipHd));
@@ -2223,7 +2227,7 @@
                         if (f.image && f.image.kind === 'upload') f.image = { kind: 'none', src: '', dataUrl: '', ext: 'jpg' };
                         f.gallery = (f.gallery || []).filter(g => g.kind !== 'upload');
                     });
-                    store.set(KEYS.draft, JSON.stringify({ state: copy, step: currentStep, savedAt: Date.now() }));
+                    store.set(KEYS.draft, JSON.stringify({ state: copy, step: currentStep, savedAt: Date.now(), base: draftBase }));
                 }
             }, 400);
         }
@@ -3458,6 +3462,27 @@
                 }
             });
             $('#connectPanelReview').hidden = gh.connected;
+            let warn = $('#branchWarn');
+            if (!warn) {
+                warn = document.createElement('div');
+                warn.id = 'branchWarn';
+                warn.setAttribute('role', 'status');
+                $('#homeTabs').before(warn);
+            }
+            const other = gh.connected && gh.branch !== DEFAULT_BRANCH;
+            warn.hidden = !other;
+            if (other) {
+                showNotice(warn, 'error', `⚠️ Este aparelho está mexendo na versão "${gh.branch}" do GitHub, e não no site oficial (${DEFAULT_BRANCH}). Por isso ele mostra coisas diferentes dos outros aparelhos, e o que você salva aqui não aparece no site.`);
+                warn.classList.add('branch-warn');
+                noticeButtons(warn, [['Usar o site oficial', () => {
+                    gh.branch = DEFAULT_BRANCH;
+                    store.set(KEYS.repo, JSON.stringify({ repo: gh.repo, branch: gh.branch, user: gh.user }));
+                    renderConnection();
+                    loadCharacterList();
+                    bookLoaded = false;
+                    if (homeTab === 'book') renderBookHome(true);
+                }, true]]);
+            }
         }
 
         function showNotice(el, type, text) {
@@ -3465,6 +3490,28 @@
             el.textContent = text;
             el.hidden = false;
         }
+        // aviso com botões (ex.: recuperar o rascunho deste aparelho)
+        function noticeButtons(el, buttons) {
+            const row = document.createElement('span');
+            row.className = 'notice-actions';
+            buttons.forEach(([label, fn, primary]) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'btn btn-sm' + (primary ? ' btn-primary' : ' btn-ghost');
+                b.textContent = label;
+                b.addEventListener('click', fn);
+                row.appendChild(b);
+            });
+            el.appendChild(row);
+        }
+        // impressão digital curta de um texto (para saber se a versão publicada mudou)
+        function hashStr(s) {
+            let h = 5381;
+            s = String(s);
+            for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+            return (h >>> 0).toString(36) + '-' + s.length.toString(36);
+        }
+        const fmtWhen = t => { try { return new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
 
         // ========================================
         // 🏠 TELA INICIAL: LISTA DE PERSONAGENS
@@ -3496,6 +3543,7 @@
         }
 
         function renderCharacterList() {
+            checkDraftBanner();
             const list = $('#charList');
             if (!siteCharacters.length) {
                 list.innerHTML = '<li class="empty-hint">Nenhum personagem ainda. Crie o primeiro!</li>';
@@ -3548,8 +3596,10 @@
             window.scrollTo(0, 0);
         }
 
-        function startWizard(newState, step = 1) {
+        function startWizard(newState, step = 1, base) {
             state = newState;
+            if (base !== undefined) draftBase = base;
+            else { const pub = state.id ? siteCharacters.find(c => c.id === state.id) : null; draftBase = pub ? hashStr(JSON.stringify(pub)) : ''; }
             $('#wizardMode').textContent = state.id ? `Editando: ${state.name || 'personagem'}` : 'Novo personagem';
             $('#saveError').hidden = true;
             fillStepOne();
@@ -5811,9 +5861,20 @@
             startWizard(blankCharacter());
         });
 
-        $('#resumeDraft').addEventListener('click', () => {
+        // o personagem do rascunho foi salvo em outro aparelho depois que o rascunho começou?
+        function draftStale(draft) {
+            if (!draft || !draft.state.id || !draft.base) return false;
+            const pub = siteCharacters.find(c => c.id === draft.state.id);
+            return Boolean(pub) && hashStr(JSON.stringify(pub)) !== draft.base;
+        }
+        $('#resumeDraft').addEventListener('click', async () => {
             const draft = readDraft();
-            if (draft) startWizard(Object.assign(blankCharacter(), draft.state), draft.step || 1);
+            if (!draft) return;
+            if (draftStale(draft)) {
+                const ok = await confirmDialog('Esse personagem mudou em outro aparelho', `${draft.state.name || 'Esse personagem'} foi salvo em outro aparelho ou navegador depois que este rascunho começou. Se você continuar e salvar, aquelas mudanças são substituídas pelas deste rascunho. Para pegar a versão nova, descarte o rascunho e abra o personagem de novo na lista.`, 'Continuar o rascunho');
+                if (!ok) return;
+            }
+            startWizard(Object.assign(blankCharacter(), draft.state), draft.step || 1, draft.base || '');
         });
 
         $('#discardDraft').addEventListener('click', async () => {
@@ -5863,6 +5924,11 @@
             const has = Boolean(draft && (draft.state.name || draft.state.id));
             $('#draftBanner').hidden = !has;
             if (has) $('#draftName').textContent = draft.state.name || 'sem nome';
+            let w = $('#draftBanner .draft-warn');
+            if (has && draftStale(draft)) {
+                if (!w) { w = document.createElement('span'); w.className = 'draft-warn'; $('#draftBanner').appendChild(w); }
+                w.textContent = '⚠️ Esse personagem foi salvo em outro aparelho depois deste rascunho. O melhor é descartar e abrir de novo pela lista.';
+            } else if (w) w.remove();
         }
 
         // ========================================
@@ -6789,12 +6855,13 @@
             clearTimeout(bookDraftTimer);
             bookDraftTimer = setTimeout(() => {
                 try {
-                    if (bookDirty) localStorage.setItem(BOOK_DRAFT_KEY, bookJSON(bookDraft));
+                    if (bookDirty) localStorage.setItem(BOOK_DRAFT_KEY, bookJSON(bookDraft).replace(/^\{/, `{"_base":"${hashStr(bookSaved)}","_at":${Date.now()},`));
                     else localStorage.removeItem(BOOK_DRAFT_KEY);
                 } catch {
                     // sem espaço para as imagens novas: guarda só o texto
                     try {
                         const lite = JSON.parse(bookJSON(bookDraft));
+                        lite._base = hashStr(bookSaved); lite._at = Date.now();
                         lite.coverPending = null;
                         lite.chapters.forEach(c => { c.blocks = c.blocks.filter(b => b.type !== 'image' || !b.pending); });
                         localStorage.setItem(BOOK_DRAFT_KEY, JSON.stringify(lite));
@@ -6803,24 +6870,77 @@
             }, 400);
         }
 
+        // lê a versão publicada (do GitHub quando conectado, senão do site)
+        async function fetchBookRaw() {
+            try {
+                return gh.connected ? await readRepoJSON(BOOK_PATH, gh.branch, {}) : await Codex.loadJSON(`./${BOOK_PATH}?t=${Date.now()}`, {});
+            } catch { return null; }
+        }
+        function showOldBookDraft() {
+            let old = null;
+            try { old = JSON.parse(localStorage.getItem(BOOK_DRAFT_KEY + '.antigo') || 'null'); } catch {}
+            if (!old) return;
+            const el = $('#bkNotice');
+            showNotice(el, 'info', `🔄 Abri a versão mais nova do livro (salva em outro aparelho ou navegador). Este aparelho tinha mudanças que não foram salvas${old._at ? ' (de ' + fmtWhen(old._at) + ')' : ''}: elas ficaram guardadas à parte.`);
+            noticeButtons(el, [
+                ['Ver as mudanças deste aparelho', async () => {
+                    const ok = await confirmDialog('Usar as mudanças deste aparelho?', 'O livro volta a ficar como estava neste aparelho. Se você salvar depois, isso substitui o que foi feito nos outros aparelhos. "Desfazer mudanças" volta para a versão mais nova.', 'Usar estas');
+                    if (!ok) return;
+                    bookDraft = makeBookDraft(old);
+                    try { localStorage.removeItem(BOOK_DRAFT_KEY + '.antigo'); } catch {}
+                    $('#bkNotice').hidden = true;
+                    renderBookHome(false);
+                }],
+                ['Apagar', async () => {
+                    const ok = await confirmDialog('Apagar as mudanças antigas deste aparelho?', 'Fica só a versão mais nova do livro, igual em todos os aparelhos.', 'Apagar');
+                    if (!ok) return;
+                    try { localStorage.removeItem(BOOK_DRAFT_KEY + '.antigo'); } catch {}
+                    showNotice(el, 'success', '✅ Pronto: este aparelho está igual aos outros.');
+                }]
+            ]);
+        }
+        // 🔄 voltou para o editor (trocou de app ou de aba): confere se o livro mudou em outro lugar
+        let bookChecking = false;
+        async function syncBook() {
+            if (!bookLoaded || bookChecking || $('#homeScreen').hidden || homeTab !== 'book') return;
+            bookChecking = true;
+            try {
+                const raw = await fetchBookRaw();
+                if (!raw) return;
+                const now = bookJSON(makeBookDraft(raw));
+                if (now === bookSaved) return;
+                if (!bookDirty) {
+                    bookDraft = makeBookDraft(raw);
+                    bookSaved = now;
+                    renderBookHome(false);
+                    showNotice($('#bkNotice'), 'success', '🔄 Atualizei: o livro foi mudado em outro aparelho ou navegador.');
+                } else {
+                    bookSaved = now;
+                    setBookDirty();
+                    showNotice($('#bkNotice'), 'error', '⚠️ O livro foi salvo em outro aparelho enquanto você mexia aqui. Se salvar agora, o que foi feito lá é substituído pelo que está aqui. "Desfazer mudanças" abre a versão de lá.');
+                }
+            } finally { bookChecking = false; }
+        }
         async function renderBookHome(reload) {
             if (!bookLoaded || (reload && !bookDirty)) {
                 $('#bkChapters').innerHTML = '<div class="busy"><span class="spinner" aria-hidden="true"></span>Abrindo o livro…</div>';
-                let raw = {};
-                try {
-                    raw = gh.connected ? await readRepoJSON(BOOK_PATH, gh.branch, {}) : await Codex.loadJSON(`./${BOOK_PATH}?t=${Date.now()}`, {});
-                } catch {}
-                bookDraft = makeBookDraft(raw);
+                const raw = await fetchBookRaw();
+                bookDraft = makeBookDraft(raw || {});
                 bookSaved = bookJSON(bookDraft);
                 bookLoaded = true;
                 let local = null;
                 try { local = JSON.parse(localStorage.getItem(BOOK_DRAFT_KEY) || 'null'); } catch {}
-                if (local && bookJSON(makeBookDraft(local)) !== bookSaved) {
+                if (local && bookJSON(makeBookDraft(local)) !== bookSaved && local._base === hashStr(bookSaved)) {
+                    // o rascunho partiu da versão que está publicada agora: é só continuar
                     bookDraft = makeBookDraft(local);
-                    showNotice($('#bkNotice'), 'info', '📝 Recuperei o que você escreveu e ainda não tinha salvo. Toque em "Desfazer mudanças" para descartar.');
+                    showNotice($('#bkNotice'), 'info', '📝 Recuperei o que você escreveu neste aparelho e ainda não tinha salvo. Toque em "Desfazer mudanças" para descartar.');
+                } else if (local && bookJSON(makeBookDraft(local)) !== bookSaved) {
+                    // 🔄 o livro foi salvo em outro aparelho depois: abre a versão mais nova e guarda o rascunho antigo daqui à parte
+                    try { localStorage.setItem(BOOK_DRAFT_KEY + '.antigo', JSON.stringify(local)); localStorage.removeItem(BOOK_DRAFT_KEY); } catch {}
+                    showOldBookDraft();
                 } else if (!gh.connected) {
                     showNotice($('#bkNotice'), 'info', 'Para salvar, conecte ao GitHub na aba Personagens.');
-                } else $('#bkNotice').hidden = true;
+                } else { $('#bkNotice').hidden = true; showOldBookDraft(); }
             }
             ['title', 'subtitle', 'author', 'font'].forEach(k => { $(`#bk-${k}`).value = bookDraft[k]; });
             previewBookFont();
@@ -7403,6 +7523,15 @@
 
         async function saveBook() {
             if (!gh.connected) { showNotice($('#bkNotice'), 'error', 'Conecte ao GitHub na aba Personagens para salvar.'); return; }
+            {
+                const raw = await fetchBookRaw();
+                const now = raw ? bookJSON(makeBookDraft(raw)) : bookSaved;
+                if (now !== bookSaved) {
+                    const ok = await confirmDialog('O livro mudou em outro aparelho', 'Depois que você abriu o livro aqui, ele foi salvo em outro aparelho ou navegador. Salvar agora substitui aquelas mudanças pelas daqui. Para ver a versão de lá, cancele e toque em "Desfazer mudanças".', 'Salvar mesmo assim');
+                    bookSaved = now;
+                    if (!ok) { setBookDirty(); return; }
+                }
+            }
             const images = [];
             const stamp = Date.now().toString(36);
             let n = 0;
@@ -7473,6 +7602,11 @@
         // ========================================
         // 🚀 INICIAR
         // ========================================
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState !== 'visible' || $('#homeScreen').hidden) return;
+            if (homeTab === 'chars') loadCharacterList();
+            if (homeTab === 'book') syncBook();
+        });
         loadConnection();
         mountConnectPanel($('#connectPanelHome'));
         mountConnectPanel($('#connectPanelReview'));
