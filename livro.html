@@ -227,11 +227,10 @@
         .go-chs button { display: flex; align-items: baseline; gap: 8px; width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--text-2); font: 0.95rem var(--font-body, inherit); text-align: left; cursor: pointer; }
         .go-chs button:hover, .go-chs button:focus-visible { background: var(--surface-2); outline: none; }
         .go-chs button[aria-current="true"] { border-color: rgba(220, 180, 100, 0.55); color: #f3e3bd; }
-        .go-chs .tn { color: #e3bd6c; font-weight: 700; min-width: 2.2em; }
-        .go-chs .tt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .go-chs .tp { color: var(--text-3, #9a93b8); font-size: 0.82rem; white-space: nowrap; }
-        .go-chs .mk { font-size: 0.85rem; }
-        .go-quick { margin-top: 12px; }
+        .go-chs .go-n { color: #e3bd6c; font-weight: 700; min-width: 2.2em; }
+        .go-chs .go-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .go-chs .go-p { color: var(--text-3, #9a93b8); font-size: 0.82rem; white-space: nowrap; }
+                .go-quick { margin-top: 12px; }
         .bk-ribbon { position: absolute; top: -3px; right: 34px; z-index: 30; width: 20px; height: 70px; pointer-events: none; background: linear-gradient(90deg, #7d151b, #b8303a 45%, #8e1a22); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%); filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45)); }
         .slot-left .bk-ribbon { right: auto; left: 34px; }
         .go-resume { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); translate: -50% 0; z-index: 70; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 24px); padding: 10px 12px 10px 16px; border-radius: 18px; background: rgba(18, 16, 40, 0.96); border: 1px solid rgba(220, 180, 100, 0.45); box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55); color: #f0e6cc; font-size: 0.9rem; }
@@ -2232,7 +2231,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             $('goErr').hidden = true;
             const chNow = P[ci] && P[ci].ch;
             $('goChs').innerHTML = BOOK.chapters.map((c, k) => chapterIdx[k] === undefined ? '' :
-                `<li><button type="button" data-ch="${k}" ${k === chNow ? 'aria-current="true"' : ''}><span class="tn">${roman(k + 1)}.</span><span class="tt">${esc(c.title || 'Sem título')}</span><span class="tp">pág. ${numOf(chapterIdx[k])}</span></button></li>`).join('')
+                `<li><button type="button" data-ch="${k}" ${k === chNow ? 'aria-current="true"' : ''}><span class="go-n">${roman(k + 1)}.</span><span class="go-t">${esc(c.title || 'Sem título')}</span><span class="go-p">pág. ${numOf(chapterIdx[k])}</span></button></li>`).join('')
                 || '<li class="toc-empty" style="color:var(--text-2)">Nenhum capítulo ainda.</li>';
             const mi = markIdx(), here = mi >= 0 && cur !== '' && mi === ci;
             const mk = [];
