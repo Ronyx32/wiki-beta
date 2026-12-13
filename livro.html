@@ -526,7 +526,11 @@
             chuva: { icon: '🌧️', name: 'Chuva' }, tempestade: { icon: '⛈️', name: 'Tempestade' }, fogueira: { icon: '🔥', name: 'Fogueira' },
             vento: { icon: '🌬️', name: 'Vento' }, mar: { icon: '🌊', name: 'Mar' }, floresta: { icon: '🌲', name: 'Floresta' },
             noite: { icon: '🌙', name: 'Noite' }, caverna: { icon: '🕳️', name: 'Caverna' }, batalha: { icon: '⚔️', name: 'Batalha' },
-            misterio: { icon: '🌑', name: 'Mistério' }
+            misterio: { icon: '🌑', name: 'Mistério' },
+            conversa: { icon: '🗣️', name: 'Pessoas conversando' }, taverna: { icon: '🍺', name: 'Taverna' }, vila: { icon: '🏘️', name: 'Vila medieval' },
+            castelo: { icon: '🏰', name: 'Salão do castelo' }, lava: { icon: '🌋', name: 'Lava' }, nevasca: { icon: '❄️', name: 'Nevasca' },
+            riacho: { icon: '💧', name: 'Riacho' }, espaco: { icon: '🌌', name: 'Espaço profundo' }, coro: { icon: '🏛️', name: 'Coro celestial' },
+            portal: { icon: '🔮', name: 'Portal / magia' }, coracao: { icon: '💓', name: 'Coração / tensão' }, relogio: { icon: '⏳', name: 'Relógio do tempo' }
         };
         const AMB_VOL = { off: 0, baixo: 0.45, alto: 0.9 };
         // acerto de volume para todas as cenas soarem parecidas
@@ -621,6 +625,62 @@
             s.start(t, rnd(0, 4), dur + 0.1);
             if (big) k.burst(t, { dur: 0.25, type: 'highpass', freq: 1500, gain: 0.25, attack: 0.003 });
         };
+        const pan = v => { const a = ac(); if (!a.createStereoPanner) return gainN(1); const p = a.createStereoPanner(); p.pan.value = v; return p; };
+        // oscilador contínuo ligado num destino qualquer (não passa direto para a saída)
+        const drone = (k, type, f, v, dest) => { const o = k.keep(ac().createOscillator()); o.type = type; o.frequency.value = f; o.connect(gainN(v)).connect(dest); o.start(); return o; };
+        // sino / metal: parciais fora da série harmônica
+        const bell = (k, t, f, { parts = [0.5, 1, 1.19, 1.5, 2, 2.52, 3], dur = 4, gain = 0.03, dest = k.out } = {}) =>
+            parts.forEach((m, i) => k.tone(t, { f0: f * m, dur: dur / (1 + i * 0.35), gain: gain / (1 + i * 0.4), attack: 0.003, dest }));
+        // corda dedilhada (alaúde)
+        const pluck = (k, t, f, g, dest) => {
+            k.tone(t, { f0: f, dur: 1.1, gain: g, type: 'triangle', attack: 0.003, dest });
+            k.tone(t, { f0: f * 2, dur: 0.45, gain: g * 0.35, attack: 0.002, dest });
+            k.tone(t, { f0: f * 3, dur: 0.2, gain: g * 0.15, attack: 0.002, dest });
+        };
+        // lareira / tocha: chiado grave e estalinhos
+        const hearth = (k, g = 1) => {
+            k.loop('brown', filt('lowpass', 380), gainN(0.3 * g));
+            return t => { if (Math.random() < 0.4) k.burst(t + rnd(0, 0.1), { dur: rnd(0.003, 0.015), type: 'highpass', freq: rnd(1500, 5000), gain: rnd(0.04, 0.2) * g }); };
+        };
+        // gente conversando: cada voz é uma serra passando por dois filtros de vogal que trocam a cada sílaba.
+        // Fica abafado de propósito: dá para ouvir que é conversa, mas não dá para entender palavras.
+        const VOWELS = [[800, 1200], [400, 2000], [300, 2300], [500, 900], [350, 700], [650, 1700]];
+        function crowdVoices(k, n, dest, { far = 2600, gain = 0.05 } = {}) {
+            const a = ac(), lp = filt('lowpass', far, 0.5), vs = [];
+            lp.connect(dest);
+            for (let i = 0; i < n; i++) {
+                const base = Math.random() < 0.45 ? rnd(185, 240) : rnd(95, 140);
+                const o = k.keep(a.createOscillator());
+                o.type = 'sawtooth'; o.frequency.value = base; o.start();
+                const f1 = filt('bandpass', 600, 5), f2 = filt('bandpass', 1500, 7), g2 = gainN(0.5), vg = gainN(0), p = pan(rnd(-0.8, 0.8));
+                o.connect(f1).connect(vg);
+                o.connect(f2).connect(g2).connect(vg);
+                chain(vg, gainN(gain * rnd(0.5, 1.1)), p, lp);
+                vs.push({ o, f1, f2, vg, p, base, talk: false, until: rnd(0, 3), next: 0, laugh: 0 });
+            }
+            return t => {
+                for (const v of vs) {
+                    if (t > v.until) {
+                        v.talk = !v.talk;
+                        v.until = t + (v.talk ? rnd(1.2, 4.5) : rnd(0.6, 3.5));
+                        v.next = Math.max(v.next, t);
+                        v.laugh = v.talk && Math.random() < 0.07 ? Math.ceil(rnd(3, 6)) : 0;
+                    }
+                    while (v.talk && v.next < t + 0.1) {
+                        const at = v.next, laugh = v.laugh > 0, d = laugh ? rnd(0.11, 0.15) : rnd(0.09, 0.24);
+                        const [F1, F2] = laugh ? VOWELS[0] : VOWELS[Math.floor(rnd(0, VOWELS.length))];
+                        v.f1.frequency.setTargetAtTime(F1 * rnd(0.9, 1.1), at, 0.02);
+                        v.f2.frequency.setTargetAtTime(F2 * rnd(0.9, 1.1), at, 0.02);
+                        v.o.frequency.setTargetAtTime(v.base * (laugh ? rnd(1.4, 1.6) : rnd(0.85, 1.2)), at, 0.04);
+                        v.vg.gain.setTargetAtTime(laugh ? 1.2 : rnd(0.5, 1), at, 0.015);
+                        v.vg.gain.setTargetAtTime(0, at + d * 0.65, 0.025);
+                        if (!laugh && Math.random() < 0.3) k.burst(at, { dur: 0.035, freq: rnd(2000, 3500), q: 1.5, gain: 0.006, dest: v.p });
+                        if (laugh && --v.laugh === 0) v.until = Math.min(v.until, at + 0.4);
+                        v.next = at + d + (Math.random() < 0.15 ? rnd(0.12, 0.35) : 0.01);
+                    }
+                }
+            };
+        }
         const BUILD = {
             chuva(k, heavy) {
                 const g = gainN(heavy ? 0.55 : 0.4);
@@ -754,6 +814,252 @@
                 k.tick = t => {
                     if (Math.random() < 0.012) { const f = [880, 987.8, 1174.7, 1318.5, 1760][Math.floor(rnd(0, 5))]; k.tone(t, { f0: f, dur: 2.5, gain: 0.02, attack: 0.01, dest: wet }); }
                     if (Math.random() < 0.006) k.burst(t, { kind: 'pink', dur: 3, freq: 400, to: 1200, q: 2, gain: 0.08, attack: 1.2 });
+                };
+            },
+            conversa(k) {
+                const bed = gainN(0.05);
+                k.loop('pink', filt('bandpass', 550, 0.8), bed);
+                k.lfo(bed.gain, 0.09, 0.02);
+                const talk = crowdVoices(k, 6, k.out);
+                k.tick = t => talk(t);
+            },
+            taverna(k) {
+                const room = k.echo(0.07, 0.25, 1800);
+                const bed = gainN(0.05);
+                k.loop('pink', filt('bandpass', 500, 0.7), bed);
+                k.lfo(bed.gain, 0.08, 0.02);
+                const talk = crowdVoices(k, 7, room, { far: 2400 }), fire = hearth(k, 0.6);
+                const lute = gainN(1);
+                chain(lute, filt('lowpass', 2600), room);
+                const scale = [146.8, 164.8, 174.6, 196, 220, 246.9, 261.6, 293.7, 329.6]; // ré dórico
+                let note = 4, nextNote = 0, phrase = 0;
+                k.tick = t => {
+                    talk(t); fire(t);
+                    if (!nextNote) nextNote = t + 2;
+                    while (nextNote < t + 0.15) {
+                        if (phrase <= 0) { phrase = Math.ceil(rnd(6, 14)); nextNote += rnd(1.5, 4); continue; }
+                        note = Math.max(0, Math.min(scale.length - 1, note + Math.round(rnd(-2.4, 2.4))));
+                        pluck(k, nextNote, scale[note], 0.02, lute);
+                        if (Math.random() < 0.25) pluck(k, nextNote, scale[note] / 2, 0.012, lute);
+                        nextNote += [0.3, 0.3, 0.6, 0.15][Math.floor(rnd(0, 4))];
+                        phrase--;
+                    }
+                    if (Math.random() < 0.025) { // copos batendo
+                        const at = t + rnd(0, 0.1), f = rnd(2200, 3400);
+                        [1, 2.32, 4.1].forEach((m, i) => k.tone(at, { f0: f * m, dur: 0.25 / (1 + i), gain: 0.012 / (1 + i), attack: 0.001, dest: room }));
+                        if (Math.random() < 0.5) [1, 2.32].forEach((m, i) => k.tone(at + 0.06, { f0: f * 1.07 * m, dur: 0.2, gain: 0.01 / (1 + i), attack: 0.001, dest: room }));
+                    }
+                    if (Math.random() < 0.02) { // caneca na mesa
+                        const at = t + rnd(0, 0.1);
+                        k.burst(at, { kind: 'brown', type: 'lowpass', freq: 400, dur: 0.12, gain: 0.25, dest: room });
+                        k.tone(at, { f0: 190, f1: 120, dur: 0.12, gain: 0.08, dest: room });
+                    }
+                };
+            },
+            vila(k) {
+                const bed = gainN(0.07);
+                k.loop('pink', filt('bandpass', 600, 0.6), bed);
+                k.lfo(bed.gain, 0.07, 0.025);
+                k.loop('brown', filt('lowpass', 200), gainN(0.12));
+                const talk = crowdVoices(k, 5, k.out, { far: 1900, gain: 0.04 }), far = k.echo(0.38, 0.3, 1600);
+                let horse = null, smith = 0, bellAt = 0;
+                k.tick = t => {
+                    talk(t);
+                    if (!smith) { smith = t + rnd(3, 8); bellAt = t + rnd(12, 25); }
+                    // cavalo passando: chega de um lado e vai embora pelo outro
+                    if (!horse && Math.random() < 0.006) {
+                        const side = Math.random() < 0.5 ? -0.9 : 0.9, p = pan(side), len = rnd(6, 10);
+                        p.connect(k.out);
+                        if (p.pan) { p.pan.setValueAtTime(side, t); p.pan.linearRampToValueAtTime(-side, t + len); }
+                        horse = { t0: t, len, next: t, p };
+                    }
+                    while (horse && horse.next < t + 0.15) {
+                        const x = (horse.next - horse.t0) / horse.len;
+                        if (x >= 1) { const p = horse.p; horse = null; setTimeout(() => { try { p.disconnect(); } catch {} }, 1000); break; }
+                        const v = Math.sin(Math.PI * x) * 0.9 + 0.05;
+                        [0, 0.12].forEach((o, i) => k.burst(horse.next + o, { dur: 0.035, freq: i ? 1700 : 2300, q: 3, gain: 0.12 * v, dest: horse.p }));
+                        k.tone(horse.next, { f0: 420, f1: 260, dur: 0.05, gain: 0.05 * v, dest: horse.p });
+                        horse.next += rnd(0.45, 0.52);
+                    }
+                    // ferreiro batendo na bigorna
+                    if (t > smith) {
+                        const n = Math.ceil(rnd(2, 4)), f = rnd(1100, 1300);
+                        for (let i = 0; i < n; i++) {
+                            bell(k, t + i * 0.45, f, { parts: [1, 2.76, 4.1, 5.4], dur: 0.9, gain: 0.02, dest: far });
+                            k.burst(t + i * 0.45, { dur: 0.02, type: 'highpass', freq: 3000, gain: 0.05, dest: far });
+                        }
+                        smith = t + rnd(6, 16);
+                    }
+                    // sino da igreja ao longe
+                    if (t > bellAt) {
+                        for (let i = 0; i < 3; i++) bell(k, t + i * 2.4, 196, { dur: 6, gain: 0.03, dest: far });
+                        bellAt = t + rnd(45, 90);
+                    }
+                };
+            },
+            castelo(k) {
+                const hall = k.echo(0.19, 0.55, 1800), far = k.echo(0.41, 0.45, 1400);
+                k.loop('brown', filt('lowpass', 150), gainN(0.15));
+                const torch = gainN(0.08);
+                k.loop('pink', filt('bandpass', 350, 0.7), torch);
+                k.lfo(torch.gain, 0.4, 0.03);
+                const talk = crowdVoices(k, 3, far, { far: 1300, gain: 0.03 });
+                let steps = null;
+                k.tick = t => {
+                    talk(t);
+                    if (Math.random() < 0.25) k.burst(t + rnd(0, 0.1), { dur: rnd(0.003, 0.01), type: 'highpass', freq: rnd(1500, 4000), gain: rnd(0.02, 0.08) }); // tocha
+                    // passos de bota (às vezes com armadura) ecoando no salão
+                    if (!steps && Math.random() < 0.008) steps = { n: Math.ceil(rnd(6, 14)), next: t, v: rnd(0.4, 1), armor: Math.random() < 0.5 };
+                    while (steps && steps.next < t + 0.15) {
+                        k.burst(steps.next, { kind: 'brown', type: 'lowpass', freq: 500, dur: 0.07, gain: 0.35 * steps.v, dest: hall });
+                        k.burst(steps.next, { dur: 0.02, freq: 2500, q: 2, gain: 0.04 * steps.v, dest: hall });
+                        if (steps.armor) bell(k, steps.next + 0.02, rnd(900, 1400), { parts: [1, 2.4, 3.9], dur: 0.25, gain: 0.006 * steps.v, dest: hall });
+                        steps.next += rnd(0.55, 0.65);
+                        if (--steps.n <= 0) steps = null;
+                    }
+                    if (Math.random() < 0.003) k.burst(t + 0.05, { kind: 'brown', type: 'lowpass', freq: 250, dur: 0.6, gain: 0.6, dest: hall }); // porta pesada
+                };
+            },
+            lava(k) {
+                const g = gainN(0.6);
+                k.loop('brown', filt('lowpass', 110, 1.2), g);
+                k.lfo(g.gain, 0.11, 0.2);
+                const hiss = gainN(0.02);
+                k.loop('pink', filt('bandpass', 2200, 0.8), hiss);
+                k.tick = t => {
+                    const n = Math.random() < 0.5 ? Math.ceil(rnd(0, 3)) : 0;
+                    for (let i = 0; i < n; i++) { const f = rnd(90, 260); k.tone(t + rnd(0, 0.1), { f0: f, f1: f * rnd(1.6, 2.4), dur: rnd(0.06, 0.16), gain: rnd(0.05, 0.14), attack: 0.01 }); } // bolhas
+                    if (Math.random() < 0.04) k.burst(t, { kind: 'brown', type: 'lowpass', freq: 300, dur: rnd(0.1, 0.25), gain: 0.4 }); // bolha grande estourando
+                    if (Math.random() < 0.15) k.burst(t + rnd(0, 0.1), { dur: rnd(0.003, 0.012), type: 'highpass', freq: rnd(2000, 5000), gain: rnd(0.03, 0.1) }); // rocha estalando
+                    if (Math.random() < 0.01) hiss.gain.setTargetAtTime(rnd(0.01, 0.07), t, 1.2); // jato de vapor
+                };
+            },
+            nevasca(k) {
+                const g = gainN(0.3), bp = filt('bandpass', 700, 0.8);
+                k.loop('white', bp, g);
+                const wg = gainN(0.03), wbp = filt('bandpass', 1500, 18);
+                k.loop('white', wbp, wg);
+                const wg2 = gainN(0.02), wbp2 = filt('bandpass', 2300, 22);
+                k.loop('pink', wbp2, wg2);
+                k.loop('white', filt('highpass', 6000), gainN(0.025)); // neve batendo
+                k.loop('brown', filt('lowpass', 160), gainN(0.25));
+                k.tick = t => {
+                    if (Math.random() < 0.07) { bp.frequency.setTargetAtTime(rnd(400, 1100), t, rnd(0.8, 2)); g.gain.setTargetAtTime(rnd(0.15, 0.55), t, rnd(0.8, 2)); }
+                    if (Math.random() < 0.05) { wbp.frequency.setTargetAtTime(rnd(1000, 2100), t, 1); wg.gain.setTargetAtTime(rnd(0, 0.09), t, 1.2); }
+                    if (Math.random() < 0.04) { wbp2.frequency.setTargetAtTime(rnd(1800, 3000), t, 1); wg2.gain.setTargetAtTime(rnd(0, 0.06), t, 1.4); }
+                    if (Math.random() < 0.008) { // gelo rachando
+                        const at = t + rnd(0, 0.1), n = Math.ceil(rnd(2, 6));
+                        for (let i = 0; i < n; i++) k.burst(at + i * rnd(0.01, 0.05), { dur: rnd(0.004, 0.02), type: 'highpass', freq: rnd(1500, 4000), gain: rnd(0.1, 0.3) });
+                        k.tone(at, { f0: rnd(2500, 3500), f1: rnd(900, 1400), dur: 0.18, gain: 0.02 });
+                    }
+                    if (Math.random() < 0.003) k.tone(t, { f0: rnd(90, 130), f1: rnd(45, 60), dur: 1.8, gain: 0.08, attack: 0.3 }); // gelo gemendo
+                };
+            },
+            riacho(k) {
+                const g = gainN(0.13);
+                k.loop('pink', filt('bandpass', 1400, 0.5), g);
+                k.lfo(g.gain, 0.3, 0.03);
+                k.loop('white', filt('highpass', 3500), gainN(0.025));
+                k.loop('brown', filt('lowpass', 300), gainN(0.1));
+                k.tick = t => {
+                    const n = Math.ceil(rnd(2, 7));
+                    for (let i = 0; i < n; i++) { const f = rnd(350, 1600); k.tone(t + rnd(0, 0.1), { f0: f, f1: f * rnd(1.3, 2), dur: rnd(0.02, 0.07), gain: rnd(0.01, 0.045), attack: 0.003 }); }
+                    if (Math.random() < 0.012) { const base = rnd(2500, 4000); for (let i = 0; i < 3; i++) k.tone(t + i * 0.14, { f0: base, f1: base * 1.3, dur: 0.08, gain: 0.025 }); }
+                };
+            },
+            espaco(k) {
+                const lp = filt('lowpass', 260, 1), g = gainN(1);
+                chain(lp, g, k.out);
+                [[41.2, 'sine', 0.1], [41.5, 'sine', 0.08], [61.8, 'triangle', 0.04], [82.4, 'sine', 0.03], [123.5, 'sine', 0.012]].forEach(([f, ty, v]) => drone(k, ty, f, v, lp));
+                k.lfo(g.gain, 0.06, 0.35); // respira devagar
+                k.lfo(lp.frequency, 0.023, 120);
+                const air = gainN(0.012), abp = filt('bandpass', 1800, 4);
+                k.loop('pink', abp, air);
+                k.lfo(abp.frequency, 0.04, 900);
+                const wet = k.echo(0.6, 0.6, 4000);
+                k.tick = t => {
+                    if (Math.random() < 0.015) { const f = rnd(1500, 3800); k.tone(t, { f0: f, f1: f * rnd(0.98, 1.02), dur: rnd(2, 4), gain: 0.012, attack: 0.8, dest: wet }); }
+                    if (Math.random() < 0.004) k.burst(t, { kind: 'pink', dur: 5, type: 'lowpass', freq: 200, to: 900, gain: 0.08, attack: 2.5 });
+                };
+            },
+            coro(k) {
+                const bus = gainN(1), wet = k.echo(0.33, 0.45, 2500);
+                const f1 = filt('bandpass', 700, 3), f2 = filt('bandpass', 1150, 4), lp = filt('lowpass', 2500);
+                bus.connect(f1).connect(lp);
+                bus.connect(f2).connect(gainN(0.6)).connect(lp);
+                lp.connect(wet);
+                k.lfo(f1.frequency, 0.03, 120); // vogal passa de "a" para "o" devagar
+                k.lfo(bus.gain, 0.05, 0.25);
+                const CH = [[220, 277.2, 329.6, 440], [146.8, 220, 293.7, 370], [164.8, 246.9, 329.6, 415.3], [185, 220, 277.2, 370]];
+                const vs = [];
+                CH[0].forEach(f => [-1, 1].forEach(d => {
+                    const o = drone(k, 'sawtooth', f, 0.012, bus);
+                    o.detune.value = d * rnd(5, 9);
+                    k.lfo(o.frequency, rnd(4.5, 5.5), f * 0.006); // vibrato
+                    vs.push(o);
+                }));
+                let next = 0, ci = 0;
+                k.tick = t => {
+                    if (!next) next = t + rnd(7, 10);
+                    if (t > next) {
+                        ci = (ci + 1 + Math.floor(rnd(0, 2))) % CH.length;
+                        vs.forEach((o, i) => o.frequency.setTargetAtTime(CH[ci][i >> 1], t, 0.8));
+                        next = t + rnd(8, 12);
+                    }
+                    if (Math.random() < 0.012) bell(k, t, [880, 1108.7, 1318.5, 1760][Math.floor(rnd(0, 4))], { parts: [1, 2, 3, 4.2], dur: 3, gain: 0.012, dest: wet });
+                };
+            },
+            portal(k) {
+                const lp = filt('lowpass', 600, 4);
+                lp.connect(k.out);
+                drone(k, 'sawtooth', 73.4, 0.04, lp); drone(k, 'sawtooth', 73.9, 0.04, lp); drone(k, 'sawtooth', 110, 0.025, lp);
+                k.lfo(lp.frequency, 0.09, 420);
+                const sw = gainN(0.05), sbp = filt('bandpass', 900, 3);
+                k.loop('pink', sbp, sw);
+                k.lfo(sbp.frequency, 0.13, 600);
+                const wet = k.echo(0.23, 0.55, 5000);
+                k.tick = t => {
+                    if (Math.random() < 0.03) { // cristais
+                        const base = rnd(2000, 3200), n = Math.ceil(rnd(2, 5));
+                        for (let i = 0; i < n; i++) k.tone(t + i * rnd(0.05, 0.1), { f0: base * [1, 1.25, 1.5, 2][Math.floor(rnd(0, 4))], dur: rnd(0.4, 0.9), gain: 0.012, attack: 0.002, dest: wet });
+                    }
+                    if (Math.random() < 0.006) k.burst(t, { kind: 'pink', dur: 2.5, freq: 300, to: 3500, q: 3, gain: 0.12, attack: 1.5 });
+                };
+            },
+            coracao(k) {
+                const lp = filt('lowpass', 300);
+                lp.connect(k.out);
+                drone(k, 'sine', 49, 0.05, k.out); drone(k, 'sine', 51.9, 0.04, k.out);
+                const hi = gainN(0.004), hbp = filt('bandpass', 1100, 10);
+                k.loop('pink', hbp, hi);
+                k.lfo(hi.gain, 0.05, 0.003);
+                let next = 0, bpm = 62;
+                k.tick = t => {
+                    if (!next) next = t + 0.3;
+                    while (next < t + 0.2) {
+                        k.tone(next, { f0: 70, f1: 38, dur: 0.18, gain: 0.7, attack: 0.008, dest: lp });
+                        k.tone(next, { f0: 140, f1: 76, dur: 0.12, gain: 0.2, attack: 0.008, dest: lp });
+                        k.burst(next, { kind: 'brown', type: 'lowpass', freq: 120, dur: 0.12, gain: 0.5, dest: lp });
+                        k.tone(next + 0.28, { f0: 60, f1: 34, dur: 0.15, gain: 0.45, attack: 0.008, dest: lp });
+                        k.tone(next + 0.28, { f0: 120, f1: 68, dur: 0.1, gain: 0.13, attack: 0.008, dest: lp });
+                        bpm = Math.max(55, Math.min(84, bpm + rnd(-1.5, 1.8)));
+                        next += 60 / bpm;
+                    }
+                };
+            },
+            relogio(k) {
+                const room = k.echo(0.31, 0.35, 3000);
+                drone(k, 'sine', 55, 0.025, k.out);
+                let next = 0, tock = false, bellNext = 0;
+                k.tick = t => {
+                    if (!next) { next = t + 0.2; bellNext = t + rnd(15, 25); }
+                    while (next < t + 0.2) {
+                        k.burst(next, { dur: 0.018, freq: tock ? 2300 : 3000, q: 5, gain: 0.3, dest: room });
+                        k.tone(next, { f0: tock ? 1250 : 1600, dur: 0.035, gain: 0.04, attack: 0.001, dest: room });
+                        tock = !tock;
+                        next += 1;
+                    }
+                    if (t > bellNext) { bell(k, t, 110, { dur: 7, gain: 0.05, dest: room }); bellNext = t + rnd(30, 50); }
                 };
             }
         };
