@@ -2329,6 +2329,24 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
         }
         // 🔄 aba que ficou aberta (no celular o navegador guarda a página como estava): ao voltar para ela,
         // confere se o livro foi salvo de novo e troca pela versão mais nova, sem perder a página onde estava
+        // 🖼️ rede de segurança: se uma imagem do livro não abrir na página (ex.: o celular guardou um "não existe" de logo
+        // depois de salvar), busca de novo por outro endereço; dando certo, o livro inteiro passa a usar esse endereço
+        document.addEventListener('error', e => {
+            const im = e.target;
+            if (!(im instanceof HTMLImageElement) || im.dataset.r) return;
+            const src = im.getAttribute('src') || '';
+            if (!/^(\.\/)?images\//.test(src)) return;
+            im.dataset.r = '1';
+            const alt = src.replace(/[?#].*$/, '') + '?r=' + Date.now().toString(36);
+            im.addEventListener('load', () => {
+                if (imgInfo.has(src)) imgInfo.set(alt, imgInfo.get(src));
+                const fix = o => { if (o && o.src === src) o.src = alt; };
+                if (BOOK) { if (BOOK.cover === src) BOOK.cover = alt; BOOK.chapters.forEach(c => c.blocks.forEach(fix)); }
+                P.forEach(q => { fix(q); if (q.items) q.items.forEach(fix); });
+                document.querySelectorAll('img').forEach(o => { if (o !== im && o.getAttribute('src') === src) { o.dataset.r = '1'; o.setAttribute('src', alt); } });
+            }, { once: true });
+            im.setAttribute('src', alt);
+        }, true);
         let bookRaw = '', checking = false, lastCheck = 0;
         async function checkUpdate(force) {
             if (PREVIEW || checking || !P.length || document.hidden) return;
