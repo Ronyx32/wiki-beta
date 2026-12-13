@@ -211,6 +211,34 @@
         .bk-opts { overflow-y: auto; overscroll-behavior: contain; }
         .bk-opts.down { bottom: auto; top: calc(100% + 12px); }
         .bk-opts[hidden] { display: none; }
+        /* 📖 ir para: página, capítulo e marcador */
+        button.bk-info { font: inherit; font-size: 0.9rem; color: var(--text-2); background: none; border: 1px solid transparent; border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+        button.bk-info::after { content: ' ▾'; opacity: 0.7; }
+        button.bk-info:hover, button.bk-info:focus-visible, button.bk-info[aria-expanded="true"] { border-color: rgba(220, 180, 100, 0.55); color: #f3e3bd; outline: none; }
+        .go-row { display: flex; align-items: center; gap: 8px; color: var(--text-2); }
+        .go-row input { width: 84px; min-height: 44px; padding: 6px 10px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--surface-2); color: #f3e3bd; font: 700 1.05rem var(--font-display); text-align: center; }
+        .go-row input:focus { outline: 2px solid #e3bd6c; outline-offset: 1px; }
+        .go-btn { min-height: 44px; padding: 6px 18px; border-radius: 12px; border: 1px solid #f3d58a; background: linear-gradient(180deg, #f3d58a, #c9963f); color: #1b1206; font: 700 0.9rem var(--font-display); cursor: pointer; }
+        .go-btn.soft { background: var(--surface-2); color: var(--text-2); border-color: var(--border-strong); }
+        .go-err { margin: 6px 0 0; color: #f0a37c; font-size: 0.82rem; }
+        .go-mark { display: flex; flex-wrap: wrap; gap: 6px; }
+        .go-mark .go-btn { flex: 1 1 auto; }
+        .go-chs { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+        .go-chs button { display: flex; align-items: baseline; gap: 8px; width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--text-2); font: 0.95rem var(--font-body, inherit); text-align: left; cursor: pointer; }
+        .go-chs button:hover, .go-chs button:focus-visible { background: var(--surface-2); outline: none; }
+        .go-chs button[aria-current="true"] { border-color: rgba(220, 180, 100, 0.55); color: #f3e3bd; }
+        .go-chs .tn { color: #e3bd6c; font-weight: 700; min-width: 2.2em; }
+        .go-chs .tt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .go-chs .tp { color: var(--text-3, #9a93b8); font-size: 0.82rem; white-space: nowrap; }
+        .go-chs .mk { font-size: 0.85rem; }
+        .go-quick { margin-top: 12px; }
+        .bk-ribbon { position: absolute; top: -3px; right: 34px; z-index: 30; width: 20px; height: 70px; pointer-events: none; background: linear-gradient(90deg, #7d151b, #b8303a 45%, #8e1a22); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%); filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45)); }
+        .slot-left .bk-ribbon { right: auto; left: 34px; }
+        .go-resume { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); translate: -50% 0; z-index: 70; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 24px); padding: 10px 12px 10px 16px; border-radius: 18px; background: rgba(18, 16, 40, 0.96); border: 1px solid rgba(220, 180, 100, 0.45); box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55); color: #f0e6cc; font-size: 0.9rem; }
+        .go-resume b { color: #f3d58a; }
+        .go-resume .go-btn { min-height: 40px; }
+        .go-resume .x { min-width: 40px; min-height: 40px; border: 0; border-radius: 12px; background: none; color: var(--text-2); font-size: 1rem; cursor: pointer; }
+        body.preview .go-resume { display: none !important; }
         .rot-tip { position: fixed; left: 50%; top: 16px; translate: -50% -20px; z-index: 60; max-width: calc(100vw - 32px); padding: 9px 16px; border-radius: 999px; background: rgba(18, 16, 40, 0.95); color: #f3e3bd; border: 1px solid rgba(220, 180, 100, 0.4); font-size: 0.9rem; text-align: center; opacity: 0; pointer-events: none; transition: opacity 0.3s, translate 0.3s; }
         .rot-tip.on { opacity: 1; translate: -50% 0; }
         .bk-opt-title { margin: 10px 0 6px; font: 700 0.78rem var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; color: #e3bd6c; }
@@ -368,12 +396,30 @@
         </div>
         <div class="book-bar" id="bar" role="toolbar" aria-label="Controles do livro">
             <button type="button" class="bk-btn bk-arrow" id="prevBtn" aria-label="Página anterior">‹</button>
-            <button type="button" class="bk-btn" id="tocBtn"><span aria-hidden="true">☰</span><span class="bk-wide-text">&nbsp;Sumário</span></button>
-            <span class="bk-info" id="pageInfo" aria-live="polite"></span>
+            <button type="button" class="bk-btn" id="tocBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="goPanel" aria-label="Ir para: sumário, capítulos e páginas"><span aria-hidden="true">☰</span><span class="bk-wide-text">&nbsp;Sumário</span></button>
+            <button type="button" class="bk-info" id="pageInfo" aria-live="polite" aria-haspopup="dialog" aria-expanded="false" aria-controls="goPanel" title="Escolher página ou capítulo"></button>
             <button type="button" class="bk-btn" id="optsBtn" aria-expanded="false" aria-controls="opts" aria-label="Opções da virada de página">⚙️</button>
             <button type="button" class="bk-btn" id="fsBtn" aria-pressed="false" aria-label="Ler em tela cheia" title="Ler em tela cheia (F)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="fs-in" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="fs-out" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
             <a class="bk-btn" href="editor.html#livro" title="Escrever no livro" aria-label="Escrever no livro">✒️</a>
             <button type="button" class="bk-btn bk-arrow" id="nextBtn" aria-label="Próxima página">›</button>
+            <div class="bk-opts go-panel" id="goPanel" role="dialog" aria-label="Ir para" hidden>
+                <p class="bk-opt-title">📖 Ir para a página</p>
+                <form class="go-row" id="goForm" novalidate>
+                    <input type="number" id="goNum" inputmode="numeric" min="1" step="1" aria-label="Número da página" enterkeyhint="go">
+                    <span id="goOf"></span>
+                    <button type="submit" class="go-btn">Ir</button>
+                </form>
+                <p class="go-err" id="goErr" role="alert" hidden></p>
+                <p class="bk-opt-title">🔖 Marcador</p>
+                <div class="go-mark" id="goMark"></div>
+                <p class="bk-opt-title">Capítulos</p>
+                <ol class="go-chs" id="goChs"></ol>
+                <div class="bk-seg go-quick">
+                    <button type="button" data-jump="cover">Capa</button>
+                    <button type="button" data-jump="toc">☰ Sumário</button>
+                    <button type="button" data-jump="end">Fim</button>
+                </div>
+            </div>
             <div class="bk-opts" id="opts" role="group" aria-label="Opções do livro" hidden>
                 <p class="bk-opt-title">Virada da página</p>
                 <div class="bk-seg" data-opt="style">
@@ -1582,7 +1628,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
         }
         let lastPos = -1;
         function updateUI() {
-            if (pos !== lastPos) { lastPos = pos; if (stage.scrollTop || stage.scrollLeft) stage.scrollTo(0, 0); } // virou: começa no topo da página nova
+            if (pos !== lastPos) { if (lastPos >= 0) hideResume(); lastPos = pos; if (stage.scrollTop || stage.scrollLeft) stage.scrollTo(0, 0); } // virou: começa no topo da página nova
             const max = maxPos();
             $('prevBtn').disabled = pos <= 0;
             $('nextBtn').disabled = pos >= max;
@@ -1603,6 +1649,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             if (am) txt += ' · ' + AMB[am].icon;
             if (curMusic()) txt += ' · 🎵';
             $('pageInfo').textContent = txt;
+            drawRibbon();
             $('pageInfo').title = am ? 'Som ambiente: ' + AMB[am].name : '';
             setAmbient();
             setMusic();
@@ -1721,6 +1768,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             scaleBox.style.marginTop = !reading && !(ox || oy) && mode === 'spread' && base === availW / w && spare > 60 ? Math.round(Math.min(spare * 0.45, 170)) + 'px' : '';
             if (!busy) render();
             placeOpts();
+            placeOpts($('goPanel'));
         }
 
         // ---------- a folha: 10 tiras encadeadas que curvam ao virar ----------
@@ -2130,7 +2178,129 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
         });
         $('prevBtn').addEventListener('click', () => go(-1));
         $('nextBtn').addEventListener('click', () => go(1));
-        $('tocBtn').addEventListener('click', () => jumpIdx(3));
+        // ---------- 📖 ir para: página, capítulo, marcador ----------
+        const MARK_KEY = 'codex.livro.marca';
+        const isNumbered = i => i >= contentStart && P[i] && !['blank', 'endpaper', 'back', 'fin'].includes(P[i].kind);
+        const lastNum = () => { const f = P.findIndex(q => q.kind === 'fin'); return f > contentStart ? numOf(f - 1) : 0; };
+        const chEnd = c => c + 1 < chapterIdx.length ? chapterIdx[c + 1] : P.findIndex(q => q.kind === 'fin');
+        // a página que a pessoa está lendo (com duas abertas, a da esquerda)
+        function curIdx() {
+            if (mode === 'spread') { const l = leftOf(pos), r = rightOf(pos); return isNumbered(l) ? l : isNumbered(r) ? r : idxOfPos(); }
+            return seq[pos];
+        }
+        function readMark() {
+            try { const m = JSON.parse(localStorage.getItem(MARK_KEY) || 'null'); return m && typeof m.n === 'number' ? m : null; } catch { return null; }
+        }
+        // o marcador guarda o capítulo e a página dentro dele: se o livro mudar, ele continua no mesmo trecho
+        function markIdx(m = readMark()) {
+            if (!m || !P.length) return -1;
+            let i;
+            if (typeof m.c === 'number' && chapterIdx[m.c] !== undefined) { const st = chapterIdx[m.c], e = chEnd(m.c); i = Math.max(st, Math.min(e - 1, st + (m.off | 0))); }
+            else i = contentStart + m.n - 1;
+            const L = lastNum();
+            if (!L) return -1;
+            return Math.max(contentStart, Math.min(contentStart + L - 1, i));
+        }
+        function setMark(idx) {
+            if (PREVIEW) return;
+            if (idx < 0) { try { localStorage.removeItem(MARK_KEY); } catch {} }
+            else {
+                const ch = P[idx] && P[idx].ch;
+                const m = { n: numOf(idx), at: Date.now() };
+                if (ch !== undefined) { m.c = ch; m.off = idx - chapterIdx[ch]; }
+                try { localStorage.setItem(MARK_KEY, JSON.stringify(m)); } catch {}
+            }
+            drawRibbon();
+            if (!$('goPanel').hidden) drawGo();
+        }
+        function chName(ci) { const c = BOOK && BOOK.chapters[ci]; return c ? `Cap. ${roman(ci + 1)}${c.title ? ' · ' + c.title : ''}` : ''; }
+        function drawRibbon() {
+            document.querySelectorAll('.bk-ribbon').forEach(r => r.remove());
+            const mi = markIdx();
+            if (mi < 0 || PREVIEW) return;
+            const add = slot => slot.insertAdjacentHTML('beforeend', '<span class="bk-ribbon" aria-hidden="true"></span>');
+            if (mode === 'spread') { if (leftOf(pos) === mi) add(slotL); if (rightOf(pos) === mi) add(slotR); }
+            else if (seq[pos] === mi) add(slotR);
+        }
+        function drawGo() {
+            const L = lastNum(), ci = curIdx();
+            const cur = isNumbered(ci) ? numOf(ci) : '';
+            const inp = $('goNum');
+            inp.max = String(Math.max(1, L));
+            inp.placeholder = cur ? String(cur) : '1';
+            $('goOf').textContent = L ? `de ${L}` : 'sem páginas ainda';
+            $('goErr').hidden = true;
+            const chNow = P[ci] && P[ci].ch;
+            $('goChs').innerHTML = BOOK.chapters.map((c, k) => chapterIdx[k] === undefined ? '' :
+                `<li><button type="button" data-ch="${k}" ${k === chNow ? 'aria-current="true"' : ''}><span class="tn">${roman(k + 1)}.</span><span class="tt">${esc(c.title || 'Sem título')}</span><span class="tp">pág. ${numOf(chapterIdx[k])}</span></button></li>`).join('')
+                || '<li class="toc-empty" style="color:var(--text-2)">Nenhum capítulo ainda.</li>';
+            const mi = markIdx(), here = mi >= 0 && cur !== '' && mi === ci;
+            const mk = [];
+            if (mi >= 0 && !here) mk.push(`<button type="button" class="go-btn" data-mark="go">🔖 Ir para o marcador · pág. ${numOf(mi)}</button>`);
+            if (cur !== '') mk.push(here
+                ? `<button type="button" class="go-btn soft" data-mark="del">🔖 Página ${cur} marcada · tirar</button>`
+                : `<button type="button" class="go-btn soft" data-mark="set">🔖 Marcar a página ${cur}</button>`);
+            if (!mk.length) mk.push('<span style="color:var(--text-2);font-size:0.85rem">Abra uma página do livro para marcar.</span>');
+            $('goMark').innerHTML = mk.join('');
+        }
+        function toggleGo(open) {
+            const box = $('goPanel');
+            open = open === undefined ? box.hidden : open;
+            if (open && !P.length) return;
+            if (open) { toggleOpts(false); drawGo(); }
+            box.hidden = !open;
+            ['tocBtn', 'pageInfo'].forEach(id => $(id).setAttribute('aria-expanded', String(open)));
+            if (open) placeOpts(box);
+        }
+        function goTo(idx) { toggleGo(false); hideResume(); jumpIdx(idx); }
+        $('tocBtn').addEventListener('click', e => { e.stopPropagation(); toggleGo(); });
+        $('pageInfo').addEventListener('click', e => { e.stopPropagation(); toggleGo(); });
+        $('goPanel').addEventListener('click', e => {
+            e.stopPropagation();
+            const ch = e.target.closest('[data-ch]');
+            if (ch) { goTo(chapterIdx[Number(ch.dataset.ch)]); return; }
+            const j = e.target.closest('[data-jump]');
+            if (j) { const k = j.dataset.jump; goTo(k === 'cover' ? 0 : k === 'toc' ? 3 : Math.max(0, P.findIndex(q => q.kind === 'fin'))); return; }
+            const m = e.target.closest('[data-mark]');
+            if (m) {
+                const a = m.dataset.mark;
+                if (a === 'go') goTo(markIdx());
+                else if (a === 'set') { setMark(curIdx()); showTip(`🔖 Página ${numOf(curIdx())} marcada. Quando voltar, o livro oferece continuar daqui.`); }
+                else setMark(-1);
+            }
+        });
+        $('goForm').addEventListener('submit', e => {
+            e.preventDefault();
+            const L = lastNum(), raw = $('goNum').value.trim(), n = Number(raw);
+            const err = t => { $('goErr').textContent = t; $('goErr').hidden = false; $('goNum').focus(); };
+            if (!L) return err('O livro ainda não tem páginas.');
+            if (!raw || !Number.isInteger(n)) return err(`Digite um número de 1 a ${L}.`);
+            if (n < 1 || n > L) return err(`O livro tem ${L} páginas: digite de 1 a ${L}.`);
+            $('goNum').value = '';
+            $('goNum').blur();
+            goTo(contentStart + n - 1);
+        });
+        document.addEventListener('click', () => { if (!$('goPanel').hidden) toggleGo(false); });
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape' && !$('goPanel').hidden) { toggleGo(false); $('tocBtn').focus(); return; }
+            // atalho: G abre o "ir para"
+            if ((e.key === 'g' || e.key === 'G') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest('input, textarea, select, [contenteditable]')) { e.preventDefault(); toggleGo(true); setTimeout(() => $('goNum').focus(), 30); }
+        });
+        // ao abrir o livro de novo: oferece continuar do marcador
+        function hideResume() { const r = $('goResume'); if (r) r.remove(); }
+        function offerResume() {
+            if (PREVIEW) return;
+            const m = readMark(), mi = markIdx(m);
+            if (mi < 0 || mi === curIdx()) return;
+            const ch = P[mi] && P[mi].ch;
+            const box = document.createElement('div');
+            box.className = 'go-resume'; box.id = 'goResume'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Continuar a leitura');
+            box.innerHTML = `<span>🔖 Continuar da <b>página ${numOf(mi)}</b>${ch !== undefined ? ' · ' + esc(chName(ch)) : ''}?</span><button type="button" class="go-btn">Continuar</button><button type="button" class="x" aria-label="Não, ficar aqui">✕</button>`;
+            box.querySelector('.go-btn').addEventListener('click', () => goTo(markIdx()));
+            box.querySelector('.x').addEventListener('click', hideResume);
+            document.body.appendChild(box);
+            setTimeout(hideResume, 15000);
+        }
         let hinted = false;
         function hideHint() { if (!hinted) { hinted = true; $('hint').style.opacity = 0; } }
 
@@ -2169,13 +2339,13 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
         function toggleOpts(open) {
             const box = $('opts');
             open = open === undefined ? box.hidden : open;
+            if (open && !$('goPanel').hidden) toggleGo(false);
             box.hidden = !open;
             $('optsBtn').setAttribute('aria-expanded', String(open));
             if (open) placeOpts();
         }
         // o menu abre para o lado com mais espaço e nunca sai da tela (com duas páginas no celular a barra sobe)
-        function placeOpts() {
-            const box = $('opts');
+        function placeOpts(box = $('opts')) {
             if (box.hidden) return;
             box.classList.remove('down'); box.style.maxHeight = '';
             const r = $('bar').getBoundingClientRect();
@@ -2325,6 +2495,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             build();
             const m = location.hash.match(/^#p\/(\d+)$/);
             firstShow(m ? Math.min(P.length - 1, Number(m[1])) : 0);
+            if (!m) offerResume();
             book.focus({ preventScroll: true });
         }
         // 🔄 aba que ficou aberta (no celular o navegador guarda a página como estava): ao voltar para ela,
