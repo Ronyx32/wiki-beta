@@ -85,6 +85,19 @@
         .ch-num { font: 600 12px var(--bk-h); letter-spacing: 0.38em; color: #8a5a2b; text-transform: uppercase; }
         .ch-title { font: 700 28px/1.15 var(--bk-h); color: #2a1a0f; margin: 12px 0 10px; overflow-wrap: anywhere; }
         .ch-orn { color: #8a5a2b; font-size: 17px; letter-spacing: 0.5em; }
+        /* 🖼️ capa do capítulo: página inteira antes do texto (com imagem ou decorada) */
+        .pg-chcover { text-align: center; }
+        .chc-frame { position: absolute; inset: 30px; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 20px; border: 1px solid rgba(138, 90, 43, 0.5); outline: 1px solid rgba(138, 90, 43, 0.22); outline-offset: 6px; }
+        .chc-frame .ch-title, .chc-over .ch-title { font-size: 30px; margin: 8px 0 10px; }
+        .ch-orn.chc-big { font: 700 96px/1 var(--bk-h); letter-spacing: 0; margin: 14px 0 4px; }
+        .chc-over { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; padding: 96px 26px 36px; background: linear-gradient(transparent, rgba(243, 232, 207, 0.95) 42%); }
+        .rm-vulcao .chc-over, .rm-raio .chc-over { background: linear-gradient(transparent, rgba(20, 12, 20, 0.9) 42%); }
+        .rm-cos:not(.rm-lt) .chc-over { background: linear-gradient(transparent, rgba(8, 6, 18, 0.88) 42%); }
+        .rm-vulcao .chc-frame { border-color: rgba(255, 179, 92, 0.55); outline-color: rgba(255, 179, 92, 0.22); }
+        .rm-raio .chc-frame { border-color: rgba(242, 228, 92, 0.55); outline-color: rgba(242, 228, 92, 0.22); }
+        .rm-gelo .chc-frame { border-color: rgba(31, 93, 135, 0.5); outline-color: rgba(31, 93, 135, 0.2); }
+        .rm-natureza .chc-frame { border-color: rgba(63, 100, 32, 0.5); outline-color: rgba(63, 100, 32, 0.2); }
+        .rm-cos .chc-frame { border-color: var(--rm-acc); outline-color: var(--rm-head); opacity: 1; }
         figure.fig { margin: 12px 0 14px; text-align: center; }
         /* 🖨️ imagens impressas no papel: a tinta se mistura com a cor e a textura da folha, e as bordas se desfazem */
         .ink { position: relative; display: block; width: fit-content; margin: 0 auto; mix-blend-mode: multiply; -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent), linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent), linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent); mask-composite: intersect; }
@@ -1313,6 +1326,8 @@
                 chapters: (Array.isArray(b.chapters) ? b.chapters : []).map((c, oc) => ({
                     oc,
                     manual: !!(c && c.manual),
+                    coverPage: !!(c && c.coverPage),
+                    coverImg: c && c.coverPage ? safeSrc(str(c.coverImg).trim()) : '',
                     title: str(c && c.title).trim(),
                     ambient: str(c && c.ambient),
                     realm: REALMS.includes(c && c.realm) ? c.realm : '',
@@ -1379,12 +1394,20 @@
             const mp = $('measure').querySelector('.pg-body');
             const fits = () => mp.scrollHeight <= mp.clientHeight + 1;
             const out = [], chStart = [];
+            // 🖼️ capa do capítulo: uma página inteira na folha da esquerda, de frente para o começo do texto
+            const chCover = (ch, ci) => {
+                if (!ch.coverPage) return undefined;
+                if (out.length % 2 === 0) out.push({ kind: 'blank', ch: ci > 0 ? ci - 1 : undefined });
+                const info = ch.coverImg ? imgInfo.get(ch.coverImg) : null;
+                out.push({ kind: 'chcover', ch: ci, src: info ? ch.coverImg : '', info });
+                return out.length - 1;
+            };
             chs.forEach((ch, ci) => {
                 if (ch.manual) { manualChapter(ch, ci); return; }
                 let opening = true, count = 0, first = true, curB = -1;
                 const reset = () => { mp.innerHTML = opening ? openingHTML(ch, ci) : ''; count = 0; };
                 const flush = () => { out.push({ kind: 'text', ch: ci, opening, html: mp.innerHTML }); opening = false; reset(); };
-                chStart[ci] = out.length;
+                chStart[ci] = chCover(ch, ci) ?? out.length;
                 reset();
                 const placePara = (units, cls) => {
                     let rest = units, c = cls;
@@ -1492,7 +1515,7 @@
             // 📄 páginas montadas à mão: o que estiver entre duas quebras fica numa página só.
             // Se não couber (texto demais ou letra maior nas opções), as imagens diminuem um pouco e depois a página inteira encolhe para caber.
             function manualChapter(ch, ci) {
-                chStart[ci] = out.length;
+                chStart[ci] = chCover(ch, ci) ?? out.length;
                 const segs = [[]];
                 ch.blocks.forEach(bl => { if (bl.type === 'break') segs.push([]); else segs[segs.length - 1].push(bl); });
                 while (segs.length > 1 && !segs[segs.length - 1].length) segs.pop();
@@ -1855,6 +1878,11 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
                 case 'text': {
                     const head = p.opening ? '' : esc(idx % 2 ? BOOK.title : (BOOK.chapters[p.ch].title || BOOK.title));
                     return `<div class="${cls} pg-text"><div class="pg-head">${head}</div><div class="pg-body">${p.html}</div>${foot}</div>`;
+                }
+                case 'chcover': {
+                    const c = BOOK.chapters[p.ch], n = roman(p.ch + 1), t = esc(c.title || 'Sem título');
+                    if (p.src) return `<div class="${cls} pg-bleed chc-img"><img src="${esc(p.src)}" alt=""><div class="chc-over"><div class="ch-num">Capítulo ${n}</div><h2 class="ch-title">${t}</h2><div class="ch-orn">❦</div></div></div>`;
+                    return `<div class="${cls}"><div class="chc-frame"><div class="ch-num">Capítulo</div><div class="ch-orn chc-big">${n}</div><h2 class="ch-title">${t}</h2><div class="ch-orn">❦</div></div></div>`;
                 }
                 case 'bleed':
                     return `<div class="${cls}"><img src="${esc(p.src)}" alt="${esc(p.caption)}">${p.caption ? `<p class="sp-cap">${esc(p.caption)}</p>` : ''}</div>`;
@@ -2700,6 +2728,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             const srcs = new Set();
             // na prévia o editor já manda o tamanho das imagens que abriu; as outras são baixadas (com uma segunda tentativa se a internet falhar)
             BOOK.chapters.forEach(c => c.blocks.forEach(b => { if (b.type !== 'image' || imgInfo.has(b.src)) return; if (b.w && b.h) imgInfo.set(b.src, { w: b.w, h: b.h }); else srcs.add(b.src); }));
+            BOOK.chapters.forEach(c => { if (c.coverImg && !imgInfo.has(c.coverImg)) srcs.add(c.coverImg); });
             const moved = new Map();
             await Promise.all([...srcs].map(async s => {
                 let i = await loadImg(s);
@@ -2711,7 +2740,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
                 }
                 if (i) imgInfo.set(s, i);
             }));
-            if (moved.size) BOOK.chapters.forEach(c => c.blocks.forEach(b => { if (b.type === 'image' && moved.has(b.src)) b.src = moved.get(b.src); }));
+            if (moved.size) BOOK.chapters.forEach(c => { if (moved.has(c.coverImg)) c.coverImg = moved.get(c.coverImg); c.blocks.forEach(b => { if (b.type === 'image' && moved.has(b.src)) b.src = moved.get(b.src); }); });
         }
         function firstShow(start) {
             mode = pickMode(stage.clientWidth, window.innerHeight - 200);
@@ -2818,7 +2847,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             im.addEventListener('load', () => {
                 if (imgInfo.has(src)) imgInfo.set(alt, imgInfo.get(src));
                 const fix = o => { if (o && o.src === src) o.src = alt; };
-                if (BOOK) { if (BOOK.cover === src) BOOK.cover = alt; BOOK.chapters.forEach(c => c.blocks.forEach(fix)); }
+                if (BOOK) { if (BOOK.cover === src) BOOK.cover = alt; BOOK.chapters.forEach(c => { if (c.coverImg === src) c.coverImg = alt; c.blocks.forEach(fix); }); }
                 P.forEach(q => { fix(q); if (q.items) q.items.forEach(fix); });
                 document.querySelectorAll('img').forEach(o => { if (o !== im && o.getAttribute('src') === src) { o.dataset.r = '1'; o.setAttribute('src', alt); } });
             }, { once: true });
