@@ -1675,14 +1675,17 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
         const ZOOM = { p: 0.85, m: 1, g: 1.3, gg: 1.6 };
         const zoomOf = () => PREVIEW ? 1 : ZOOM[opts.size] || 1;
         let zt = 0;
-        function zoomTip() {
+        function showTip(text, ms = 3400) {
             let t = document.querySelector('.zoom-tip');
             if (!t) { t = document.createElement('div'); t.className = 'zoom-tip'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
-            const z = stage.classList.contains('zoomed');
-            t.textContent = `🔍 Livro ${{ p: 'P', m: 'M', g: 'G', gg: 'GG' }[opts.size] || 'M'}` + (stage.classList.contains('zx') && window.innerHeight > window.innerWidth ? ' · 📱 deite o celular para ler sem arrastar para o lado' : z ? ' · role a página para ler o resto' : '') + ' · as páginas continuam iguais';
+            t.textContent = text;
             t.classList.add('on');
             clearTimeout(zt);
-            zt = setTimeout(() => t.classList.remove('on'), 3400);
+            zt = setTimeout(() => t.classList.remove('on'), ms);
+        }
+        function zoomTip() {
+            const z = stage.classList.contains('zoomed');
+            showTip(`🔍 Livro ${{ p: 'P', m: 'M', g: 'G', gg: 'GG' }[opts.size] || 'M'}` + (stage.classList.contains('zx') && window.innerHeight > window.innerWidth ? ' · 📱 deite o celular para ler sem arrastar para o lado' : z ? ' · role a página para ler o resto' : '') + ' · as páginas continuam iguais');
         }
         function fit() {
             if (!P.length) return;
@@ -2312,7 +2315,8 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             }
             let raw;
             try {
-                raw = await Codex.loadJSON('./livro.json', {});
+                raw = await Codex.loadJSON(`./livro.json?t=${Date.now()}`, {});
+                bookRaw = JSON.stringify(raw);
             } catch {
                 $('loading').textContent = 'Não foi possível abrir o livro. Verifique a conexão e recarregue.';
                 return;
@@ -2323,6 +2327,27 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             firstShow(m ? Math.min(P.length - 1, Number(m[1])) : 0);
             book.focus({ preventScroll: true });
         }
+        // 🔄 aba que ficou aberta (no celular o navegador guarda a página como estava): ao voltar para ela,
+        // confere se o livro foi salvo de novo e troca pela versão mais nova, sem perder a página onde estava
+        let bookRaw = '', checking = false, lastCheck = 0;
+        async function checkUpdate(force) {
+            if (PREVIEW || checking || !P.length || document.hidden) return;
+            if (!force && Date.now() - lastCheck < 15000) return;
+            checking = true; lastCheck = Date.now();
+            try {
+                const raw = await Codex.loadJSON(`./livro.json?t=${Date.now()}`, null);
+                const txt = raw && JSON.stringify(raw);
+                if (txt && bookRaw && txt !== bookRaw) {
+                    bookRaw = txt;
+                    await loadBook(raw);
+                    rebuild();
+                    showTip('🔄 O livro foi atualizado com a versão mais nova');
+                }
+            } catch {} finally { checking = false; }
+        }
+        document.addEventListener('visibilitychange', () => checkUpdate(false));
+        window.addEventListener('focus', () => checkUpdate(false));
+        window.addEventListener('pageshow', e => { if (e.persisted) checkUpdate(true); });
         let rt = 0;
         let rt2 = 0, rt3 = 0;
         const refit = () => { clearTimeout(rt); clearTimeout(rt2); clearTimeout(rt3); rt = setTimeout(fit, 120); rt2 = setTimeout(fit, 450); rt3 = setTimeout(fit, 1000); };
