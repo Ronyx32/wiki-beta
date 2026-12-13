@@ -6876,6 +6876,38 @@
                 return gh.connected ? await readRepoJSON(BOOK_PATH, gh.branch, {}) : await Codex.loadJSON(`./${BOOK_PATH}?t=${Date.now()}`, {});
             } catch { return null; }
         }
+        // 🖼️ imagem recém-salva ainda não está no site (ele publica em ~1 min). Se o celular pedir antes, recebe "não existe"
+        // e guarda isso, e a imagem fica quebrada no editor e no livro. Então: as que foram salvas daqui aparecem da memória;
+        // as salvas em outro aparelho e ainda não publicadas vêm direto do GitHub; e uma imagem que falhar tenta de novo por outro endereço.
+        const savedImgData = new Map();
+        const healedImg = new Map();
+        let siteImgs = null;
+        async function loadSiteImgs() {
+            try {
+                const r = await fetch(`./${BOOK_PATH}?t=${Date.now()}`, { cache: 'no-store' });
+                const j = r.ok ? await r.json() : {};
+                const s = new Set();
+                if (j && j.cover) s.add(j.cover);
+                ((j && j.chapters) || []).forEach(c => ((c && c.blocks) || []).forEach(b => { if (b && b.type === 'image' && b.src) s.add(b.src); }));
+                siteImgs = s;
+            } catch { siteImgs = null; }
+        }
+        function bookImgSrc(src) {
+            if (!src || src.startsWith('data:')) return src;
+            if (savedImgData.has(src)) return savedImgData.get(src);
+            if (healedImg.has(src)) return healedImg.get(src);
+            const m = /^\.\/(images\/[^?#]+)$/.exec(src);
+            if (m && siteImgs && !siteImgs.has(src) && gh.repo) return `https://raw.githubusercontent.com/${gh.repo}/${gh.branch || DEFAULT_BRANCH}/${m[1]}`;
+            return src;
+        }
+        window.bkImgRetry = img => {
+            const orig = img.dataset.src;
+            if (!orig || img.dataset.r || orig.startsWith('data:')) return;
+            img.dataset.r = '1';
+            const alt = orig.replace(/[?#].*$/, '') + '?r=' + Date.now().toString(36);
+            img.onload = () => { healedImg.set(orig, alt); };
+            img.src = alt;
+        };
         function showOldBookDraft() {
             let old = null;
             try { old = JSON.parse(localStorage.getItem(BOOK_DRAFT_KEY + '.antigo') || 'null'); } catch {}
@@ -6924,7 +6956,7 @@
         async function renderBookHome(reload) {
             if (!bookLoaded || (reload && !bookDirty)) {
                 $('#bkChapters').innerHTML = '<div class="busy"><span class="spinner" aria-hidden="true"></span>Abrindo o livro…</div>';
-                const raw = await fetchBookRaw();
+                const [raw] = await Promise.all([fetchBookRaw(), loadSiteImgs()]);
                 bookDraft = makeBookDraft(raw || {});
                 bookSaved = bookJSON(bookDraft);
                 bookLoaded = true;
@@ -6952,7 +6984,7 @@
 
         function drawBookCover() {
             const src = bookDraft.coverPending ? bookDraft.coverPending.dataUrl : bookDraft.cover;
-            $('#bkCover').innerHTML = src ? `<img src="${escapeHtml(src)}" alt="">` : 'C';
+            $('#bkCover').innerHTML = src ? `<img src="${escapeHtml(bookImgSrc(src))}" data-src="${escapeHtml(src)}" onerror="bkImgRetry(this)" alt="">` : 'C';
             $('#bkCoverDel').hidden = !src;
         }
 
@@ -7023,7 +7055,7 @@
                         if (b.type === 'image') {
                             const src = b.pending ? b.pending.dataUrl : b.src;
                             return `${ins}<div class="bk-block" data-ci="${ci}" data-bi="${bi}">${tools}<div class="bk-img">
-                                <img src="${escapeHtml(src)}" alt="">
+                                <img src="${escapeHtml(bookImgSrc(src))}" data-src="${escapeHtml(src)}" onerror="bkImgRetry(this)" alt="">
                                 <div class="bk-img-fields">
                                     <input type="text" id="bkcap-${ci}-${bi}" data-bk-ch="${ci}" data-bk-bl="${bi}" data-field="caption" value="${escapeHtml(b.caption)}" maxlength="140" placeholder="Legenda (opcional)" aria-label="Legenda da imagem">
                                     <select data-bk-ch="${ci}" data-bk-bl="${bi}" data-field="size" aria-label="Tamanho da imagem">
@@ -7261,7 +7293,7 @@
         pvBox.innerHTML = '<div class="bk-pv-head"><b>👁️ Prévia</b><span class="bk-pv-info" id="bkPvInfo">Montando o livro…</span><button type="button" class="icon-btn" id="bkPvClose" aria-label="Fechar prévia">✕</button></div><div class="bk-pv-body"></div>';
         $('#homeBook').appendChild(pvBox);
         function pvBook() {
-            const d = bookDraft, src = b => b.pending ? b.pending.dataUrl : b.src;
+            const d = bookDraft, src = b => b.pending ? b.pending.dataUrl : bookImgSrc(b.src);
             return {
                 title: d.title.trim() || 'Crônicas do Codex', subtitle: d.subtitle.trim(), author: d.author.trim(),
                 cover: d.coverPending ? d.coverPending.dataUrl : d.cover, font: d.font,
@@ -7535,9 +7567,11 @@
             const images = [];
             const stamp = Date.now().toString(36);
             let n = 0;
+            const kept = [];
             const take = p => {
                 const path = `${IMAGE_DIR}/livro-${stamp}-${++n}.${p.ext}`;
                 images.push({ path, base64: p.dataUrl.split(',')[1] });
+                kept.push(['./' + path, p.dataUrl]);
                 return './' + path;
             };
             const d = bookDraft;
@@ -7585,6 +7619,7 @@
                     edits: [{ path: BOOK_PATH, empty: {}, apply() { return { data: out }; } }]
                 });
                 pendingAudio.clear();
+                kept.forEach(([k, v]) => savedImgData.set(k, v));
                 bookDraft = makeBookDraft(out);
                 bookSaved = bookJSON(bookDraft);
                 try { localStorage.removeItem(BOOK_DRAFT_KEY); } catch {}

@@ -922,7 +922,7 @@
 
         // ---------- dados ----------
         const str = v => typeof v === 'string' ? v : '';
-        const safeSrc = s => /^(\.\/)?images\/[\w\-./]+$/i.test(s) || /^https:\/\/[^\s"'<>]+$/i.test(s) || (PREVIEW && /^data:image\/[\w.+-]+;base64,[\w+/=]+$/i.test(s)) ? s : '';
+        const safeSrc = s => /^(\.\/)?images\/[\w\-./]+(\?r=\w+)?$/i.test(s) || /^https:\/\/[^\s"'<>]+$/i.test(s) || (PREVIEW && /^data:image\/[\w.+-]+;base64,[\w+/=]+$/i.test(s)) ? s : '';
         // 🔤 fontes do livro: o editor escolhe; a página carrega só a que for usada
         const FONTS = {
             classica: { h: "'Cinzel'", b: "'EB Garamond'", fs: 1, q: '' },
@@ -1477,7 +1477,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
                     return `<div class="${cls}"><div class="cv-frame"><i class="cv-c tl">❖</i><i class="cv-c tr">❖</i><i class="cv-c bl">❖</i><i class="cv-c br">❖</i>
                         <div class="cv-kicker gold">✦ Codex ✦</div>
                         <h2 class="cv-title gold${size}">${esc(t)}</h2>
-                        ${BOOK.cover ? `<div class="cv-art"><img src="${esc(BOOK.cover)}" alt=""></div>` : '<div class="cv-seal">C</div>'}
+                        ${BOOK.cover ? `<div class="cv-art"><img src="${esc(BOOK.cover)}" alt="" onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}"></div>` : '<div class="cv-seal">C</div>'}
                         ${BOOK.subtitle ? `<p class="cv-sub">${esc(BOOK.subtitle)}</p>` : ''}
                         ${BOOK.author ? `<p class="cv-author">${esc(BOOK.author)}</p>` : ''}
                     </div></div>`;
@@ -2221,7 +2221,18 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             const srcs = new Set();
             // na prévia o editor já manda o tamanho das imagens que abriu; as outras são baixadas (com uma segunda tentativa se a internet falhar)
             BOOK.chapters.forEach(c => c.blocks.forEach(b => { if (b.type !== 'image' || imgInfo.has(b.src)) return; if (b.w && b.h) imgInfo.set(b.src, { w: b.w, h: b.h }); else srcs.add(b.src); }));
-            await Promise.all([...srcs].map(async s => { const i = await loadImg(s) || (s.startsWith('data:') ? null : await loadImg(s + (s.includes('?') ? '&' : '?') + 'r=' + Date.now())); if (i) imgInfo.set(s, i); }));
+            const moved = new Map();
+            await Promise.all([...srcs].map(async s => {
+                let i = await loadImg(s);
+                if (!i && !s.startsWith('data:')) {
+                    // falhou (internet ou o navegador guardou um "não existe" de antes de o site publicar): tenta por outro endereço e usa ele
+                    const alt = s + (s.includes('?') ? '&' : '?') + 'r=' + Date.now().toString(36);
+                    i = await loadImg(alt);
+                    if (i) { moved.set(s, alt); imgInfo.set(alt, i); }
+                }
+                if (i) imgInfo.set(s, i);
+            }));
+            if (moved.size) BOOK.chapters.forEach(c => c.blocks.forEach(b => { if (b.type === 'image' && moved.has(b.src)) b.src = moved.get(b.src); }));
         }
         function firstShow(start) {
             mode = pickMode(stage.clientWidth, window.innerHeight - 200);
