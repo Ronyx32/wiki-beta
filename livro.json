@@ -265,9 +265,10 @@
     },
     {
       "title": "Origem do Herói",
-      "music": "https://youtu.be/6QIho-hK6dM?is=fi0522ai2NBW9abN",
-      "ambient": "chuva",
+      "music": "https://youtu.be/WLdVVDW_-ag?is=ppbIoCxP2qExgKKe",
+      "ambient": "floresta",
       "realm": "natureza",
+      "coverPage": true,
       "blocks": []
     }
   ]
