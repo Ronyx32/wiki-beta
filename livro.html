@@ -89,7 +89,7 @@
         .pg-chcover { text-align: center; }
         .chc-frame { position: absolute; inset: 30px; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 20px; border: 1px solid rgba(138, 90, 43, 0.5); outline: 1px solid rgba(138, 90, 43, 0.22); outline-offset: 6px; }
         .chc-frame .ch-title, .chc-over .ch-title { font-size: 30px; margin: 8px 0 10px; }
-        .ch-orn.chc-big { font: 700 96px/1 var(--bk-h); letter-spacing: 0; margin: 14px 0 4px; }
+        .page .ch-orn.chc-big { font: 700 96px/1 var(--bk-h); letter-spacing: 0; margin: 14px 0 4px; }
         .chc-over { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; padding: 96px 26px 36px; background: linear-gradient(transparent, rgba(243, 232, 207, 0.95) 42%); }
         .rm-vulcao .chc-over, .rm-raio .chc-over { background: linear-gradient(transparent, rgba(20, 12, 20, 0.9) 42%); }
         .rm-cos:not(.rm-lt) .chc-over { background: linear-gradient(transparent, rgba(8, 6, 18, 0.88) 42%); }
@@ -1402,8 +1402,8 @@
                 out.push({ kind: 'chcover', ch: ci, src: info ? ch.coverImg : '', info });
                 return out.length - 1;
             };
-            chs.forEach((ch, ci) => {
-                if (ch.manual) { manualChapter(ch, ci); return; }
+            chs.forEach((ch, ci) => {
+                if (ch.manual) { manualChapter(ch, ci); return; }
                 let opening = true, count = 0, first = true, curB = -1;
                 const reset = () => { mp.innerHTML = opening ? openingHTML(ch, ci) : ''; count = 0; };
                 const flush = () => { out.push({ kind: 'text', ch: ci, opening, html: mp.innerHTML }); opening = false; reset(); };
@@ -1511,94 +1511,94 @@
                 }
                 if (count || opening) flush();
             });
-            return { pages: out, chStart };
-            // 📄 páginas montadas à mão: o que estiver entre duas quebras fica numa página só.
-            // Se não couber (texto demais ou letra maior nas opções), as imagens diminuem um pouco e depois a página inteira encolhe para caber.
-            function manualChapter(ch, ci) {
-                chStart[ci] = chCover(ch, ci) ?? out.length;
-                const segs = [[]];
-                ch.blocks.forEach(bl => { if (bl.type === 'break') segs.push([]); else segs[segs.length - 1].push(bl); });
-                while (segs.length > 1 && !segs[segs.length - 1].length) segs.pop();
-                let opening = true;
-                const FULL = ['bleed', 'page', 'spread', 'duo'];
-                segs.forEach((seg, si) => {
-                    let inline = [], made = 0;
-                    const textPage = () => {
-                        mp.innerHTML = opening ? openingHTML(ch, ci) : '';
-                        let first = opening;
-                        const figs = [];
-                        for (const bl of inline) {
-                            if (bl.type === 'image') {
-                                const info = imgInfo.get(bl.src);
-                                const side = bl.size === 'left' || bl.size === 'right';
-                                const maxW = side ? 140 : 314, H0 = side ? 200 : bl.size === 'wide' ? 380 : 250, minH = side ? 90 : 150;
-                                const fig = document.createElement('figure');
-                                fig.className = 'fig' + (bl.size === 'left' ? ' fl' : bl.size === 'right' ? ' fr' : '');
-                                fig.dataset.b = bl.oi;
-                                fig.innerHTML = figHTML(bl, info, H0, maxW);
-                                mp.appendChild(fig);
-                                figs.push({ fig, bl, info, maxW, H0, minH, h: H0 });
-                                first = false;
-                                continue;
-                            }
-                            for (const para of bl.text.split(/\n+/).map(s => s.trim()).filter(Boolean)) {
-                                const p = document.createElement('p');
-                                p.dataset.b = bl.oi;
-                                if (/^(\*\s*){3,}$|^[~#=]{3,}$/.test(para)) { p.className = 'scene'; p.textContent = '❦'; mp.appendChild(p); continue; }
-                                if (first) { p.className = /^[\p{L}\p{N}]/u.test(para.replace(/^\*+/, '')) ? 'dc' : 'noind'; first = false; }
-                                p.innerHTML = renderUnits(unitsOf(para));
-                                mp.appendChild(p);
-                            }
-                        }
-                        const avail = mp.clientHeight;
+            return { pages: out, chStart };
+            // 📄 páginas montadas à mão: o que estiver entre duas quebras fica numa página só.
+            // Se não couber (texto demais ou letra maior nas opções), as imagens diminuem um pouco e depois a página inteira encolhe para caber.
+            function manualChapter(ch, ci) {
+                chStart[ci] = chCover(ch, ci) ?? out.length;
+                const segs = [[]];
+                ch.blocks.forEach(bl => { if (bl.type === 'break') segs.push([]); else segs[segs.length - 1].push(bl); });
+                while (segs.length > 1 && !segs[segs.length - 1].length) segs.pop();
+                let opening = true;
+                const FULL = ['bleed', 'page', 'spread', 'duo'];
+                segs.forEach((seg, si) => {
+                    let inline = [], made = 0;
+                    const textPage = () => {
+                        mp.innerHTML = opening ? openingHTML(ch, ci) : '';
+                        let first = opening;
+                        const figs = [];
+                        for (const bl of inline) {
+                            if (bl.type === 'image') {
+                                const info = imgInfo.get(bl.src);
+                                const side = bl.size === 'left' || bl.size === 'right';
+                                const maxW = side ? 140 : 314, H0 = side ? 200 : bl.size === 'wide' ? 380 : 250, minH = side ? 90 : 150;
+                                const fig = document.createElement('figure');
+                                fig.className = 'fig' + (bl.size === 'left' ? ' fl' : bl.size === 'right' ? ' fr' : '');
+                                fig.dataset.b = bl.oi;
+                                fig.innerHTML = figHTML(bl, info, H0, maxW);
+                                mp.appendChild(fig);
+                                figs.push({ fig, bl, info, maxW, H0, minH, h: H0 });
+                                first = false;
+                                continue;
+                            }
+                            for (const para of bl.text.split(/\n+/).map(s => s.trim()).filter(Boolean)) {
+                                const p = document.createElement('p');
+                                p.dataset.b = bl.oi;
+                                if (/^(\*\s*){3,}$|^[~#=]{3,}$/.test(para)) { p.className = 'scene'; p.textContent = '❦'; mp.appendChild(p); continue; }
+                                if (first) { p.className = /^[\p{L}\p{N}]/u.test(para.replace(/^\*+/, '')) ? 'dc' : 'noind'; first = false; }
+                                p.innerHTML = renderUnits(unitsOf(para));
+                                mp.appendChild(p);
+                            }
+                        }
+                        const avail = mp.clientHeight;
                         const top0 = mp.getBoundingClientRect().top;
                         const used = [...mp.children].reduce((m, el) => Math.max(m, el.getBoundingClientRect().bottom - top0), 0);
-                        const fill = (inline.length ? Math.max(used, mp.scrollHeight > avail + 1 ? mp.scrollHeight : 0) : 0) / avail;
-                        // 1º: imagens diminuem até o mínimo
-                        for (let k = figs.length - 1; k >= 0 && mp.scrollHeight > avail + 1; k--) {
-                            const f = figs[k], over = mp.scrollHeight - avail;
-                            const cur = fitSize(f.info, f.maxW, f.h).h;
-                            f.h = Math.max(f.minH, cur - over - 2);
-                            f.fig.innerHTML = figHTML(f.bl, f.info, f.h, f.maxW);
-                            if (fitSize(f.info, f.maxW, f.h).h < fitSize(f.info, f.maxW, f.H0).h - 4) f.fig.dataset.sh = '1';
-                        }
-                        // 2º: a página inteira encolhe
-                        if (mp.scrollHeight > avail + 1) {
-                            const inner = mp.innerHTML;
-                            let lo = 0.4, hi = 1;
-                            for (let it = 0; it < 8; it++) {
-                                const s = (lo + hi) / 2;
-                                mp.innerHTML = `<div class="mfit" style="width:${(100 / s).toFixed(3)}%;transform:scale(${s.toFixed(4)})">${inner}</div>`;
-                                if (mp.firstChild.offsetHeight * s <= avail) lo = s; else hi = s;
-                            }
-                            mp.innerHTML = `<div class="mfit" style="width:${(100 / lo).toFixed(3)}%;transform:scale(${lo.toFixed(4)})">${inner}</div>`;
-                        }
-                        out.push({ kind: 'text', ch: ci, opening, html: mp.innerHTML, seg: si, fill });
-                        opening = false;
-                        inline = [];
-                        made++;
-                    };
-                    for (let k = 0; k < seg.length; k++) {
-                        const bl = seg[k];
-                        if (bl.type !== 'image') { inline.push(bl); continue; }
-                        const info = imgInfo.get(bl.src);
-                        if (!info) { PV_MISS.add(ch.oc + ':' + bl.oi); continue; }
-                        if (!FULL.includes(bl.size)) { inline.push(bl); continue; }
-                        // imagem de página inteira: vira uma página própria dentro deste trecho
-                        if (inline.length || opening) textPage();
-                        if (bl.size === 'bleed') out.push({ kind: 'bleed', ch: ci, b: bl.oi, seg: si, src: bl.src, caption: bl.caption, info });
-                        else if (bl.size === 'spread') {
-                            if (out.length % 2 === 0) out.push({ kind: 'blank', ch: ci });
-                            out.push({ kind: 'spreadL', ch: ci, b: bl.oi, seg: si, src: bl.src, caption: bl.caption, info }, { kind: 'spreadR', ch: ci, b: bl.oi, seg: si, src: bl.src, caption: bl.caption, info });
-                        } else if (bl.size === 'duo') {
-                            const nx = seg[k + 1], ni = nx && nx.type === 'image' && nx.size === 'duo' && imgInfo.get(nx.src);
-                            if (ni) { out.push({ kind: 'duo', ch: ci, b: bl.oi, b2: nx.oi, seg: si, items: [{ src: bl.src, caption: bl.caption, info }, { src: nx.src, caption: nx.caption, info: ni }] }); k++; }
-                            else out.push({ kind: 'plate', ch: ci, b: bl.oi, seg: si, src: bl.src, caption: bl.caption, info });
-                        } else out.push({ kind: 'plate', ch: ci, b: bl.oi, seg: si, src: bl.src, caption: bl.caption, info });
-                        made++;
-                    }
-                    if (inline.length || !made) textPage();
-                });
+                        const fill = (inline.length ? Math.max(used, mp.scrollHeight > avail + 1 ? mp.scrollHeight : 0) : 0) / avail;
+                        // 1º: imagens diminuem até o mínimo
+                        for (let k = figs.length - 1; k >= 0 && mp.scrollHeight > avail + 1; k--) {
+                            const f = figs[k], over = mp.scrollHeight - avail;
+                            const cur = fitSize(f.info, f.maxW, f.h).h;
+                            f.h = Math.max(f.minH, cur - over - 2);
+                            f.fig.innerHTML = figHTML(f.bl, f.info, f.h, f.maxW);
+                            if (fitSize(f.info, f.maxW, f.h).h < fitSize(f.info, f.maxW, f.H0).h - 4) f.fig.dataset.sh = '1';
+                        }
+                        // 2º: a página inteira encolhe
+                        if (mp.scrollHeight > avail + 1) {
+                            const inner = mp.innerHTML;
+                            let lo = 0.4, hi = 1;
+                            for (let it = 0; it < 8; it++) {
+                                const s = (lo + hi) / 2;
+                                mp.innerHTML = `<div class="mfit" style="width:${(100 / s).toFixed(3)}%;transform:scale(${s.toFixed(4)})">${inner}</div>`;
+                                if (mp.firstChild.offsetHeight * s <= avail) lo = s; else hi = s;
+                            }
+                            mp.innerHTML = `<div class="mfit" style="width:${(100 / lo).toFixed(3)}%;transform:scale(${lo.toFixed(4)})">${inner}</div>`;
+                        }
+                        out.push({ kind: 'text', ch: ci, opening, html: mp.innerHTML, seg: si, fill });
+                        opening = false;
+                        inline = [];
+                        made++;
+                    };
+                    for (let k = 0; k < seg.length; k++) {
+                        const bl = seg[k];
+                        if (bl.type !== 'image') { inline.push(bl); continue; }
+                        const info = imgInfo.get(bl.src);
+                        if (!info) { PV_MISS.add(ch.oc + ':' + bl.oi); continue; }
+                        if (!FULL.includes(bl.size)) { inline.push(bl); continue; }
+                        // imagem de página inteira: vira uma página própria dentro deste trecho
+                        if (inline.length || opening) textPage();
+                        if (bl.size === 'bleed') out.push({ kind: 'bleed', ch: ci, b: bl.oi, seg: si, src: bl.src, caption: bl.caption, info });
+                        else if (bl.size === 'spread') {
+                            if (out.length % 2 === 0) out.push({ kind: 'blank', ch: ci });
+                            out.push({ kind: 'spreadL', ch: ci, b: bl.oi, seg: si, src: bl.src, caption: bl.caption, info }, { kind: 'spreadR', ch: ci, b: bl.oi, seg: si, src: bl.src, caption: bl.caption, info });
+                        } else if (bl.size === 'duo') {
+                            const nx = seg[k + 1], ni = nx && nx.type === 'image' && nx.size === 'duo' && imgInfo.get(nx.src);
+                            if (ni) { out.push({ kind: 'duo', ch: ci, b: bl.oi, b2: nx.oi, seg: si, items: [{ src: bl.src, caption: bl.caption, info }, { src: nx.src, caption: nx.caption, info: ni }] }); k++; }
+                            else out.push({ kind: 'plate', ch: ci, b: bl.oi, seg: si, src: bl.src, caption: bl.caption, info });
+                        } else out.push({ kind: 'plate', ch: ci, b: bl.oi, seg: si, src: bl.src, caption: bl.caption, info });
+                        made++;
+                    }
+                    if (inline.length || !made) textPage();
+                });
             }
         }
 
@@ -1650,13 +1650,13 @@
                 if (p.b2 !== undefined) add(oc, p.b2, idx);
             });
             PV_MISS.forEach(k => { m[k] = { miss: 1 }; });
-            const chs = {}, segs = {};
-            BOOK.chapters.forEach((c, i) => { if (chapterIdx[i] !== undefined) chs[c.oc] = numOf(chapterIdx[i]); });
-            P.forEach((p, idx) => {
-                if (p.seg === undefined || p.kind === 'spreadR') return;
-                const oc = BOOK.chapters[p.ch].oc, a = segs[oc] || (segs[oc] = []);
-                const e = a[p.seg] || (a[p.seg] = { n: numOf(idx), fill: null });
-                if (p.kind === 'text') e.fill = Math.round(p.fill * 1000) / 1000;
+            const chs = {}, segs = {};
+            BOOK.chapters.forEach((c, i) => { if (chapterIdx[i] !== undefined) chs[c.oc] = numOf(chapterIdx[i]); });
+            P.forEach((p, idx) => {
+                if (p.seg === undefined || p.kind === 'spreadR') return;
+                const oc = BOOK.chapters[p.ch].oc, a = segs[oc] || (segs[oc] = []);
+                const e = a[p.seg] || (a[p.seg] = { n: numOf(idx), fill: null });
+                if (p.kind === 'text') e.fill = Math.round(p.fill * 1000) / 1000;
             });
             parent.postMessage({ type: 'codex-preview-map', map: m, chs, segs, pages: P.filter(p => p.ch !== undefined).length }, location.origin);
         }
@@ -2760,48 +2760,48 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             pos = np;
             fit();
         }
-        function splitPlan(oc) {
-            const ci = BOOK.chapters.findIndex(c => c.oc === oc);
-            if (ci < 0) return null;
-            const items = [];
-            let started = false;
-            const md = n => [...n.childNodes].map(x => x.nodeType === 3 ? x.textContent : x.tagName === 'STRONG' ? '**' + md(x) + '**' : x.tagName === 'EM' ? '*' + md(x) + '*' : md(x)).join('');
-            const pushText = (b, text) => { const l = items[items.length - 1]; if (l && l.t === 'text' && l.b === b) l.text += '\n' + text; else items.push({ t: 'text', b, text }); };
-            P.forEach(p => {
-                if (p.ch !== ci || p.kind === 'blank' || p.kind === 'spreadR') return;
-                if (started) items.push({ t: 'break' });
-                started = true;
-                if (p.kind === 'text') {
-                    const d = document.createElement('div');
-                    d.innerHTML = p.html;
-                    const root = d.firstElementChild && d.firstElementChild.classList.contains('mfit') ? d.firstElementChild : d;
-                    [...root.children].forEach(el => {
-                        const b = Number(el.dataset.b);
-                        if (el.tagName === 'HEADER' || !(b >= 0)) return;
-                        if (el.tagName === 'FIGURE') items.push({ t: 'img', b });
-                        else if (el.classList.contains('scene')) pushText(b, '***');
-                        else pushText(b, md(el).replace(/\s+/g, ' ').trim());
-                    });
-                } else {
-                    if (p.b !== undefined) items.push({ t: 'img', b: p.b });
-                    if (p.b2 !== undefined) items.push({ t: 'img', b: p.b2 });
-                }
-            });
-            return items;
-        }
+        function splitPlan(oc) {
+            const ci = BOOK.chapters.findIndex(c => c.oc === oc);
+            if (ci < 0) return null;
+            const items = [];
+            let started = false;
+            const md = n => [...n.childNodes].map(x => x.nodeType === 3 ? x.textContent : x.tagName === 'STRONG' ? '**' + md(x) + '**' : x.tagName === 'EM' ? '*' + md(x) + '*' : md(x)).join('');
+            const pushText = (b, text) => { const l = items[items.length - 1]; if (l && l.t === 'text' && l.b === b) l.text += '\n' + text; else items.push({ t: 'text', b, text }); };
+            P.forEach(p => {
+                if (p.ch !== ci || p.kind === 'blank' || p.kind === 'spreadR') return;
+                if (started) items.push({ t: 'break' });
+                started = true;
+                if (p.kind === 'text') {
+                    const d = document.createElement('div');
+                    d.innerHTML = p.html;
+                    const root = d.firstElementChild && d.firstElementChild.classList.contains('mfit') ? d.firstElementChild : d;
+                    [...root.children].forEach(el => {
+                        const b = Number(el.dataset.b);
+                        if (el.tagName === 'HEADER' || !(b >= 0)) return;
+                        if (el.tagName === 'FIGURE') items.push({ t: 'img', b });
+                        else if (el.classList.contains('scene')) pushText(b, '***');
+                        else pushText(b, md(el).replace(/\s+/g, ' ').trim());
+                    });
+                } else {
+                    if (p.b !== undefined) items.push({ t: 'img', b: p.b });
+                    if (p.b2 !== undefined) items.push({ t: 'img', b: p.b2 });
+                }
+            });
+            return items;
+        }
         let pvQueue = Promise.resolve();
         function onPreview(e) {
             if (e.source !== window.parent || !e.data) return;
             const d = e.data;
             if (d.type === 'codex-preview-pause') { window.__cosPause = !!d.on; return; }
-            if (d.type === 'codex-preview-go') { goBlock(d.at); return; }
-            if (d.type === 'codex-preview-split') {
-                pvQueue = pvQueue.then(async () => {
-                    while (busy) await new Promise(r => setTimeout(r, 120));
-                    if (P.length) rebuild();
-                    parent.postMessage({ type: 'codex-preview-split-result', c: d.c, items: splitPlan(d.c) }, location.origin);
-                }).catch(() => {});
-                return;
+            if (d.type === 'codex-preview-go') { goBlock(d.at); return; }
+            if (d.type === 'codex-preview-split') {
+                pvQueue = pvQueue.then(async () => {
+                    while (busy) await new Promise(r => setTimeout(r, 120));
+                    if (P.length) rebuild();
+                    parent.postMessage({ type: 'codex-preview-split-result', c: d.c, items: splitPlan(d.c) }, location.origin);
+                }).catch(() => {});
+                return;
             }
             if (d.type !== 'codex-preview') return;
             pvQueue = pvQueue.then(async () => {
