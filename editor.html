@@ -1298,7 +1298,8 @@
         .fl-img-f { flex: 1; min-width: min(200px, 100%); display: grid; gap: 6px; }
         .fl-img-f b { color: #5a4022; }
         .fl-img-f .bk-new { color: #2f7d74; font-size: 0.8rem; }
-        .fl-img-f select { max-width: 100%; }
+        .fl-img-f select, .fl-img-f input { max-width: 100%; background-color: #fffaf0; color: #2d2117; border-color: rgba(140, 100, 50, 0.5); }
+        .fl-img-f input::placeholder { color: #8a7458; }
         .fl-img-f .btn { justify-self: start; color: #6b3b1f; border-color: rgba(140, 100, 50, 0.5); }
         .fl-brk { display: flex; align-items: center; gap: 10px; margin: 12px 0; padding: 4px 4px 4px 12px; border-top: 2px dashed #b48a4a; color: #7a5a2e; font: 600 0.8rem system-ui, -apple-system, 'Segoe UI', sans-serif; white-space: normal; cursor: default; }
         .fl-brk span { flex: 1; }
@@ -7184,10 +7185,11 @@
         function flowHTML(c, ci) {
             let inner = '';
             c.blocks.forEach((b, i) => {
-                if (b.type === 'text') inner += (i > 0 && c.blocks[i - 1].type === 'text' ? '\n' : '') + escapeHtml(b.text);
+                // cada trecho de texto na sua caixinha: se a imagem do meio sair, os dois trechos não grudam na mesma linha
+                if (b.type === 'text') { if (b.text) inner += `<div>${escapeHtml(b.text)}</div>`; }
                 else inner += flTokHTML(b);
             });
-            if (c.blocks.length && c.blocks[c.blocks.length - 1].type !== 'text') inner += '<br>';
+            if (c.blocks.length && c.blocks[c.blocks.length - 1].type !== 'text') inner += '<div><br></div>';
             return `<div class="bk-flow-bar">
                     <label class="btn btn-sm file-btn">🖼️ Imagem aqui<input type="file" accept="image/*" multiple data-fl-file="${ci}" aria-label="Pôr imagem onde está o cursor no capítulo ${ci + 1}"></label>
                     <button type="button" class="btn btn-sm" data-fl-brk-add="${ci}">📄 Página nova aqui</button>
