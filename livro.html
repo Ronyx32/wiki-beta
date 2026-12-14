@@ -344,6 +344,11 @@
         .page.rm-arvoremae.pg-text > .cos-veil, .page.rm-amanhecer.pg-text > .cos-veil { background: linear-gradient(to bottom, color-mix(in srgb, var(--rm-bg) 15%, transparent), color-mix(in srgb, var(--rm-bg) 80%, transparent) 15%, color-mix(in srgb, var(--rm-bg) 80%, transparent) 85%, color-mix(in srgb, var(--rm-bg) 15%, transparent)); }
         .page.rm-arvoremae > canvas.cos, .page.rm-amanhecer > canvas.cos { opacity: 1; }
         .page.rm-amanhecer.pg-text > .cos-veil { background: linear-gradient(to bottom, color-mix(in srgb, var(--rm-bg) 20%, transparent), color-mix(in srgb, var(--rm-bg) 86%, transparent) 15%, color-mix(in srgb, var(--rm-bg) 86%, transparent) 86%, color-mix(in srgb, var(--rm-bg) 25%, transparent)); }
+        /* reinos com ilustração: páginas de imagem mostram só a imagem do capítulo, sem a cena por trás */
+        .page.rm-arvoremae:is(.pg-plate, .pg-spread, .pg-bleed) > canvas.cos, .page.rm-amanhecer:is(.pg-plate, .pg-spread, .pg-bleed) > canvas.cos,
+        .page.rm-arvoremae:is(.pg-plate, .pg-spread, .pg-bleed) > .cos-veil, .page.rm-amanhecer:is(.pg-plate, .pg-spread, .pg-bleed) > .cos-veil { display: none; }
+        .rm-arvoremae .ink, .rm-amanhecer .ink, .rm-arvoremae.pg-spread > img, .rm-amanhecer.pg-spread > img, .rm-arvoremae.pg-bleed > img, .rm-amanhecer.pg-bleed > img { mix-blend-mode: normal; filter: none; }
+        .rm-arvoremae .ink::after, .rm-amanhecer .ink::after { display: none; }
         .page.rm-cos::before { opacity: 0.3; }
         .page.rm-cos.rm-lt::before { opacity: 0.55; }
         .rm-cos .pg-head { color: var(--rm-head); border-color: color-mix(in srgb, var(--rm-head) 35%, transparent); }
