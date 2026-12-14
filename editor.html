@@ -1282,6 +1282,26 @@
         @media (max-width: 600px) { .bk-bl-bar { gap: 4px; flex-wrap: wrap; } .bk-pg { order: 9; flex-basis: 100%; height: auto; padding: 2px; border: 0; background: none; } .bk-pg.warn { background: none; } .bk-moveto { max-width: 84px; } .bk-grip { padding: 0 8px; gap: 4px; } .bk-grip i { display: none; } .bk-bl-bar .icon-btn { width: 32px; height: 32px; } }
         .bk-block textarea { min-height: 140px; font: 1.05rem/1.6 Georgia, 'Times New Roman', serif; background: #f3e8cf; color: #2d2117; border-color: rgba(200, 160, 90, 0.6); overflow: hidden; }
         .bk-block textarea::placeholder { color: #8a7458; }
+        /* ✍️ texto corrido: o capítulo inteiro numa caixa só, com as imagens no meio do texto */
+        .bk-mode { display: inline-flex; margin: 0 0 12px 52px; border: 1px solid var(--border-strong); border-radius: 10px; overflow: hidden; max-width: calc(100% - 52px); }
+        .bk-mode button { min-height: 38px; padding: 0 14px; border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: 0.85rem; cursor: pointer; }
+        .bk-mode button + button { border-left: 1px solid var(--border-strong); }
+        .bk-mode button[aria-pressed="true"] { background: rgba(232, 199, 124, 0.18); color: #f0d48f; font-weight: 700; }
+        .bk-mode button:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+        .bk-flow-bar { position: sticky; top: 62px; z-index: 6; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0 -6px 8px; padding: 8px 6px; border-radius: 12px; background: rgba(10, 14, 39, 0.9); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+        .bk-flow { min-height: 320px; margin-bottom: 10px; padding: 16px 18px; border: 1px solid rgba(200, 160, 90, 0.6); border-radius: 12px; background: #f3e8cf; color: #2d2117; font: 1.05rem/1.7 Georgia, 'Times New Roman', serif; white-space: pre-wrap; overflow-wrap: anywhere; outline: none; cursor: text; }
+        .bk-flow:focus { box-shadow: 0 0 0 3px rgba(78, 205, 196, 0.45); }
+        .bk-flow:empty::before { content: attr(data-ph); color: #8a7458; pointer-events: none; }
+        .bk-flow.fl-over { box-shadow: 0 0 0 3px #e8c77c; }
+        .fl-img { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; margin: 10px 0; padding: 10px; border: 1px dashed rgba(140, 100, 50, 0.6); border-radius: 10px; background: rgba(255, 255, 255, 0.45); font: 0.85rem/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif; white-space: normal; cursor: default; }
+        .fl-img img { width: 140px; max-width: 100%; max-height: 140px; object-fit: contain; border-radius: 6px; background: #e6d6b3; }
+        .fl-img-f { flex: 1; min-width: min(200px, 100%); display: grid; gap: 6px; }
+        .fl-img-f b { color: #5a4022; }
+        .fl-img-f .bk-new { color: #2f7d74; font-size: 0.8rem; }
+        .fl-img-f select { max-width: 100%; }
+        .fl-img-f .btn { justify-self: start; color: #6b3b1f; border-color: rgba(140, 100, 50, 0.5); }
+        .fl-brk { display: flex; align-items: center; gap: 10px; margin: 12px 0; padding: 4px 4px 4px 12px; border-top: 2px dashed #b48a4a; color: #7a5a2e; font: 600 0.8rem system-ui, -apple-system, 'Segoe UI', sans-serif; white-space: normal; cursor: default; }
+        .fl-brk span { flex: 1; }
         .bk-bl-tools { display: grid; gap: 6px; }
         .bk-img { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px; border: 1px dashed var(--border-strong); border-radius: 12px; }
         .bk-img img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; background: #000; }
@@ -7027,6 +7047,7 @@
             $('#bkCoverDel').hidden = !src;
         }
 
+        const BK_SIZES = [['normal', '⬛ No meio do texto (centralizada)'], ['left', '◧ À esquerda, com o texto ao lado'], ['right', '◨ À direita, com o texto ao lado'], ['wide', '▬ Grande, na largura toda'], ['page', '📄 Página inteira (com margem)'], ['bleed', '🖼️ Página inteira, de borda a borda'], ['spread', '📖 Página dupla (melhor com imagem deitada)'], ['duo', '🖼️🖼️ Duas na mesma página (com a imagem de baixo)']];
         const romanNum = n => ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX'][n] || String(n + 1);
         const wordsOf = c => c.blocks.reduce((n, b) => n + (b.type === 'text' ? (b.text.match(/\S+/g) || []).length : 0), 0);
         function growArea(t) { t.style.height = 'auto'; t.style.height = Math.max(140, t.scrollHeight + 2) + 'px'; }
@@ -7092,8 +7113,9 @@
                     <label class="bk-amb"><span>🎧 Som ambiente</span><select data-bk-ch="${ci}" data-field="ambient" aria-label="Som ambiente do capítulo ${ci + 1}">${ambOptions(c.ambient)}</select></label>
                     ${(() => { const mm = c.music === 'none' ? 'none' : c.musicOwn ? 'own' : ''; return `<label class="bk-amb"><span>🎵 Música</span><select data-bk-musmode="${ci}" aria-label="Música do capítulo ${ci + 1}"><option value="" ${mm === '' ? 'selected' : ''}>Tema do livro</option><option value="none" ${mm === 'none' ? 'selected' : ''}>Sem música</option><option value="own" ${mm === 'own' ? 'selected' : ''}>Outra música…</option></select></label>${mm === 'own' ? `<div class="bk-mus-ch">${musicFields(c, ci, `música do capítulo ${ci + 1}`)}</div>` : ''}`; })()}
                     <label class="bk-amb"><span>📄 Páginas</span><select data-bk-pgmode="${ci}" aria-label="Como as páginas do capítulo ${ci + 1} são montadas"><option value="" ${c.manual ? '' : 'selected'}>Automáticas (o livro monta)</option><option value="manual" ${c.manual ? 'selected' : ''}>Manuais (eu monto cada página)</option></select></label>
-                    ${c.manual ? '<p class="bk-hint-sm bk-man-hint">Cada cartão é uma página do livro. Arraste textos e imagens entre as páginas pelo ⠿. A barrinha mostra o espaço usado; se passar, a página encolhe a letra para caber.</p>' : ''}
-                    ${blocksHTML(c, ci, (b, bi) => {
+                    ${(() => { const on = flowOn(c); return `<div class="bk-mode" role="group" aria-label="Jeito de escrever o capítulo ${ci + 1}"><button type="button" data-bk-flow="${ci}" data-v="flow" aria-pressed="${on}">✍️ Texto corrido</button><button type="button" data-bk-flow="${ci}" data-v="blocks" aria-pressed="${!on}">🧱 Blocos</button></div>`; })()}
+                    ${c.manual && !flowOn(c) ? '<p class="bk-hint-sm bk-man-hint">Cada cartão é uma página do livro. Arraste textos e imagens entre as páginas pelo ⠿. A barrinha mostra o espaço usado; se passar, a página encolhe a letra para caber.</p>' : ''}
+                    ${flowOn(c) ? flowHTML(c, ci) : blocksHTML(c, ci, (b, bi) => {
                         const isImg = b.type === 'image';
                         const moveOpts = `<option value="">Mover para…</option>${bi > 0 ? '<option value="top">⤒ Começo do capítulo</option>' : ''}${bi < c.blocks.length - 1 ? '<option value="end">⤓ Fim do capítulo</option>' : ''}${pgs ? pgs.pages.map((p, k) => k === pgs.of[bi] ? '' : `<option value="pg:${k}">📄 Página ${k + 1} (no fim)</option>`).join('') : ''}${chs.map((o, k) => k === ci ? '' : `<option value="ch:${k}">${romanNum(k)} · ${escapeHtml((o.title.trim() || `Capítulo ${k + 1}`).slice(0, 28))} (no fim)</option>`).join('')}`;
                         const tools = `<div class="bk-bl-bar">
@@ -7113,7 +7135,7 @@
                                 <div class="bk-img-fields">
                                     <input type="text" id="bkcap-${ci}-${bi}" data-bk-ch="${ci}" data-bk-bl="${bi}" data-field="caption" value="${escapeHtml(b.caption)}" maxlength="140" placeholder="Legenda (opcional)" aria-label="Legenda da imagem">
                                     <select data-bk-ch="${ci}" data-bk-bl="${bi}" data-field="size" aria-label="Tamanho da imagem">
-                                        ${[['normal', '⬛ No meio do texto (centralizada)'], ['left', '◧ À esquerda, com o texto ao lado'], ['right', '◨ À direita, com o texto ao lado'], ['wide', '▬ Grande, na largura toda'], ['page', '📄 Página inteira (com margem)'], ['bleed', '🖼️ Página inteira, de borda a borda'], ['spread', '📖 Página dupla (melhor com imagem deitada)'], ['duo', '🖼️🖼️ Duas na mesma página (com a imagem de baixo)']]
+                                        ${BK_SIZES
                                             .map(([v, t]) => `<option value="${v}" ${b.size === v ? 'selected' : ''}>${t}</option>`).join('')}
                                     </select>
                                     ${b.size === 'duo' ? (() => { const pv = c.blocks[bi - 1], nx = c.blocks[bi + 1], isD = x => x && x.type === 'image' && x.size === 'duo';
@@ -7124,12 +7146,12 @@
                                 </div></div></div>`;
                         }
                         return `${ins}<div class="bk-block" data-ci="${ci}" data-bi="${bi}">${tools}<textarea id="bktx-${ci}-${bi}" data-bk-ch="${ci}" data-bk-bl="${bi}" data-field="text" placeholder="Era uma vez…" aria-label="Texto do capítulo ${ci + 1}">${escapeHtml(b.text)}</textarea></div>`;
-                    })}
+                    }) + `
                     <div class="bk-add-row">
                         <button type="button" class="btn btn-sm" data-bk-act="bl-text" data-ci="${ci}">＋ Texto</button>
                         <label class="btn btn-sm file-btn">＋ Imagem<input type="file" accept="image/*" data-bk-img="${ci}" aria-label="Adicionar imagem ao capítulo ${ci + 1}"></label>
                         ${c.manual ? `<button type="button" class="btn btn-sm" data-bk-act="pg-new" data-ci="${ci}">📄 ＋ Página nova</button>` : ''}
-                    </div>
+                    </div>`}
                 </div>`;
             }).join('') : '<p class="empty-hint">Nenhum capítulo ainda. Comece pelo primeiro: o início de tudo.</p>';
             $$('#bkChapters textarea').forEach(growArea);
@@ -7138,6 +7160,201 @@
             pvSchedule();
             drawBkNav();
         }
+
+        // ✍️ texto corrido: o capítulo inteiro numa caixa só, como no Word. Cole o texto todo; imagens e quebras de página
+        // entram no meio do texto, onde está o cursor. Ao digitar, o editor separa sozinho nos mesmos blocos de sempre.
+        const FL_CE = (() => { const d = document.createElement('div'); try { d.contentEditable = 'plaintext-only'; } catch { return 'true'; } return d.contentEditable === 'plaintext-only' ? 'plaintext-only' : 'true'; })();
+        const flMode = new WeakMap(), flIds = new WeakMap(), flObjs = new Map();
+        let flSeq = 0, flSel = null;
+        // capítulo vazio já abre em texto corrido; os outros, do jeito que você deixou
+        function flowOn(c) {
+            if (!flMode.has(c)) flMode.set(c, !c.blocks.some(b => b.type === 'image' || (b.type === 'text' && b.text.trim())));
+            return flMode.get(c);
+        }
+        const flId = b => { if (!flIds.has(b)) { const id = 'f' + (++flSeq); flIds.set(b, id); flObjs.set(id, b); } return flIds.get(b); };
+        function flTokHTML(b) {
+            if (b.type === 'break') return `<div class="fl-brk" contenteditable="false" data-fl-k="${flId(b)}"><span>📄 Página nova a partir daqui</span><button type="button" class="icon-btn danger" data-fl-del aria-label="Tirar esta quebra de página">✕</button></div>`;
+            const src = b.pending ? b.pending.dataUrl : b.src;
+            return `<div class="fl-img" contenteditable="false" data-fl-k="${flId(b)}"><img src="${escapeHtml(bookImgSrc(src))}" data-src="${escapeHtml(src)}" onerror="bkImgRetry(this)" alt="">
+                <div class="fl-img-f"><b>🖼️ Imagem${b.pending ? ' <span class="bk-new">Nova · vai junto quando salvar</span>' : ''}</b>
+                    <select data-fl-size aria-label="Tamanho da imagem">${BK_SIZES.map(([v, t]) => `<option value="${v}" ${b.size === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+                    <input type="text" data-fl-cap value="${escapeHtml(b.caption)}" maxlength="140" placeholder="Legenda (opcional)" aria-label="Legenda da imagem">
+                    <button type="button" class="btn btn-sm btn-ghost" data-fl-del>✕ Tirar imagem</button></div></div>`;
+        }
+        function flowHTML(c, ci) {
+            let inner = '';
+            c.blocks.forEach((b, i) => {
+                if (b.type === 'text') inner += (i > 0 && c.blocks[i - 1].type === 'text' ? '\n' : '') + escapeHtml(b.text);
+                else inner += flTokHTML(b);
+            });
+            if (c.blocks.length && c.blocks[c.blocks.length - 1].type !== 'text') inner += '<br>';
+            return `<div class="bk-flow-bar">
+                    <label class="btn btn-sm file-btn">🖼️ Imagem aqui<input type="file" accept="image/*" multiple data-fl-file="${ci}" aria-label="Pôr imagem onde está o cursor no capítulo ${ci + 1}"></label>
+                    <button type="button" class="btn btn-sm" data-fl-brk-add="${ci}">📄 Página nova aqui</button>
+                </div>
+                <p class="bk-hint-sm">Cole ou escreva o capítulo inteiro aqui. Para pôr uma imagem, clique no ponto do texto e toque em 🖼️ Imagem aqui, ou arraste a foto para dentro do texto. Cada linha vira um parágrafo no livro.</p>
+                <div class="bk-flow" id="bkfl-${ci}" data-fl="${ci}" contenteditable="${FL_CE}" role="textbox" aria-multiline="true" spellcheck="true" data-ph="Era uma vez… (cole aqui o capítulo inteiro)" aria-label="Texto do capítulo ${ci + 1}">${inner}</div>`;
+        }
+        // lê a caixa e devolve os blocos: o texto entre as imagens vira um bloco de texto; ins entra onde está a marca
+        function flowRead(root, ins) {
+            const out = [];
+            let buf = '', put = false;
+            const flush = () => { const t = buf.replace(/\u00a0/g, ' ').trim(); if (t) out.push({ type: 'text', text: t }); buf = ''; };
+            const walk = n => {
+                for (const x of n.childNodes) {
+                    if (x.nodeType === 3) { buf += x.nodeValue; continue; }
+                    if (x.nodeType !== 1) continue;
+                    if (x.dataset.flK) { flush(); const b = flObjs.get(x.dataset.flK); if (b) out.push(b); }
+                    else if (x.hasAttribute('data-fl-at')) { flush(); if (ins) out.push(...ins); put = true; }
+                    else if (x.tagName === 'BR') buf += '\n';
+                    else {
+                        const blk = /^(DIV|P|LI|H[1-6]|BLOCKQUOTE|PRE)$/.test(x.tagName);
+                        if (blk && buf && !buf.endsWith('\n')) buf += '\n';
+                        walk(x);
+                        if (blk) buf += '\n';
+                    }
+                }
+            };
+            walk(root);
+            flush();
+            if (ins && !put) out.push(...ins);
+            return out;
+        }
+        const flMeta = c => { const imgs = c.blocks.filter(b => b.type === 'image').length; return `${wordsOf(c)} palavras${imgs ? ` · ${imgs} ${imgs > 1 ? 'imagens' : 'imagem'}` : ''}`; };
+        function flSync(root) {
+            const ci = Number(root.dataset.fl), c = bookDraft && bookDraft.chapters[ci];
+            if (!c) return;
+            c.blocks = flowRead(root);
+            const m = $(`#bkmeta-${ci}`);
+            if (m) m.textContent = flMeta(c);
+            setBookDirty();
+        }
+        // põe imagens/quebras onde está o cursor (ou onde soltou a foto); sem cursor na caixa, vão para o fim
+        function flInsert(ci, items, r) {
+            const c = bookDraft && bookDraft.chapters[ci], root = $(`#bkfl-${ci}`);
+            if (!c || !root || !items.length) return;
+            if (!r && flSel && flSel.root === root && root.contains(flSel.r.startContainer)) r = flSel.r;
+            if (r) {
+                r = r.cloneRange();
+                r.collapse(false);
+                const n = r.startContainer, el = n.nodeType === 1 ? n : n.parentElement, tok = el && el.closest('[data-fl-k]');
+                if (tok && root.contains(tok)) { r.setStartAfter(tok); r.collapse(true); }
+                const mark = document.createElement('span');
+                mark.setAttribute('data-fl-at', '');
+                r.insertNode(mark);
+            }
+            c.blocks = flowRead(root, items);
+            flSel = null;
+            drawBookChapters();
+            setBookDirty();
+            const root2 = $(`#bkfl-${ci}`), last = root2 && root2.querySelector(`[data-fl-k="${flId(items[items.length - 1])}"]`);
+            if (!last) return;
+            root2.focus({ preventScroll: true });
+            const rr = document.createRange();
+            rr.setStartAfter(last);
+            rr.collapse(true);
+            const sel = getSelection();
+            sel.removeAllRanges();
+            sel.addRange(rr);
+            last.scrollIntoView({ block: 'center', behavior: bkSmooth() });
+        }
+        async function flAddImgs(ci, files, r) {
+            files = [...files].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|gif|webp|avif|heic)$/i.test(f.name));
+            if (!files.length) return;
+            const keep = r || (flSel && flSel.root === $(`#bkfl-${ci}`) ? flSel.r.cloneRange() : null);
+            showNotice($('#bkNotice'), 'info', files.length > 1 ? `Preparando ${files.length} imagens…` : 'Preparando a imagem…');
+            const items = [];
+            try {
+                for (const file of files) {
+                    const img = await processImageFile(file, 1600, '#f3e8cf');
+                    items.push({ type: 'image', src: '', caption: '', size: 'normal', pending: { dataUrl: img.dataUrl, ext: img.ext } });
+                }
+            } catch (error) {
+                showNotice($('#bkNotice'), 'error', error.message);
+                if (!items.length) return;
+            }
+            if ($('#bkNotice').classList.contains('info')) $('#bkNotice').hidden = true;
+            flInsert(ci, items, keep);
+        }
+        // guarda onde estava o cursor dentro da caixa (tocar no botão tira o foco dela)
+        document.addEventListener('selectionchange', () => {
+            const s = getSelection();
+            if (!s.rangeCount) return;
+            const r = s.getRangeAt(0), n = r.startContainer, el = n.nodeType === 1 ? n : n.parentElement;
+            const root = el && el.closest && el.closest('.bk-flow');
+            if (root && !el.closest('[data-fl-k]')) flSel = { root, r: r.cloneRange() };
+        });
+        $('#bkChapters').addEventListener('input', e => {
+            const t = e.target;
+            if (t.matches && t.matches('[data-fl-cap]')) {
+                const b = flObjs.get(t.closest('[data-fl-k]').dataset.flK);
+                if (b) { b.caption = t.value; setBookDirty(); }
+                return;
+            }
+            if (t.classList && t.classList.contains('bk-flow')) flSync(t);
+        });
+        $('#bkChapters').addEventListener('change', e => {
+            const t = e.target;
+            if (t.matches('[data-fl-size]')) {
+                const b = flObjs.get(t.closest('[data-fl-k]').dataset.flK);
+                if (b) { b.size = t.value; setBookDirty(); }
+            } else if (t.dataset.flFile !== undefined) {
+                const files = t.files;
+                flAddImgs(Number(t.dataset.flFile), [...files]);
+                t.value = '';
+            }
+        });
+        $('#bkChapters').addEventListener('click', e => {
+            const t = e.target;
+            const mode = t.closest('[data-bk-flow]');
+            if (mode && bookDraft) {
+                const ci = Number(mode.dataset.bkFlow), c = bookDraft.chapters[ci];
+                if (!c) return;
+                flMode.set(c, mode.dataset.v === 'flow');
+                drawBookChapters(`[data-bk-flow="${ci}"][data-v="${mode.dataset.v}"]`);
+                return;
+            }
+            const add = t.closest('[data-fl-brk-add]');
+            if (add) { flInsert(Number(add.dataset.flBrkAdd), [{ type: 'break' }]); return; }
+            const del = t.closest('[data-fl-del]');
+            if (del) {
+                const tok = del.closest('[data-fl-k]'), root = tok && tok.closest('.bk-flow');
+                if (!root) return;
+                tok.remove();
+                flSync(root);
+                root.focus({ preventScroll: true });
+            }
+        });
+        // arrastar fotos do computador para dentro do texto
+        const flRoot = e => e.target && e.target.closest && e.target.closest('.bk-flow');
+        const hasFiles = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+        $('#bkChapters').addEventListener('dragover', e => {
+            const root = flRoot(e);
+            if (!root || !hasFiles(e)) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+            root.classList.add('fl-over');
+        });
+        $('#bkChapters').addEventListener('dragleave', e => { const root = flRoot(e); if (root && !root.contains(e.relatedTarget)) root.classList.remove('fl-over'); });
+        $('#bkChapters').addEventListener('drop', e => {
+            const root = flRoot(e);
+            if (!root || !hasFiles(e)) return;
+            e.preventDefault();
+            root.classList.remove('fl-over');
+            let r = null;
+            if (document.caretRangeFromPoint) r = document.caretRangeFromPoint(e.clientX, e.clientY);
+            else if (document.caretPositionFromPoint) { const p = document.caretPositionFromPoint(e.clientX, e.clientY); if (p) { r = document.createRange(); r.setStart(p.offsetNode, p.offset); } }
+            if (r && !root.contains(r.startContainer)) r = null;
+            flAddImgs(Number(root.dataset.fl), e.dataTransfer.files, r);
+        });
+        // colar: texto entra sempre sem formatação; imagem copiada sozinha (print, foto) entra como imagem
+        $('#bkChapters').addEventListener('paste', e => {
+            const root = flRoot(e), cd = e.clipboardData;
+            if (!root || !cd || e.target.matches('input')) return;
+            const text = cd.getData('text/plain'), files = [...(cd.files || [])].filter(f => /^image\//.test(f.type));
+            if (!text && files.length) { e.preventDefault(); flAddImgs(Number(root.dataset.fl), files); return; }
+            if (FL_CE !== 'plaintext-only' && text) { e.preventDefault(); document.execCommand('insertText', false, text); }
+        });
 
         // 🧭 barra de capítulos presa no alto: toca para ir ao capítulo; marca em qual você está
         const bkSmooth = () => Codex.reducedMotion && Codex.reducedMotion.matches ? 'auto' : 'smooth';
