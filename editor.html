@@ -7251,9 +7251,12 @@
             setBookDirty();
             const root2 = $(`#bkfl-${ci}`), last = root2 && root2.querySelector(`[data-fl-k="${flId(items[items.length - 1])}"]`);
             if (!last) return;
+            // cursor numa linha nova logo depois da imagem, pronto para continuar escrevendo (linha vazia não vai para o livro)
+            let spot = last.nextElementSibling;
+            if (!spot || spot.dataset.flK || spot.textContent.trim()) { spot = document.createElement('div'); spot.appendChild(document.createElement('br')); last.after(spot); }
             root2.focus({ preventScroll: true });
             const rr = document.createRange();
-            rr.setStartAfter(last);
+            rr.setStart(spot, 0);
             rr.collapse(true);
             const sel = getSelection();
             sel.removeAllRanges();
