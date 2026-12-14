@@ -543,13 +543,16 @@
             conversa: { icon: '🗣️', name: 'Pessoas conversando' }, taverna: { icon: '🍺', name: 'Taverna' }, vila: { icon: '🏘️', name: 'Vila medieval' },
             castelo: { icon: '🏰', name: 'Salão do castelo' }, lava: { icon: '🌋', name: 'Lava' }, nevasca: { icon: '❄️', name: 'Nevasca' },
             riacho: { icon: '💧', name: 'Riacho' }, espaco: { icon: '🌌', name: 'Espaço profundo' }, coro: { icon: '🏛️', name: 'Coro celestial' },
-            portal: { icon: '🔮', name: 'Portal / magia' }, coracao: { icon: '💓', name: 'Coração / tensão' }, relogio: { icon: '⏳', name: 'Relógio do tempo' }
+            portal: { icon: '🔮', name: 'Portal / magia' }, coracao: { icon: '💓', name: 'Coração / tensão' }, relogio: { icon: '⏳', name: 'Relógio do tempo' },
+            arena: { icon: '🏟️', name: 'Arena de batalha' }, duelo: { icon: '🗡️', name: 'Duelo de espadas' }, magia: { icon: '✨', name: 'Batalha mágica' },
+            dragao: { icon: '🐉', name: 'Dragão / fera' }, selva: { icon: '🌴', name: 'Selva' }, cachoeira: { icon: '🏞️', name: 'Cachoeira' }, pantano: { icon: '🐸', name: 'Pântano' }
         };
         const AMB_VOL = { off: 0, baixo: 0.45, alto: 0.9 };
         // acerto de volume para todas as cenas soarem parecidas
         const AMB_LEVEL = { chuva: 1, tempestade: 0.75, fogueira: 1, vento: 2, mar: 0.65, floresta: 4, noite: 5, caverna: 1.6, batalha: 1.1, misterio: 3,
-            conversa: 10, taverna: 2.6, vila: 3.2, castelo: 3, lava: 0.8, nevasca: 1.2, riacho: 3, espaco: 1.2, coro: 7, portal: 3, coracao: 1.1, relogio: 3 };
-        let amb = null, ambWant = '', audioOk = false, ambTimer = 0;
+            conversa: 10, taverna: 2.6, vila: 3.2, castelo: 3, lava: 0.8, nevasca: 1.2, riacho: 3, espaco: 1.2, coro: 7, portal: 3, coracao: 1.1, relogio: 3,
+            arena: 0.9, duelo: 2.6, magia: 3, dragao: 0.6, selva: 3.5, cachoeira: 0.6, pantano: 3 };
+        let ambs = [null, null], ambWant = '', audioOk = false, ambTimer = 0;
         const ac = () => (actx = actx || new (window.AudioContext || window.webkitAudioContext)());
         const nbuf = {};
         function noiseBuf(kind) {
@@ -651,6 +654,19 @@
             k.tone(t, { f0: f * 2, dur: 0.45, gain: g * 0.35, attack: 0.002, dest });
             k.tone(t, { f0: f * 3, dur: 0.2, gain: g * 0.15, attack: 0.002, dest });
         };
+        // espada batendo em espada: metal com parciais fora da série + estalo
+        const swordHit = (k, at, v, dest = k.out) => {
+            const f = rnd(700, 1300);
+            [1, 2.76, 5.4, 8.93].forEach((m, i) => k.tone(at, { f0: f * m, dur: rnd(0.4, 0.8) / (1 + i * 0.4), gain: 0.03 * v / (1 + i * 0.5), attack: 0.001, dest }));
+            k.burst(at, { dur: 0.04, type: 'highpass', freq: 2500, gain: 0.12 * v, dest });
+        };
+        // golpe no escudo de madeira
+        const shieldHit = (k, at, v, dest = k.out) => {
+            k.burst(at, { kind: 'brown', type: 'lowpass', freq: 350, dur: 0.15, gain: 0.45 * v, dest });
+            k.tone(at, { f0: 150, f1: 70, dur: 0.18, gain: 0.12 * v, dest });
+        };
+        // espada cortando o ar
+        const swoosh = (k, at, v, dest = k.out) => k.burst(at, { kind: 'pink', dur: 0.18, freq: 700, to: 3200, q: 1.2, gain: 0.14 * v, attack: 0.11, dest });
         // lareira / tocha: chiado grave e estalinhos
         const hearth = (k, g = 1) => {
             k.loop('brown', filt('lowpass', 380), gainN(0.3 * g));
@@ -1061,6 +1077,203 @@
                     }
                 };
             },
+            arena(k) {
+                const room = k.echo(0.23, 0.32, 2200);
+                const roar = gainN(0.1), rbp = filt('bandpass', 750, 0.6);
+                k.loop('pink', rbp, roar, room);
+                k.loop('brown', filt('lowpass', 220), gainN(0.25));
+                const talk = crowdVoices(k, 8, room, { far: 2200, gain: 0.06 });
+                const horn = filt('lowpass', 900, 1.5);
+                horn.connect(room);
+                let drum = 0, step = 0, cheer = 0, hornAt = 0, fight = null;
+                k.tick = t => {
+                    talk(t);
+                    if (!drum) { drum = t + 0.2; cheer = t + rnd(4, 9); hornAt = t + rnd(15, 30); }
+                    // tambores da arena, lentos e pesados
+                    while (drum < t + 0.2) {
+                        const v = [1, 0, 0.5, 0, 1, 0.5, 0.7, 0][step++ % 8];
+                        if (v) {
+                            k.tone(drum, { f0: 85, f1: 45, dur: 0.5, gain: 0.3 * v, dest: room });
+                            k.burst(drum, { kind: 'brown', type: 'lowpass', freq: 200, dur: 0.15, gain: 0.35 * v, dest: room });
+                        }
+                        drum += 0.42;
+                    }
+                    // a luta no meio da arena: sequência de golpes; no fim a plateia vibra
+                    if (!fight && Math.random() < 0.05) fight = { n: Math.ceil(rnd(2, 6)), next: t + 0.05 };
+                    while (fight && fight.next < t + 0.15) {
+                        const v = rnd(0.6, 1);
+                        if (Math.random() < 0.75) swordHit(k, fight.next, v, room); else shieldHit(k, fight.next, v, room);
+                        fight.next += rnd(0.22, 0.6);
+                        if (--fight.n <= 0) { fight = null; if (Math.random() < 0.5) cheer = Math.min(cheer, t + 0.3); }
+                    }
+                    // plateia gritando: sobe forte e volta
+                    if (t > cheer) {
+                        roar.gain.cancelScheduledValues(t); rbp.frequency.cancelScheduledValues(t);
+                        roar.gain.setTargetAtTime(rnd(0.35, 0.6), t, 0.25);
+                        roar.gain.setTargetAtTime(0.1, t + rnd(1.2, 2.5), 0.9);
+                        rbp.frequency.setTargetAtTime(rnd(900, 1200), t, 0.3);
+                        rbp.frequency.setTargetAtTime(750, t + 1.5, 1);
+                        cheer = t + rnd(6, 14);
+                    }
+                    // trompa de guerra
+                    if (t > hornAt) {
+                        [146.8, 220, 147.5].forEach(fq => k.tone(t + 0.05, { f0: fq, f1: fq * 0.985, dur: 2.6, gain: 0.035, type: 'sawtooth', attack: 0.35, dest: horn }));
+                        hornAt = t + rnd(35, 70);
+                    }
+                };
+            },
+            duelo(k) {
+                const wind = gainN(0.12), wbp = filt('bandpass', 500, 0.8);
+                k.loop('pink', wbp, wind);
+                k.loop('brown', filt('lowpass', 180), gainN(0.15));
+                let fight = null, rest = 0;
+                k.tick = t => {
+                    if (Math.random() < 0.03) { wbp.frequency.setTargetAtTime(rnd(300, 800), t, 2); wind.gain.setTargetAtTime(rnd(0.06, 0.2), t, 2); }
+                    if (!rest) rest = t + 1;
+                    if (!fight && t > rest) fight = { n: Math.ceil(rnd(3, 8)), next: t + 0.2 };
+                    while (fight && fight.next < t + 0.15) {
+                        const at = fight.next, v = rnd(0.6, 1), p = pan(rnd(-0.5, 0.5));
+                        p.connect(k.out);
+                        swoosh(k, at - 0.12, v, p);
+                        if (Math.random() < 0.8) swordHit(k, at, v, p); else if (Math.random() < 0.5) shieldHit(k, at, v, p);
+                        if (Math.random() < 0.6) k.burst(at + rnd(0.1, 0.2), { kind: 'brown', type: 'lowpass', freq: 600, dur: 0.08, gain: 0.25, dest: p }); // passo na terra
+                        setTimeout(() => { try { p.disconnect(); } catch {} }, 3000);
+                        fight.next += rnd(0.25, 0.7);
+                        if (--fight.n <= 0) { fight = null; rest = t + rnd(2.5, 7); }
+                    }
+                };
+            },
+            magia(k) {
+                const lp = filt('lowpass', 500, 3);
+                lp.connect(k.out);
+                drone(k, 'sawtooth', 65.4, 0.02, lp);
+                drone(k, 'sawtooth', 65.9, 0.02, lp);
+                k.lfo(lp.frequency, 0.15, 250);
+                const wet = k.echo(0.33, 0.45, 2500);
+                k.tick = t => {
+                    // feitiço carregando e explodindo
+                    if (Math.random() < 0.03) {
+                        const at = t + 0.05, f = rnd(300, 600), ch = rnd(0.6, 1.4);
+                        k.tone(at, { f0: f, f1: f * 4, dur: ch, gain: 0.03, type: 'triangle', attack: ch * 0.9, dest: wet });
+                        k.burst(at + ch, { kind: 'brown', type: 'lowpass', freq: 500, dur: 0.6, gain: 0.3, dest: wet });
+                        k.tone(at + ch, { f0: rnd(700, 1000), f1: 60, dur: 0.5, gain: 0.06, type: 'sawtooth', dest: wet });
+                    }
+                    // raio: estalos rápidos e trovão curto
+                    if (Math.random() < 0.015) {
+                        const at = t + rnd(0, 0.1), n = Math.ceil(rnd(4, 9));
+                        for (let i = 0; i < n; i++) k.burst(at + i * rnd(0.01, 0.04), { dur: rnd(0.005, 0.02), type: 'highpass', freq: rnd(2000, 6000), gain: rnd(0.07, 0.17) });
+                        k.burst(at, { kind: 'brown', type: 'lowpass', freq: 300, dur: 1.2, gain: 0.3, attack: 0.01 });
+                    }
+                    // brilho mágico
+                    if (Math.random() < 0.02) { const f = [1046.5, 1318.5, 1568, 2093][Math.floor(rnd(0, 4))]; for (let i = 0; i < 4; i++) k.tone(t + i * 0.07, { f0: f * (1 + i * 0.25), dur: 0.8, gain: 0.012, dest: wet }); }
+                };
+            },
+            dragao(k) {
+                const g = gainN(0.25), bp = filt('bandpass', 300, 0.7);
+                k.loop('brown', bp, g);
+                k.lfo(g.gain, 0.07, 0.1);
+                k.loop('brown', filt('lowpass', 120), gainN(0.3));
+                const cave = k.echo(0.37, 0.4, 1500);
+                const roarAt = at => {
+                    const a = ac(), dur = rnd(1.8, 3), f = rnd(55, 85), lp = filt('lowpass', 300, 1.5), gg = gainN(0), am = a.createOscillator(), amg = gainN(0.12);
+                    [1, 1.03].forEach(m => {
+                        const o = a.createOscillator();
+                        o.type = 'sawtooth';
+                        o.frequency.setValueAtTime(f * m, at);
+                        o.frequency.linearRampToValueAtTime(f * m * 1.4, at + dur * 0.3);
+                        o.frequency.linearRampToValueAtTime(f * m * 0.7, at + dur);
+                        o.connect(lp); o.start(at); o.stop(at + dur + 0.1);
+                    });
+                    lp.frequency.setValueAtTime(300, at);
+                    lp.frequency.linearRampToValueAtTime(1400, at + dur * 0.3);
+                    lp.frequency.linearRampToValueAtTime(250, at + dur);
+                    gg.gain.setValueAtTime(0, at);
+                    gg.gain.linearRampToValueAtTime(0.3, at + 0.3);
+                    gg.gain.setValueAtTime(0.3, at + dur * 0.6);
+                    gg.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+                    am.frequency.value = rnd(22, 32); am.connect(amg).connect(gg.gain); am.start(at); am.stop(at + dur + 0.1); // aspereza da garganta
+                    lp.connect(gg).connect(cave);
+                    k.burst(at, { kind: 'pink', dur, freq: 700, to: 300, q: 0.8, gain: 0.25, attack: 0.3, dest: cave });
+                };
+                let roar = 0, wings = null;
+                k.tick = t => {
+                    if (!roar) roar = t + rnd(2, 6);
+                    if (t > roar) { roarAt(t + 0.05); if (Math.random() < 0.3) roarAt(t + rnd(3.5, 4.5)); roar = t + rnd(14, 28); }
+                    // asas enormes batendo: chega perto e vai embora
+                    if (!wings && Math.random() < 0.006) wings = { n: Math.ceil(rnd(5, 9)), i: 0, next: t + 0.05 };
+                    while (wings && wings.next < t + 0.15) {
+                        const v = Math.sin(Math.PI * (wings.i + 0.5) / wings.n);
+                        k.burst(wings.next, { kind: 'brown', type: 'lowpass', freq: 350, dur: 0.35, gain: 0.5 * v, attack: 0.08 });
+                        k.burst(wings.next, { kind: 'pink', dur: 0.3, freq: 500, to: 1200, q: 0.8, gain: 0.06 * v, attack: 0.1 });
+                        wings.next += rnd(0.65, 0.8);
+                        if (++wings.i >= wings.n) wings = null;
+                    }
+                    // sopro de fogo ao longe
+                    if (Math.random() < 0.004) {
+                        const at = t + 0.05, d = rnd(1.5, 2.5);
+                        k.burst(at, { kind: 'pink', dur: d, freq: 1100, to: 600, q: 0.6, gain: 0.3, attack: 0.25, dest: cave });
+                        for (let i = 0; i < 12; i++) k.burst(at + rnd(0, d), { dur: rnd(0.003, 0.015), type: 'highpass', freq: rnd(2000, 5000), gain: rnd(0.05, 0.15) });
+                    }
+                };
+            },
+            selva(k) {
+                const hum = gainN(0.05);
+                k.loop('pink', filt('bandpass', 1800, 0.5), hum);
+                k.lfo(hum.gain, 0.05, 0.02);
+                k.loop('brown', filt('lowpass', 200), gainN(0.08));
+                // cigarras: chiado agudo pulsando, que cresce e some
+                const amp = gainN(0.04), lvl = gainN(0);
+                k.loop('white', filt('bandpass', 5200, 5), amp, lvl);
+                k.lfo(amp.gain, 42, 0.04);
+                let cicada = 0;
+                k.tick = t => {
+                    if (!cicada) cicada = t + rnd(1, 4);
+                    if (t > cicada) { lvl.gain.setTargetAtTime(rnd(0.4, 1), t, 1.5); lvl.gain.setTargetAtTime(0, t + rnd(5, 10), 2); cicada = t + rnd(14, 26); }
+                    // pássaros exóticos: assobio que sobe e desce
+                    if (Math.random() < 0.03) {
+                        const f = rnd(900, 1600), n = Math.ceil(rnd(1, 3));
+                        for (let i = 0; i < n; i++) { const at = t + i * 0.35; k.tone(at, { f0: f, f1: f * 1.8, dur: 0.12, gain: 0.03 }); k.tone(at + 0.13, { f0: f * 1.8, f1: f * 0.9, dur: 0.18, gain: 0.03 }); }
+                    }
+                    // papagaio gritando
+                    if (Math.random() < 0.008) { const at = t + 0.05, f = rnd(1500, 2200); for (let i = 0; i < 2; i++) k.tone(at + i * 0.18, { f0: f, f1: f * 0.7, dur: 0.14, gain: 0.012, type: 'sawtooth', attack: 0.01 }); }
+                    // sapinhos
+                    if (Math.random() < 0.05) { const f = rnd(350, 600), n = Math.ceil(rnd(2, 5)); for (let i = 0; i < n; i++) k.tone(t + i * 0.09, { f0: f, f1: f * 0.8, dur: 0.05, gain: 0.025, type: 'triangle' }); }
+                    // macaco ao longe
+                    if (Math.random() < 0.004) { const n = Math.ceil(rnd(3, 6)); for (let i = 0; i < n; i++) k.tone(t + 0.1 + i * 0.28, { f0: rnd(380, 450), f1: rnd(800, 1000), dur: 0.22, gain: 0.02, attack: 0.03 }); }
+                    // gota caindo da copa das árvores
+                    if (Math.random() < 0.05) k.tone(t + rnd(0, 0.1), { f0: rnd(1200, 2000), f1: rnd(600, 900), dur: 0.04, gain: 0.02 });
+                };
+            },
+            cachoeira(k) {
+                const g = gainN(0.45);
+                k.loop('white', filt('lowpass', 3500), filt('highpass', 150), g);
+                k.lfo(g.gain, 0.13, 0.05);
+                k.loop('brown', filt('lowpass', 180), gainN(0.5));
+                k.loop('pink', filt('bandpass', 900, 0.6), gainN(0.2));
+                k.tick = t => { for (let i = 0; i < 3; i++) if (Math.random() < 0.6) k.burst(t + rnd(0, 0.1), { dur: rnd(0.01, 0.04), freq: rnd(1500, 4500), q: 2, gain: rnd(0.03, 0.09) }); };
+            },
+            pantano(k) {
+                k.loop('brown', filt('lowpass', 250), gainN(0.15));
+                k.loop('pink', filt('bandpass', 900, 0.5), gainN(0.03));
+                const frogs = [0, 1, 2].map(() => { const lp = filt('lowpass', 800, 4), p = pan(rnd(-0.8, 0.8)); lp.connect(p).connect(k.out); return { f: rnd(110, 220), next: 0, lp }; });
+                // mosquito passando perto da orelha
+                const mos = gainN(0), mbp = filt('bandpass', 1300, 2);
+                const mo = drone(k, 'sawtooth', 620, 1, mbp);
+                mbp.connect(mos).connect(k.out);
+                k.lfo(mo.frequency, 6, 18);
+                k.tick = t => {
+                    for (const fr of frogs) {
+                        if (!fr.next) fr.next = t + rnd(0.5, 4);
+                        if (t > fr.next) {
+                            const n = Math.ceil(rnd(1, 4));
+                            for (let i = 0; i < n; i++) { const at = t + i * 0.32; k.tone(at, { f0: fr.f, f1: fr.f * 0.85, dur: 0.12, gain: 0.06, type: 'sawtooth', attack: 0.02, dest: fr.lp }); k.tone(at + 0.13, { f0: fr.f * 1.1, f1: fr.f * 0.9, dur: 0.16, gain: 0.06, type: 'sawtooth', attack: 0.02, dest: fr.lp }); }
+                            fr.next = t + rnd(2, 7);
+                        }
+                    }
+                    if (Math.random() < 0.04) { const f = rnd(150, 400); k.tone(t + rnd(0, 0.1), { f0: f, f1: f * 2.2, dur: 0.08, gain: 0.05 }); } // bolhas no lodo
+                    if (Math.random() < 0.006) { mos.gain.cancelScheduledValues(t); mos.gain.setTargetAtTime(0.012, t, 0.6); mos.gain.setTargetAtTime(0, t + rnd(1.5, 3), 0.6); }
+                };
+            },
             relogio(k) {
                 const room = k.echo(0.31, 0.35, 3000);
                 drone(k, 'sine', 55, 0.025, k.out);
@@ -1238,6 +1451,11 @@
             const c = curChapter();
             return c && AMB[c.ambient] ? c.ambient : '';
         }
+        // 🎧 os sons do capítulo: o principal e, se tiver, o misturado com ele
+        function curAmbients() {
+            const c = curChapter(), a = curAmbient();
+            return [a, a && AMB[c.ambient2] && c.ambient2 !== a ? c.ambient2 : ''];
+        }
         function stopScene(k, fade = 1.6) {
             if (!k) return;
             const t = actx.currentTime;
@@ -1248,22 +1466,30 @@
             setTimeout(() => { k.srcs.forEach(s => { try { s.stop(); } catch {} }); try { k.out.disconnect(); } catch {} }, fade * 1000 + 200);
         }
         function setAmbient() {
-            ambWant = opts.amb === 'off' ? '' : curAmbient();
+            const want = opts.amb === 'off' ? ['', ''] : curAmbients();
+            ambWant = want[0];
             if (!audioOk || !actx) return;
-            const vol = (AMB_VOL[opts.amb] ?? AMB_VOL.baixo) * (AMB_LEVEL[ambWant] || 1);
-            if (amb && amb.name === ambWant) { amb.out.gain.setTargetAtTime(vol, actx.currentTime, 0.4); return; }
-            stopScene(amb);
-            amb = null;
-            if (!ambWant) return;
-            try {
-                amb = scene(ambWant);
-                BUILD[ambWant](amb);
-                const t = actx.currentTime;
-                amb.out.gain.setValueAtTime(0, t);
-                amb.out.gain.linearRampToValueAtTime(vol, t + 2.2);
-            } catch { amb = null; }
+            // dois sons juntos: cada um um pouco mais baixo, para a soma não ficar alta demais
+            const mix = want[1] ? 0.75 : 1;
+            for (let i = 0; i < 2; i++) {
+                const w = want[i], vol = (AMB_VOL[opts.amb] ?? AMB_VOL.baixo) * (AMB_LEVEL[w] || 1) * mix, j = 1 - i;
+                // o som só trocou de lugar (era o misturado e virou o principal): continua tocando sem recomeçar
+                if (w && (!ambs[i] || ambs[i].name !== w) && ambs[j] && ambs[j].name === w && want[j] !== w) [ambs[i], ambs[j]] = [ambs[j], ambs[i]];
+                if (ambs[i] && ambs[i].name === w) { ambs[i].out.gain.setTargetAtTime(vol, actx.currentTime, 0.4); continue; }
+                stopScene(ambs[i]);
+                ambs[i] = null;
+                if (!w) continue;
+                try {
+                    const k = scene(w);
+                    BUILD[w](k);
+                    const t = actx.currentTime;
+                    k.out.gain.setValueAtTime(0, t);
+                    k.out.gain.linearRampToValueAtTime(vol, t + 2.2);
+                    ambs[i] = k;
+                } catch {}
+            }
         }
-        ambTimer = setInterval(() => { if (amb && amb.tick && actx && actx.state === 'running') amb.tick(actx.currentTime + 0.05); }, 100);
+        ambTimer = setInterval(() => { if (!actx || actx.state !== 'running') return; ambs.forEach(k => { if (k && k.tick) k.tick(actx.currentTime + 0.05); }); }, 100);
         // o navegador só deixa tocar som depois do primeiro toque ou tecla
         function unlockAudio() {
             if (audioOk) return;
@@ -1330,6 +1556,7 @@
                     coverImg: c && c.coverPage ? safeSrc(str(c.coverImg).trim()) : '',
                     title: str(c && c.title).trim(),
                     ambient: str(c && c.ambient),
+                    ambient2: str(c && c.ambient2),
                     realm: REALMS.includes(c && c.realm) ? c.realm : '',
                     music: musicKey(c && c.music),
                     blocks: (Array.isArray(c && c.blocks) ? c.blocks : []).map((x, oi) => x && x.type === 'break' ? { oi, type: 'break' } : x && x.type === 'image'
@@ -1979,12 +2206,12 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
                 const p = P[seq[pos]];
                 if (p && p.ch !== undefined) txt = `Cap. ${roman(p.ch + 1)} · ${txt}`;
             }
-            const am = opts.amb !== 'off' && curAmbient();
-            if (am) txt += ' · ' + AMB[am].icon;
+            const am = opts.amb !== 'off' ? curAmbients().filter(Boolean) : [];
+            if (am.length) txt += ' · ' + am.map(x => AMB[x].icon).join('');
             if (curMusic()) txt += ' · 🎵';
             $('pageInfo').textContent = txt;
             drawRibbon();
-            $('pageInfo').title = am ? 'Som ambiente: ' + AMB[am].name : '';
+            $('pageInfo').title = am.length ? 'Som ambiente: ' + am.map(x => AMB[x].name).join(' + ') : '';
             setAmbient();
             setMusic();
             $('progress').style.width = (max ? pos / max * 100 : 0) + '%';

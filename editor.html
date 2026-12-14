@@ -1209,6 +1209,7 @@
         .bk-meta { font-size: 0.8rem; color: var(--text-3); margin: 0 0 10px 52px; }
         .bk-amb { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px 52px; font-size: 0.85rem; color: var(--text-2); }
         .bk-amb select { width: auto; min-width: min(200px, 100%); max-width: 100%; }
+        .bk-amb-hint { margin: -6px 0 12px 52px; }
         .bk-chapters > .bk-ch { min-width: 0; }
         .bk-font-prev { margin: 8px 0 0; padding: 12px 14px; border-radius: 10px; background: #f3e8cf; color: #2d2117; font-size: 1.05rem; line-height: 1.45; }
         .bk-font-prev b { display: block; margin-bottom: 4px; font-size: 1.25rem; color: #2a1a0f; letter-spacing: 0.04em; }
@@ -6845,6 +6846,7 @@
                 chapters: (Array.isArray(b.chapters) ? b.chapters : []).map(c => ({
                     title: str(c && c.title),
                     ambient: BOOK_AMB.some(([v]) => v && v === c.ambient) ? c.ambient : '',
+                    ambient2: c.ambient && c.ambient2 !== c.ambient && BOOK_AMB.some(([v]) => v && v === c.ambient2) ? c.ambient2 : '',
                     realm: BOOK_REALMS.some(([v]) => v && v === (c && c.realm)) ? c.realm : '',
                     music: str(c && c.music),
                     musicPending: keepPending(c && c.musicPending),
@@ -6893,11 +6895,12 @@
         const BOOK_REALMS = [['', '📜 Nenhum (papel clássico)'], ['vulcao', '🌋 Vulcânico', 'Reinos'], ['gelo', '❄️ Gelo', 'Reinos'], ['natureza', '🌿 Natureza', 'Reinos'], ['raio', '⚡ Raio', 'Reinos'], ['origem', '✴️ Origem de tudo', 'Cósmicos'], ['nebulosa', '🌌 Nebulosa', 'Cósmicos'], ['vazio', '🕳️ O Vazio', 'Cósmicos'], ['constelacao', '⭐ Constelação', 'Cósmicos'], ['supernova', '🌟 Supernova', 'Cósmicos'], ['solar', '☀️ Solar', 'Cósmicos'], ['lunar', '🌕 Lunar', 'Cósmicos'], ['planetario', '🪐 Planetário', 'Cósmicos'], ['cometa', '☄️ Cometa', 'Cósmicos'], ['aurora', '🌈 Aurora cósmica', 'Cósmicos'], ['horizonte', '⚫ Horizonte de eventos', 'Cósmicos'], ['galaxia', '🌀 Galáxia espiral', 'Cósmicos'], ['meteoros', '🌠 Chuva de meteoros', 'Cósmicos'], ['pulsar', '📡 Pulsar', 'Cósmicos'], ['poeira', '✨ Poeira estelar', 'Cósmicos'], ['templo', '🏛️ Templo celestial', 'Cósmicos'], ['asteroides', '🪨 Cinturão de asteroides', 'Cósmicos'], ['ladoescuro', '🌑 Lado escuro da lua', 'Cósmicos'], ['portal', '🔮 Portal', 'Cósmicos'], ['cometagelo', '🧊 Cometa congelado', 'Cósmicos'], ['fimdostempos', '⏳ Fim dos tempos', 'Cósmicos'], ['bigbang', '💥 Big Bang', 'Cósmicos'], ['astral', '💭 Astral / sonho', 'Cósmicos'], ['moribunda', '🔴 Estrela moribunda', 'Cósmicos'], ['guerra', '🚀 Guerra estelar', 'Cósmicos'], ['vulcaocosmico', '🌋 Vulcão cósmico', 'Cósmicos'], ['florestaestelar', '🌳 Floresta estelar', 'Cósmicos'], ['tempestadecosmica', '🌩️ Tempestade cósmica', 'Cósmicos']];
         const REALM_AMB = { vulcao: 'lava', gelo: 'nevasca', natureza: 'floresta', raio: 'tempestade', origem: 'coro', nebulosa: 'espaco', vazio: 'espaco', constelacao: 'noite', supernova: 'misterio', solar: 'vento', lunar: 'noite', planetario: 'noite', cometa: 'noite', aurora: 'vento', horizonte: 'misterio', galaxia: 'espaco', meteoros: 'noite', pulsar: 'misterio', poeira: 'noite', templo: 'coro', asteroides: 'caverna', ladoescuro: 'vento', portal: 'portal', cometagelo: 'nevasca', fimdostempos: 'relogio', bigbang: 'misterio', astral: 'noite', moribunda: 'fogueira', guerra: 'batalha', vulcaocosmico: 'lava', florestaestelar: 'floresta', tempestadecosmica: 'tempestade' };
         const realmOptions = cur => { let g = null, out = ''; for (const [v, t, grp] of BOOK_REALMS) { if (grp !== g) { if (g) out += '</optgroup>'; if (grp) out += `<optgroup label="${grp}">`; g = grp; } out += `<option value="${v}" ${cur === v ? 'selected' : ''}>${t}</option>`; } return out + (g ? '</optgroup>' : ''); };
-        const BOOK_AMB = [['', 'Sem som'], ['chuva', '🌧️ Chuva', 'Natureza'], ['tempestade', '⛈️ Tempestade', 'Natureza'], ['vento', '🌬️ Vento', 'Natureza'], ['nevasca', '❄️ Nevasca (vento gelado e gelo rachando)', 'Natureza'], ['mar', '🌊 Mar', 'Natureza'], ['riacho', '💧 Riacho', 'Natureza'], ['floresta', '🌲 Floresta', 'Natureza'], ['noite', '🌙 Noite (grilos e coruja)', 'Natureza'], ['fogueira', '🔥 Fogueira', 'Natureza'], ['lava', '🌋 Lava (borbulhas e rocha)', 'Natureza'], ['caverna', '🕳️ Caverna', 'Natureza'],
-            ['conversa', '🗣️ Pessoas conversando', 'Gente e lugares'], ['taverna', '🍺 Taverna (conversa, copos e alaúde)', 'Gente e lugares'], ['vila', '🏘️ Vila medieval (cavalos, ferreiro, sino)', 'Gente e lugares'], ['castelo', '🏰 Salão do castelo (tochas, passos, eco)', 'Gente e lugares'], ['batalha', '⚔️ Batalha ao longe', 'Gente e lugares'],
+        const BOOK_AMB = [['', 'Sem som'], ['chuva', '🌧️ Chuva', 'Natureza'], ['tempestade', '⛈️ Tempestade', 'Natureza'], ['vento', '🌬️ Vento', 'Natureza'], ['nevasca', '❄️ Nevasca (vento gelado e gelo rachando)', 'Natureza'], ['mar', '🌊 Mar', 'Natureza'], ['riacho', '💧 Riacho', 'Natureza'], ['floresta', '🌲 Floresta', 'Natureza'], ['noite', '🌙 Noite (grilos e coruja)', 'Natureza'], ['fogueira', '🔥 Fogueira', 'Natureza'], ['lava', '🌋 Lava (borbulhas e rocha)', 'Natureza'], ['caverna', '🕳️ Caverna', 'Natureza'], ['selva', '🌴 Selva (cigarras, pássaros, sapos)', 'Natureza'], ['cachoeira', '🏞️ Cachoeira', 'Natureza'], ['pantano', '🐸 Pântano (sapos, lodo, mosquito)', 'Natureza'],
+            ['conversa', '🗣️ Pessoas conversando', 'Gente e lugares'], ['taverna', '🍺 Taverna (conversa, copos e alaúde)', 'Gente e lugares'], ['vila', '🏘️ Vila medieval (cavalos, ferreiro, sino)', 'Gente e lugares'], ['castelo', '🏰 Salão do castelo (tochas, passos, eco)', 'Gente e lugares'],
+            ['arena', '🏟️ Arena de batalha (plateia, espadas, tambores)', 'Batalhas e criaturas'], ['batalha', '⚔️ Batalha ao longe', 'Batalhas e criaturas'], ['duelo', '🗡️ Duelo de espadas', 'Batalhas e criaturas'], ['magia', '✨ Batalha mágica (feitiços e raios)', 'Batalhas e criaturas'], ['dragao', '🐉 Dragão / fera (rugidos e asas)', 'Batalhas e criaturas'],
             ['misterio', '🌑 Mistério', 'Clima da cena'], ['coracao', '💓 Coração / tensão', 'Clima da cena'], ['relogio', '⏳ Relógio do tempo', 'Clima da cena'],
             ['espaco', '🌌 Espaço profundo', 'Cósmicos'], ['coro', '🏛️ Coro celestial', 'Cósmicos'], ['portal', '🔮 Portal / magia', 'Cósmicos']];
-        const ambOptions = cur => { let g = null, out = ''; for (const [v, t, grp] of BOOK_AMB) { if (grp !== g) { if (g) out += '</optgroup>'; if (grp) out += `<optgroup label="${grp}">`; g = grp; } out += `<option value="${v}" ${cur === v ? 'selected' : ''}>${t}</option>`; } return out + (g ? '</optgroup>' : ''); };
+        const ambOptions = (cur, skip, none) => { let g = null, out = ''; for (const [v, t0, grp] of BOOK_AMB) { if (skip && v === skip) continue; const t = !v && none ? none : t0; if (grp !== g) { if (g) out += '</optgroup>'; if (grp) out += `<optgroup label="${grp}">`; g = grp; } out += `<option value="${v}" ${cur === v ? 'selected' : ''}>${t}</option>`; } return out + (g ? '</optgroup>' : ''); };
         const bookJSON = d => JSON.stringify(d);
         let bookDraftTimer = 0;
         function setBookDirty() {
@@ -7112,6 +7115,7 @@
                     ${chCoverHTML(c, ci)}
                     <label class="bk-amb"><span>🏰 Reino</span><select data-bk-realm="${ci}" aria-label="Reino do capítulo ${ci + 1}">${realmOptions(c.realm)}</select></label>
                     <label class="bk-amb"><span>🎧 Som ambiente</span><select data-bk-ch="${ci}" data-field="ambient" aria-label="Som ambiente do capítulo ${ci + 1}">${ambOptions(c.ambient)}</select></label>
+                    ${c.ambient ? `<label class="bk-amb"><span>➕ Misturar com</span><select data-bk-amb2="${ci}" aria-label="Segundo som ambiente do capítulo ${ci + 1}, tocando junto">${ambOptions(c.ambient2, c.ambient, 'Nada (só um som)')}</select></label>${c.ambient2 ? '' : '<p class="bk-hint-sm bk-amb-hint">Dá para tocar dois sons juntos. Ex.: 🏟️ Arena + 🌲 Floresta = batalha no reino da natureza.</p>'}` : ''}
                     ${(() => { const mm = c.music === 'none' ? 'none' : c.musicOwn ? 'own' : ''; return `<label class="bk-amb"><span>🎵 Música</span><select data-bk-musmode="${ci}" aria-label="Música do capítulo ${ci + 1}"><option value="" ${mm === '' ? 'selected' : ''}>Tema do livro</option><option value="none" ${mm === 'none' ? 'selected' : ''}>Sem música</option><option value="own" ${mm === 'own' ? 'selected' : ''}>Outra música…</option></select></label>${mm === 'own' ? `<div class="bk-mus-ch">${musicFields(c, ci, `música do capítulo ${ci + 1}`)}</div>` : ''}`; })()}
                     <label class="bk-amb"><span>📄 Páginas</span><select data-bk-pgmode="${ci}" aria-label="Como as páginas do capítulo ${ci + 1} são montadas"><option value="" ${c.manual ? '' : 'selected'}>Automáticas (o livro monta)</option><option value="manual" ${c.manual ? 'selected' : ''}>Manuais (eu monto cada página)</option></select></label>
                     ${(() => { const on = flowOn(c); return `<div class="bk-mode" role="group" aria-label="Jeito de escrever o capítulo ${ci + 1}"><button type="button" data-bk-flow="${ci}" data-v="flow" aria-pressed="${on}">✍️ Texto corrido</button><button type="button" data-bk-flow="${ci}" data-v="blocks" aria-pressed="${!on}">🧱 Blocos</button></div>`; })()}
@@ -7537,8 +7541,20 @@
                 setBookDirty();
                 return;
             }
+            if (t.dataset.bkAmb2 !== undefined) {
+                const ci = Number(t.dataset.bkAmb2), c = bookDraft.chapters[ci];
+                if (!c) return;
+                c.ambient2 = t.value;
+                drawBookChapters(`[data-bk-amb2="${ci}"]`);
+                setBookDirty();
+                return;
+            }
             if (t.tagName === 'SELECT' && t.dataset.bkCh !== undefined && t.dataset.bkBl === undefined) {
-                bookDraft.chapters[Number(t.dataset.bkCh)].ambient = t.value;
+                const ci = Number(t.dataset.bkCh), c = bookDraft.chapters[ci];
+                c.ambient = t.value;
+                // sem som principal não tem o que misturar; e o mesmo som duas vezes não faz sentido
+                if (!c.ambient || c.ambient2 === c.ambient) c.ambient2 = '';
+                drawBookChapters(`[data-bk-ch="${ci}"][data-field="ambient"]`);
                 setBookDirty();
                 return;
             }
@@ -7659,7 +7675,7 @@
                 title: d.title.trim() || 'Crônicas do Codex', subtitle: d.subtitle.trim(), author: d.author.trim(),
                 cover: d.coverPending ? d.coverPending.dataUrl : d.cover, font: d.font,
                 chapters: d.chapters.map((c, ci) => ({
-                    title: c.title.trim(), ambient: c.ambient, realm: c.realm, manual: c.manual,
+                    title: c.title.trim(), ambient: c.ambient, ambient2: c.ambient2, realm: c.realm, manual: c.manual,
                     coverPage: c.coverPage, coverImg: c.coverPending ? c.coverPending.dataUrl : c.coverImg ? bookImgSrc(c.coverImg) : '',
                     blocks: c.blocks.map((b, bi) => b.type === 'break' ? { type: 'break' } : b.type === 'image' ? { type: 'image', src: src(b), caption: b.caption.trim(), size: b.size, ...pvDim(ci, bi) } : { type: 'text', text: b.text })
                 }))
@@ -7964,6 +7980,7 @@
                     title: c.title.trim(),
                     ...(chMusic[i] ? { music: chMusic[i] } : {}),
                     ...(c.ambient ? { ambient: c.ambient } : {}),
+                    ...(c.ambient && c.ambient2 ? { ambient2: c.ambient2 } : {}),
                     ...(c.realm ? { realm: c.realm } : {}),
                     ...(c.manual ? { manual: true } : {}),
                     ...(c.coverPage ? { coverPage: true } : {}),
