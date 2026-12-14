@@ -358,6 +358,10 @@
         .rm-cos .fig figcaption, .rm-cos .plate figcaption { color: var(--rm-head); }
         .rm-cos:not(.rm-lt) .ink, .rm-cos:not(.rm-lt).pg-spread > img, .rm-cos:not(.rm-lt).pg-bleed > img { mix-blend-mode: normal; }
         .rm-cos:not(.rm-lt) .sp-cap { color: var(--rm-ink); background: linear-gradient(transparent, rgba(8, 6, 18, 0.85) 45%); }
+        /* em qualquer reino as imagens aparecem com as cores de verdade, sem cara de pintura antiga (o papel clássico continua envelhecido) */
+        :is(.rm-vulcao, .rm-gelo, .rm-natureza, .rm-raio, .rm-cos) .ink, :is(.rm-vulcao, .rm-gelo, .rm-natureza, .rm-raio, .rm-cos).pg-spread > img, :is(.rm-vulcao, .rm-gelo, .rm-natureza, .rm-raio, .rm-cos).pg-bleed > img { mix-blend-mode: normal; }
+        :is(.rm-vulcao, .rm-gelo, .rm-natureza, .rm-raio, .rm-cos) .ink img, :is(.rm-vulcao, .rm-gelo, .rm-natureza, .rm-raio, .rm-cos).pg-spread > img, :is(.rm-vulcao, .rm-gelo, .rm-natureza, .rm-raio, .rm-cos).pg-bleed > img { filter: none; }
+        :is(.rm-vulcao, .rm-gelo, .rm-natureza, .rm-raio, .rm-cos) .ink::after, .page:is(.rm-vulcao, .rm-gelo, .rm-natureza, .rm-raio, .rm-cos):is(.pg-spread, .pg-bleed)::before { display: none; }
         @media (prefers-reduced-motion: reduce) { .rm-fx, .rm-fx::before, .rm-fx::after { animation: none !important; } }
         /* 📖 tela cheia: só o livro e os controles */
         .fs-out { display: none; }
