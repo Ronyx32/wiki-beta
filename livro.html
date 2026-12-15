@@ -538,8 +538,14 @@
         let BOOK = null, P = [], seq = [], chapterIdx = [], contentStart = 0;
         let mode = 'spread', pos = 0, busy = null, queued = 0, scale = 1;
         const OPT_KEY = 'codex.livro.opts';
-        let opts = { style: 'dobra', speed: 'normal', layout: 'auto', amb: 'baixo', music: 'baixa', muffle: '1', realms: '1', size: 'm', contrast: 'normal', finish: '0', sound: localStorage.getItem('codex.livro.som') !== '0' };
-        try { Object.assign(opts, JSON.parse(localStorage.getItem(OPT_KEY) || '{}')); } catch {}
+        let opts = { style: 'dobra', speed: 'normal', layout: 'auto', amb: 'baixo', music: 'baixa', muffle: '0', realms: '1', size: 'm', contrast: 'normal', finish: '0', sound: localStorage.getItem('codex.livro.som') !== '0' };
+        try {
+            const saved = JSON.parse(localStorage.getItem(OPT_KEY) || '{}');
+            // 🎵 música passou a vir limpa por padrão: quem salvou opções antes (abafada era o padrão) começa limpa
+            if (saved.mv !== 1) delete saved.muffle;
+            Object.assign(opts, saved);
+        } catch {}
+        opts.mv = 1;
         // 👁️ prévia: o editor abre o livro num quadro e manda o rascunho; aqui sem som e sem salvar opções
         const PREVIEW = new URLSearchParams(location.search).has('preview') && window.parent !== window;
         if (PREVIEW) { opts.amb = 'off'; opts.music = 'off'; opts.layout = 'auto'; document.body.classList.add('preview'); }
@@ -1306,7 +1312,7 @@
             }
         };
         // ---------- música tema (MP3 do próprio site ou vídeo do YouTube) ----------
-        const MUS_VOL = { off: 0, baixa: 0.4, alta: 0.85 };
+        const MUS_VOL = { off: 0, baixa: 0.3, alta: 0.85 };
         // abafada: corta os agudos, como música tocando em outro cômodo (o YouTube não deixa filtrar, então lá só fica mais baixa)
         const muffled = () => opts.muffle !== '0';
         const musVol = () => (MUS_VOL[opts.music] ?? MUS_VOL.baixa);
