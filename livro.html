@@ -1312,7 +1312,7 @@
             }
         };
         // ---------- música tema (MP3 do próprio site ou vídeo do YouTube) ----------
-        const MUS_VOL = { off: 0, baixa: 0.3, alta: 0.85 };
+        const MUS_VOL = { off: 0, baixa: 0.4, alta: 0.85 };
         // abafada: corta os agudos, como música tocando em outro cômodo (o YouTube não deixa filtrar, então lá só fica mais baixa)
         const muffled = () => opts.muffle !== '0';
         const musVol = () => (MUS_VOL[opts.music] ?? MUS_VOL.baixa);
