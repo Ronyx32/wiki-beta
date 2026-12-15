@@ -1289,13 +1289,33 @@
         .bk-mode button + button { border-left: 1px solid var(--border-strong); }
         .bk-mode button[aria-pressed="true"] { background: rgba(232, 199, 124, 0.18); color: #f0d48f; font-weight: 700; }
         .bk-mode button:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
-        .bk-flow-bar { position: sticky; top: 62px; z-index: 6; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0 -6px 8px; padding: 8px 6px; border-radius: 12px; background: rgba(10, 14, 39, 0.9); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+        /* barra do texto corrido: fica presa embaixo da tela (em cima do teclado no celular), longe da barra de capítulos */
+        .fl-dock { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 45; display: flex; gap: 8px; padding: 8px; transform: translateX(-50%); border: 1px solid rgba(240, 205, 124, 0.45); border-radius: 18px; background: rgba(16, 14, 38, 0.96); box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+        .fl-dock[hidden] { display: none; }
+        .fl-dock-b { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 48px; padding: 0 18px; border: 1px solid rgba(240, 205, 124, 0.4); border-radius: 13px; background: rgba(240, 205, 124, 0.1); color: #f6e3b4; font: 700 0.95rem system-ui, -apple-system, 'Segoe UI', sans-serif; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+        .fl-dock-b:hover, .fl-dock-b:focus-within, .fl-dock-b:focus-visible { border-color: #f0cd7c; background: rgba(240, 205, 124, 0.2); outline: none; }
+        .fl-dock-b:active { transform: scale(0.97); }
+        .fl-dock-b[aria-pressed="true"] { background: rgba(78, 205, 196, 0.2); border-color: var(--teal); }
+        .fl-dock-b input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+        .fl-dock-b i { font-style: normal; font-size: 1.2rem; }
+        .fl-dock-for { align-self: center; padding: 0 4px 0 6px; color: var(--text-3); font-size: 0.75rem; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        body.fl-dock-on .bk-top-btn { display: none; }
+        body.fl-dock-on #homeBook { padding-bottom: 96px; }
+        @media (min-width: 1100px) { body.bk-pv-open .fl-dock { left: calc((100% - var(--pv-w)) / 2); } }
+        @media (max-width: 1099px) { body.bk-pv-open .fl-dock { display: none; } }
+        @media (max-width: 600px) {
+            .fl-dock { left: 8px; right: 8px; transform: none; gap: 6px; padding: 6px; border-radius: 16px; }
+            .fl-dock-b { flex: 1; min-width: 0; min-height: 54px; padding: 0 6px; flex-direction: column; gap: 1px; font-size: 0.78rem; }
+            .fl-dock-for { display: none; }
+        }
+        .bk-flow [data-fl-k] { scroll-margin: 90px 0 120px; }
         .bk-flow { min-height: 320px; margin-bottom: 10px; padding: 16px 18px; border: 1px solid rgba(200, 160, 90, 0.6); border-radius: 12px; background: #f3e8cf; color: #2d2117; font: 1.05rem/1.7 Georgia, 'Times New Roman', serif; white-space: pre-wrap; overflow-wrap: anywhere; outline: none; cursor: text; }
         .bk-flow:focus { box-shadow: 0 0 0 3px rgba(78, 205, 196, 0.45); }
         .bk-flow:empty::before { content: attr(data-ph); color: #8a7458; pointer-events: none; }
         .bk-flow.fl-over { box-shadow: 0 0 0 3px #e8c77c; }
         .fl-img { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; margin: 10px 0; padding: 10px; border: 1px dashed rgba(140, 100, 50, 0.6); border-radius: 10px; background: rgba(255, 255, 255, 0.45); font: 0.85rem/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif; white-space: normal; cursor: default; }
-        .fl-img img { width: 140px; max-width: 100%; max-height: 140px; object-fit: contain; border-radius: 6px; background: #e6d6b3; }
+        .fl-img img { width: 160px; height: 160px; max-width: 100%; object-fit: contain; border-radius: 8px; background: #e6d6b3; }
+        @media (max-width: 600px) { .fl-img img { width: 100%; height: 220px; } }
         .fl-img-f { flex: 1; min-width: min(200px, 100%); display: grid; gap: 6px; }
         .fl-img-f b { color: #5a4022; }
         .fl-img-f .bk-new { color: #2f7d74; font-size: 0.8rem; }
@@ -7194,11 +7214,7 @@
                 else inner += flTokHTML(b);
             });
             if (c.blocks.length && c.blocks[c.blocks.length - 1].type !== 'text') inner += '<div><br></div>';
-            return `<div class="bk-flow-bar">
-                    <label class="btn btn-sm file-btn">🖼️ Imagem aqui<input type="file" accept="image/*" multiple data-fl-file="${ci}" aria-label="Pôr imagem onde está o cursor no capítulo ${ci + 1}"></label>
-                    <button type="button" class="btn btn-sm" data-fl-brk-add="${ci}">📄 Página nova aqui</button>
-                </div>
-                <p class="bk-hint-sm">Cole ou escreva o capítulo inteiro aqui. Para pôr uma imagem, clique no ponto do texto e toque em 🖼️ Imagem aqui, ou arraste a foto para dentro do texto. Cada linha vira um parágrafo no livro.</p>
+            return `<p class="bk-hint-sm">Cole ou escreva o capítulo inteiro aqui. Para pôr uma imagem, toque no ponto do texto e depois em <b>🖼️ Imagem</b> na barra de baixo (ou arraste a foto para dentro do texto). A tela fica onde você está. Cada linha vira um parágrafo no livro.</p>
                 <div class="bk-flow" id="bkfl-${ci}" data-fl="${ci}" contenteditable="${FL_CE}" role="textbox" aria-multiline="true" spellcheck="true" data-ph="Era uma vez… (cole aqui o capítulo inteiro)" aria-label="Texto do capítulo ${ci + 1}">${inner}</div>`;
         }
         // lê a caixa e devolve os blocos: o texto entre as imagens vira um bloco de texto; ins entra onde está a marca
@@ -7240,37 +7256,72 @@
             const c = bookDraft && bookDraft.chapters[ci], root = $(`#bkfl-${ci}`);
             if (!c || !root || !items.length) return;
             if (!r && flSel && flSel.root === root && root.contains(flSel.r.startContainer)) r = flSel.r;
+            // sem cursor na caixa: entra no trecho que está no meio da tela (nunca joga lá para o fim)
+            if (!r) r = flRangeInView(root);
+            const y0 = window.scrollY;
+            const mark = document.createElement('span');
+            mark.setAttribute('data-fl-at', '');
             if (r) {
                 r = r.cloneRange();
                 r.collapse(false);
                 const n = r.startContainer, el = n.nodeType === 1 ? n : n.parentElement, tok = el && el.closest('[data-fl-k]');
                 if (tok && root.contains(tok)) { r.setStartAfter(tok); r.collapse(true); }
-                const mark = document.createElement('span');
-                mark.setAttribute('data-fl-at', '');
                 r.insertNode(mark);
+            } else root.appendChild(mark);
+            // o parágrafo onde está o cursor se divide em dois e as imagens entram no meio (sem redesenhar: a tela não pula)
+            let par = mark;
+            while (par.parentNode && par.parentNode !== root) par = par.parentNode;
+            const frag = document.createRange().createContextualFragment(items.map(flTokHTML).join(''));
+            const toks = [...frag.children];
+            let after = null;
+            if (par !== mark) {
+                const tail = document.createRange();
+                tail.setStartAfter(mark);
+                tail.setEndAfter(par.lastChild || par);
+                if (par.lastChild) after = tail.cloneContents().textContent.trim() ? Object.assign(document.createElement(par.tagName === 'P' ? 'P' : 'DIV'), {}) : null;
+                if (after) after.appendChild(tail.extractContents());
+                mark.remove();
+                if (!par.textContent.trim() && !par.querySelector('[data-fl-k]')) { par.before(frag); par.remove(); }
+                else par.after(frag);
+            } else mark.replaceWith(frag);
+            const last = toks[toks.length - 1];
+            // cursor numa linha logo depois da imagem, pronto para continuar escrevendo (linha vazia não vai para o livro)
+            let spot = after;
+            if (spot) last.after(spot);
+            else {
+                spot = last.nextElementSibling;
+                if (!spot || spot.dataset.flK || spot.textContent.trim()) { spot = document.createElement('div'); spot.appendChild(document.createElement('br')); last.after(spot); }
             }
-            c.blocks = flowRead(root, items);
             flSel = null;
-            drawBookChapters();
-            setBookDirty();
-            const root2 = $(`#bkfl-${ci}`), last = root2 && root2.querySelector(`[data-fl-k="${flId(items[items.length - 1])}"]`);
-            if (!last) return;
-            // cursor numa linha nova logo depois da imagem, pronto para continuar escrevendo (linha vazia não vai para o livro)
-            let spot = last.nextElementSibling;
-            if (!spot || spot.dataset.flK || spot.textContent.trim()) { spot = document.createElement('div'); spot.appendChild(document.createElement('br')); last.after(spot); }
-            root2.focus({ preventScroll: true });
+            flSync(root);
+            window.scrollTo(window.scrollX, y0);
+            root.focus({ preventScroll: true });
             const rr = document.createRange();
             rr.setStart(spot, 0);
             rr.collapse(true);
             const sel = getSelection();
             sel.removeAllRanges();
             sel.addRange(rr);
-            last.scrollIntoView({ block: 'center', behavior: bkSmooth() });
+            flSel = { root, r: rr.cloneRange() };
+            // só rola se a imagem nova ficou fora da tela, e o mínimo possível
+            const bx = last.getBoundingClientRect(), vh = window.visualViewport ? window.visualViewport.height : innerHeight;
+            if (bx.top < 70 || bx.bottom > vh - 100) last.scrollIntoView({ block: 'nearest', behavior: bkSmooth() });
+        }
+        // o ponto do texto que está no meio da parte visível da caixa
+        function flRangeInView(root) {
+            const b = root.getBoundingClientRect(), vh = window.visualViewport ? window.visualViewport.height : innerHeight;
+            if (b.bottom < 0 || b.top > vh) return null;
+            const x = b.left + Math.min(40, b.width / 2), y = Math.max(b.top + 10, Math.min(b.bottom - 10, vh / 2));
+            let r = null;
+            if (document.caretRangeFromPoint) r = document.caretRangeFromPoint(x, y);
+            else if (document.caretPositionFromPoint) { const p = document.caretPositionFromPoint(x, y); if (p) { r = document.createRange(); r.setStart(p.offsetNode, p.offset); } }
+            return r && root.contains(r.startContainer) ? r : null;
         }
         async function flAddImgs(ci, files, r) {
             files = [...files].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|gif|webp|avif|heic)$/i.test(f.name));
             if (!files.length) return;
-            const keep = r || (flSel && flSel.root === $(`#bkfl-${ci}`) ? flSel.r.cloneRange() : null);
+            const root0 = $(`#bkfl-${ci}`);
+            const keep = r || (flSel && flSel.root === root0 ? flSel.r.cloneRange() : null) || (root0 && flRangeInView(root0));
             showNotice($('#bkNotice'), 'info', files.length > 1 ? `Preparando ${files.length} imagens…` : 'Preparando a imagem…');
             const items = [];
             try {
@@ -7334,6 +7385,64 @@
                 root.focus({ preventScroll: true });
             }
         });
+        // 🧰 barra de baixo do texto corrido: aparece quando um capítulo em texto corrido está na tela
+        const flDock = document.createElement('div');
+        flDock.className = 'fl-dock';
+        flDock.id = 'flDock';
+        flDock.hidden = true;
+        flDock.setAttribute('role', 'toolbar');
+        flDock.setAttribute('aria-label', 'Pôr no texto, onde está o cursor');
+        flDock.innerHTML = `<span class="fl-dock-for" id="flDockFor"></span>
+            <label class="fl-dock-b"><i aria-hidden="true">🖼️</i><span>Imagem</span><input type="file" accept="image/*" multiple id="flDockFile" aria-label="Pôr imagem onde está o cursor"></label>
+            <button type="button" class="fl-dock-b" data-fl-dock="brk"><i aria-hidden="true">📄</i><span>Página nova</span></button>
+            <button type="button" class="fl-dock-b" data-fl-dock="pv" aria-pressed="false"><i aria-hidden="true">👁️</i><span>Prévia</span></button>`;
+        $('#homeBook').appendChild(flDock);
+        // qual capítulo: o do cursor; se não tiver cursor, o que mais aparece na tela
+        function flDockRoot() {
+            if (flSel && flSel.root.isConnected) { const b = flSel.root.getBoundingClientRect(); if (b.bottom > 0 && b.top < innerHeight) return flSel.root; }
+            let best = null, most = 0;
+            $$('#bkChapters .bk-flow').forEach(el => { const b = el.getBoundingClientRect(), v = Math.min(b.bottom, innerHeight) - Math.max(b.top, 0); if (v > most) { most = v; best = el; } });
+            return most > 40 ? best : null;
+        }
+        let flDockRaf = 0;
+        function flDockUpdate() {
+            flDockRaf = 0;
+            const root = !$('#homeBook').hidden && flDockRoot();
+            flDock.hidden = !root;
+            document.body.classList.toggle('fl-dock-on', !!root);
+            if (!root) return;
+            flDock.dataset.ci = root.dataset.fl;
+            const c = bookDraft && bookDraft.chapters[Number(root.dataset.fl)];
+            $('#flDockFor').textContent = c ? `${romanNum(Number(root.dataset.fl))} · ${c.title.trim() || 'Sem título'}` : '';
+            const pv = flDock.querySelector('[data-fl-dock="pv"]');
+            pv.setAttribute('aria-pressed', String(pvOpen));
+            // no celular, com o teclado aberto, a barra sobe junto e fica logo acima dele
+            const vv = window.visualViewport;
+            const kb = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0;
+            flDock.style.bottom = kb > 40 ? `${kb + 8}px` : '';
+        }
+        const flDockSoon = () => { if (!flDockRaf) flDockRaf = requestAnimationFrame(flDockUpdate); };
+        window.addEventListener('scroll', flDockSoon, { passive: true });
+        window.addEventListener('resize', flDockSoon);
+        if (window.visualViewport) { visualViewport.addEventListener('resize', flDockSoon); visualViewport.addEventListener('scroll', flDockSoon); }
+        new MutationObserver(flDockSoon).observe($('#bkChapters'), { childList: true });
+        new MutationObserver(flDockSoon).observe($('#homeBook'), { attributes: true, attributeFilter: ['hidden'] });
+        document.addEventListener('selectionchange', flDockSoon);
+        // no computador, clicar na barra não tira o cursor do texto
+        flDock.addEventListener('mousedown', e => { if (!e.target.closest('label')) e.preventDefault(); });
+        flDock.addEventListener('click', e => {
+            const b = e.target.closest('[data-fl-dock]');
+            if (!b) return;
+            const ci = Number(flDock.dataset.ci);
+            if (b.dataset.flDock === 'brk') flInsert(ci, [{ type: 'break' }]);
+            else if (b.dataset.flDock === 'pv') { pvShow(!pvOpen, pvCurAt()); flDockSoon(); }
+        });
+        $('#flDockFile').addEventListener('change', e => {
+            const t = e.target;
+            flAddImgs(Number(flDock.dataset.ci), [...t.files]);
+            t.value = '';
+        });
+
         // arrastar fotos do computador para dentro do texto
         const flRoot = e => e.target && e.target.closest && e.target.closest('.bk-flow');
         const hasFiles = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
@@ -7683,7 +7792,8 @@
         }
         // tamanho das imagens que o editor já abriu: a prévia não precisa baixar de novo (no 4G do celular isso demorava e dava "não carregou")
         function pvDim(ci, bi) {
-            const im = $(`#bkChapters .bk-block[data-ci="${ci}"][data-bi="${bi}"] .bk-img img`);
+            const b = bookDraft.chapters[ci] && bookDraft.chapters[ci].blocks[bi];
+            const im = $(`#bkChapters .bk-block[data-ci="${ci}"][data-bi="${bi}"] .bk-img img`) || (b && flIds.has(b) ? $(`#bkChapters [data-fl-k="${flIds.get(b)}"] img`) : null);
             return im && im.complete && im.naturalWidth ? { w: im.naturalWidth, h: im.naturalHeight } : {};
         }
         function pvSplit(ci) {
@@ -7720,7 +7830,33 @@
             while (out.length && out[out.length - 1].x.type === 'break') out.pop();
             return out.map(o => o.x);
         }
+        // texto corrido: descobre em que bloco (e em que ponto dele) está o cursor, para a prévia abrir lá
+        function flCurAt() {
+            const s = getSelection();
+            let r = s.rangeCount ? s.getRangeAt(0) : null, root = r && (r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement);
+            root = root && root.closest && root.closest('#bkChapters .bk-flow');
+            if (!root && flSel && flSel.root.isConnected) { root = flSel.root; r = flSel.r; }
+            if (!root) return null;
+            const ci = Number(root.dataset.fl), c = bookDraft && bookDraft.chapters[ci];
+            if (!c) return null;
+            const pre = document.createRange();
+            pre.setStart(root, 0);
+            try { pre.setEnd(r.startContainer, r.startOffset); } catch { return { c: ci, b: 0 }; }
+            const box = document.createElement('div');
+            box.appendChild(pre.cloneContents());
+            const before = flowRead(box);
+            const toks = before.filter(b => b.type !== 'text').length, lastTxt = before.length && before[before.length - 1].type === 'text' ? before[before.length - 1].text.length : 0;
+            let seen = 0;
+            for (let bi = 0; bi < c.blocks.length; bi++) {
+                const b = c.blocks[bi];
+                if (b.type !== 'text') { if (++seen > toks) return { c: ci, b: bi }; continue; }
+                if (seen === toks) return { c: ci, b: bi, f: b.text.length ? Math.min(1, lastTxt / b.text.length) : 0 };
+            }
+            return { c: ci, b: Math.max(0, c.blocks.length - 1) };
+        }
         function pvCurAt() {
+            const fl = flCurAt();
+            if (fl) return fl;
             const a = document.activeElement, el = a && a.closest && a.closest('#bkChapters .bk-block');
             if (!el) return null;
             const at = { c: Number(el.dataset.ci), b: Number(el.dataset.bi) };
@@ -7807,7 +7943,7 @@
         const pvFollow = () => { if (!pvOpen) return; clearTimeout(pvFollowT); pvFollowT = setTimeout(() => { const at = pvCurAt(); if (at) pvPost({ type: 'codex-preview-go', at }); }, 250); };
         $('#bkChapters').addEventListener('focusin', pvFollow);
         $('#bkChapters').addEventListener('click', pvFollow);
-        $('#bkChapters').addEventListener('keyup', e => { if (e.key.startsWith('Arrow') || e.key === 'PageDown' || e.key === 'PageUp') pvFollow(); });
+        $('#bkChapters').addEventListener('keyup', e => { if (e.key.startsWith('Arrow') || e.key === 'PageDown' || e.key === 'PageUp' || (e.target.classList && e.target.classList.contains('bk-flow') && e.key === 'Enter')) pvFollow(); });
 
         // ✋ move um bloco para (capítulo, posição) — posição conta antes de tirar o bloco do lugar
         function moveBlock(fc, fb, tc, tb, focusSel) {
