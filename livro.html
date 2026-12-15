@@ -569,6 +569,7 @@
             dragao: { icon: '🐉', name: 'Dragão / fera' }, selva: { icon: '🌴', name: 'Selva' }, cachoeira: { icon: '🏞️', name: 'Cachoeira' }, pantano: { icon: '🐸', name: 'Pântano' }
         };
         const AMB_VOL = { off: 0, baixo: 0.45, alto: 0.9 };
+        const AMB_DUCK = 0.35;
         // acerto de volume para todas as cenas soarem parecidas
         const AMB_LEVEL = { chuva: 1, tempestade: 0.75, fogueira: 1, vento: 2, mar: 0.65, floresta: 4, noite: 5, caverna: 1.6, batalha: 1.1, misterio: 3,
             conversa: 10, taverna: 2.6, vila: 3.2, castelo: 3, lava: 0.8, nevasca: 1.2, riacho: 3, espaco: 1.2, coro: 7, portal: 3, coracao: 1.1, relogio: 3,
@@ -1491,7 +1492,8 @@
             ambWant = want[0];
             if (!audioOk || !actx) return;
             // dois sons juntos: cada um um pouco mais baixo, para a soma não ficar alta demais
-            const mix = want[1] ? 0.75 : 1;
+            // 🎵 com a música tema tocando, o ambiente fica bem mais baixo, só de fundo
+            const mix = (want[1] ? 0.75 : 1) * (curMusic() ? AMB_DUCK : 1);
             for (let i = 0; i < 2; i++) {
                 const w = want[i], vol = (AMB_VOL[opts.amb] ?? AMB_VOL.baixo) * (AMB_LEVEL[w] || 1) * mix, j = 1 - i;
                 // o som só trocou de lugar (era o misturado e virou o principal): continua tocando sem recomeçar
