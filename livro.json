@@ -1,7 +1,7 @@
 {
   "title": "Crônicas do Codex",
   "subtitle": "A história desde o início",
-  "author": "",
+  "author": "Rony",
   "cover": "",
   "font": "crimson",
   "chapters": [
@@ -10,6 +10,8 @@
       "music": "https://youtu.be/y2ArPx4nyX0?is=qB4JmQylJr4PQKwv",
       "ambient": "misterio",
       "realm": "origem",
+      "coverPage": true,
+      "coverImg": "./images/livro-mxp6y9jw-1.jpg",
       "blocks": [
         {
           "type": "text",
