@@ -1199,6 +1199,9 @@
         .bk-top { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 18px; align-items: start; }
         .bk-cover { width: 120px; aspect-ratio: 2 / 3; border-radius: 6px 10px 10px 6px; overflow: hidden; border: 1px solid rgba(220, 180, 100, 0.6); background: radial-gradient(ellipse at 30% 18%, #64283a, #34121d 55%, #1f0a12); display: grid; place-items: center; color: #e8c77c; font: 900 2.2rem Georgia, serif; box-shadow: inset 6px 0 8px rgba(0, 0, 0, 0.45), 0 6px 16px rgba(0, 0, 0, 0.4); }
         .bk-cover img { width: 100%; height: 100%; object-fit: cover; }
+        .bk-cover, .bk-chc-thumb { position: relative; }
+        .bk-gif { position: absolute; left: 4px; bottom: 4px; padding: 1px 6px; border-radius: 999px; background: rgba(10, 8, 20, 0.78); color: #ffe7a8; font: 700 0.68rem/1.5 system-ui, sans-serif; pointer-events: none; }
+        .bk-gif-tip { max-width: 170px; margin-top: 6px; }
         .bk-cover-actions { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
         .bk-cover-actions .btn { width: 120px; padding: 6px 8px; }
         .bk-chapters { display: grid; gap: 14px; margin-bottom: 12px; }
@@ -1466,6 +1469,7 @@
                                 <label class="btn btn-sm file-btn"><span aria-hidden="true">🖼️</span> Imagem da capa<input type="file" accept="image/*" id="bkCoverFile"></label>
                                 <button type="button" class="btn btn-sm btn-ghost" id="bkCoverDel" hidden>Tirar imagem</button>
                             </div>
+                            <p class="bk-hint-sm bk-gif-tip">🎞️ Pode ser <b>GIF animado</b> (até 8 MB): a capa fica se mexendo no livro.</p>
                         </div>
                         <div>
                             <div class="field-block">
@@ -4423,8 +4427,8 @@
             if (file.size > 30 * 1024 * 1024) {
                 throw new Error('A imagem é muito grande (mais de 30 MB). Escolha outra.');
             }
-            // GIF pequeno: mantém como está para não perder a animação
-            if (file.type === 'image/gif' && file.size <= 3 * 1024 * 1024) {
+            // GIF até 8 MB: mantém como está para não perder a animação
+            if (file.type === 'image/gif' && file.size <= GIF_MAX) {
                 let thumbDataUrl = '', hdDataUrl = '', tinyDataUrl = '';
                 try {
                     const frame = await createImageBitmap(file);
@@ -4461,8 +4465,12 @@
             if (blob && blob.size > 700 * 1024) blob = await toBlob(0.72);
             freeCanvas(canvas);
             if (!blob) throw new Error('Não foi possível preparar a imagem. Recarregue a página e tente de novo.');
-            return { dataUrl: await blobToDataUrl(blob), thumbDataUrl, hdDataUrl, tinyDataUrl, ext: 'jpg', originalSize: file.size, newSize: blob.size };
+            return { dataUrl: await blobToDataUrl(blob), thumbDataUrl, hdDataUrl, tinyDataUrl, ext: 'jpg', originalSize: file.size, newSize: blob.size, gifStill: file.type === 'image/gif' };
         }
+        // 🎞️ GIF animado: até 8 MB fica se mexendo; maior que isso vira imagem parada (avisa)
+        const GIF_MAX = 8 * 1024 * 1024;
+        const GIF_STILL_MSG = '🎞️ Esse GIF passou de 8 MB, então entrou como imagem parada (sem animação). Para ficar se mexendo, use um GIF menor: dá para diminuir em sites como ezgif.com (Optimize ou Resize).';
+        const isGifSrc = (src, pend) => (pend ? pend.ext === 'gif' : /\.gif(\?|$)/i.test(String(src || '')));
 
         // Versão reduzida (pela largura) que vai para images/thumbs/:
         // 400 px (leve), 720 px (-hd, telas nítidas) e 24 px (-tiny, aparece desfocada enquanto carrega)
@@ -7067,7 +7075,7 @@
 
         function drawBookCover() {
             const src = bookDraft.coverPending ? bookDraft.coverPending.dataUrl : bookDraft.cover;
-            $('#bkCover').innerHTML = src ? `<img src="${escapeHtml(bookImgSrc(src))}" data-src="${escapeHtml(src)}" onerror="bkImgRetry(this)" alt="">` : 'C';
+            $('#bkCover').innerHTML = src ? `<img src="${escapeHtml(bookImgSrc(src))}" data-src="${escapeHtml(src)}" onerror="bkImgRetry(this)" alt="">${isGifSrc(src, bookDraft.coverPending) ? '<span class="bk-gif">🎞️ Animada</span>' : ''}` : 'C';
             $('#bkCoverDel').hidden = !src;
         }
 
@@ -7107,12 +7115,12 @@
             const img = !src ? `<span>${romanNum(ci)}</span>` : c.coverPending ? `<img src="${src}" alt="">` : `<img src="${escapeHtml(bookImgSrc(src))}" data-src="${escapeHtml(src)}" onerror="bkImgRetry(this)" alt="">`;
             return `<label class="bk-amb"><span>🖼️ Capa do capítulo</span><select data-bk-cover="${ci}" aria-label="Capa do capítulo ${ci + 1}"><option value="" ${on ? '' : 'selected'}>Sem capa</option><option value="page" ${on ? 'selected' : ''}>Página de capa antes do capítulo</option></select></label>
                 ${on ? `<div class="bk-chc-row">
-                    <div class="bk-chc-thumb" aria-hidden="true">${img}</div>
+                    <div class="bk-chc-thumb" aria-hidden="true">${img}${src && isGifSrc(src, c.coverPending) ? '<span class="bk-gif">🎞️</span>' : ''}</div>
                     <div class="bk-chc-acts">
                         <label class="btn btn-sm file-btn">🖼️ ${src ? 'Trocar imagem' : 'Pôr imagem'}<input type="file" accept="image/*" data-bk-cover-file="${ci}" aria-label="Imagem da capa do capítulo ${ci + 1}"></label>
                         ${src ? `<button type="button" class="btn btn-sm btn-ghost" data-bk-cover-del="${ci}">Tirar imagem</button>` : ''}
                         ${c.coverPending ? '<span class="bk-new">Nova · vai junto quando salvar</span>' : ''}
-                        <p class="bk-hint-sm">${src ? 'A imagem ocupa a página inteira, com o número e o título do capítulo por cima.' : 'Sem imagem, a capa fica decorada com o número do capítulo e as cores do reino.'} O texto começa na folha da frente.</p>
+                        <p class="bk-hint-sm">${src ? 'A imagem ocupa a página inteira, com o número e o título do capítulo por cima.' : 'Sem imagem, a capa fica decorada com o número do capítulo e as cores do reino.'} O texto começa na folha da frente. 🎞️ Pode ser GIF animado (até 8 MB).</p>
                     </div>
                 </div>` : ''}`;
         }
@@ -7324,9 +7332,11 @@
             const keep = r || (flSel && flSel.root === root0 ? flSel.r.cloneRange() : null) || (root0 && flRangeInView(root0));
             showNotice($('#bkNotice'), 'info', files.length > 1 ? `Preparando ${files.length} imagens…` : 'Preparando a imagem…');
             const items = [];
+            let gifStill = false;
             try {
                 for (const file of files) {
                     const img = await processImageFile(file, 1600, '#f3e8cf');
+                    if (img.gifStill) gifStill = true;
                     items.push({ type: 'image', src: '', caption: '', size: 'normal', pending: { dataUrl: img.dataUrl, ext: img.ext } });
                 }
             } catch (error) {
@@ -7335,6 +7345,7 @@
             }
             if ($('#bkNotice').classList.contains('info')) $('#bkNotice').hidden = true;
             flInsert(ci, items, keep);
+            if (gifStill) showNotice($('#bkNotice'), 'info', GIF_STILL_MSG);
         }
         // guarda onde estava o cursor dentro da caixa (tocar no botão tira o foco dela)
         document.addEventListener('selectionchange', () => {
@@ -7626,6 +7637,7 @@
                     $('#bkNotice').hidden = true;
                     drawBookChapters(`[data-bk-cover-file="${ci}"]`);
                     setBookDirty();
+                    if (img.gifStill) showNotice($('#bkNotice'), 'info', GIF_STILL_MSG);
                 } catch (error) {
                     showNotice($('#bkNotice'), 'error', error.message);
                 }
@@ -7683,6 +7695,7 @@
             showNotice($('#bkNotice'), 'info', 'Preparando a imagem…');
             try {
                 const img = await processImageFile(file, 1600, '#f3e8cf');
+                if (img.gifStill) setTimeout(() => showNotice($('#bkNotice'), 'info', GIF_STILL_MSG), 0);
                 const bl = bookDraft.chapters[ci].blocks, at = t.dataset.bkAt !== undefined ? Math.min(bl.length, Number(t.dataset.bkAt)) : bl.length;
                 bl.splice(at, 0, { type: 'image', src: '', caption: '', size: 'normal', pending: { dataUrl: img.dataUrl, ext: img.ext } });
                 $('#bkNotice').hidden = true;
@@ -8047,6 +8060,7 @@
                 bookDraft.coverPending = { dataUrl: img.dataUrl, ext: img.ext };
                 drawBookCover();
                 setBookDirty();
+                if (img.gifStill) showNotice($('#bkNotice'), 'info', GIF_STILL_MSG);
             } catch (error) {
                 showNotice($('#bkNotice'), 'error', error.message);
             }
