@@ -7198,6 +7198,7 @@
                 </div>`;
             }).join('') : '<p class="empty-hint">Nenhum capítulo ainda. Comece pelo primeiro: o início de tudo.</p>';
             $$('#bkChapters textarea').forEach(growArea);
+            pvApplyMap(); // as marcas de página da prévia também mudam a altura: põe antes de medir
             box.style.minHeight = '';
             window.scrollTo({ top: y0, behavior: 'instant' });
             if (focusSel) {
@@ -7209,7 +7210,6 @@
                     if (r.bottom < 70 || r.top > vh - 20) el.scrollIntoView({ block: 'center', behavior: 'instant' });
                 }
             }
-            pvApplyMap();
             pvSchedule();
             drawBkNav();
         }
