@@ -949,6 +949,44 @@
         dialog h2 { font-family: var(--font-display); font-size: 1.2rem; margin-bottom: 8px; }
         dialog p { color: var(--text-2); margin-bottom: 18px; }
         dialog .actions-row { justify-content: flex-end; }
+        /* 📄 importar PDF */
+        .bk-pdf-btn { margin-top: 10px; }
+        #pdfDialog { max-width: min(880px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 0; overflow: hidden; }
+        #pdfDialog[open] { display: flex; flex-direction: column; }
+        .pdf-head { padding: 18px 20px 8px; }
+        .pdf-head h2 { margin: 0 0 2px; }
+        .pdf-file { margin: 0; color: var(--text-3); font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .pdf-status { margin: 6px 0 0; font-size: 0.9rem; }
+        .pdf-err { color: #ffb070; }
+        .pdf-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; padding: 6px 20px 10px; border-bottom: 1px solid var(--border); }
+        .pdf-f { display: grid; gap: 4px; font-size: 0.8rem; color: var(--text-2); }
+        .pdf-f input, .pdf-f select { width: 100%; min-height: 40px; }
+        .pdf-chk { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
+        .pdf-chk input { width: 20px; height: 20px; }
+        .pdf-tip { grid-column: 1 / -1; margin: 0; font-size: 0.8rem; color: var(--text-3); }
+        .pdf-list { flex: 1; min-height: 120px; overflow-y: auto; padding: 12px 20px; display: grid; gap: 12px; align-content: start; }
+        .pdf-part { position: relative; }
+        .pdf-part textarea { width: 100%; min-height: 120px; resize: vertical; font-size: 0.95rem; line-height: 1.5; }
+        .pdf-pg { position: absolute; top: -8px; right: 8px; z-index: 1; padding: 1px 8px; border-radius: 999px; border: 1px solid rgba(240, 205, 124, 0.5); background: #1d1b45; color: #f6e3b4; font-size: 0.72rem; cursor: pointer; }
+        .pdf-img { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; align-items: start; padding: 10px; border: 1px dashed var(--border-strong); border-radius: 12px; }
+        .pdf-img img { width: 110px; height: 165px; object-fit: cover; border-radius: 8px; background: #000; }
+        .pdf-img-f { display: grid; gap: 8px; }
+        .pdf-img-f select, .pdf-img-f input { width: 100%; min-height: 40px; }
+        .pdf-img.off img { opacity: 0.3; filter: grayscale(1); }
+        .pdf-img.off .pdf-img-f select, .pdf-img.off .pdf-img-f input { opacity: 0.4; pointer-events: none; }
+        .pdf-peek { position: absolute; right: 12px; top: 12px; bottom: 70px; z-index: 3; width: min(420px, calc(100% - 24px)); display: flex; flex-direction: column; border: 1px solid var(--border-strong); border-radius: 12px; background: #0e1030; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6); overflow: hidden; }
+        .pdf-peek[hidden] { display: none; }
+        .pdf-peek-h { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; font-size: 0.85rem; }
+        .pdf-peek canvas { width: 100%; height: auto; flex: 1; object-fit: contain; overflow: auto; background: #fff; }
+        .pdf-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 20px; padding-bottom: max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
+        @media (max-width: 600px) {
+            #pdfDialog { max-width: 100%; width: 100%; max-height: 100dvh; height: 100dvh; margin: 0; border-radius: 0; border: 0; }
+            .pdf-opts { grid-template-columns: 1fr; padding: 6px 14px 10px; }
+            .pdf-head, .pdf-list { padding-left: 14px; padding-right: 14px; }
+            .pdf-img { grid-template-columns: 84px minmax(0, 1fr); }
+            .pdf-img img { width: 84px; height: 126px; }
+            .pdf-foot .btn { flex: 1; min-height: 48px; }
+        }
 
         .screen[hidden] { display: none; }
 
@@ -1514,6 +1552,8 @@
                     </div>
                     <div class="bk-chapters" id="bkChapters" aria-live="polite"></div>
                     <button type="button" class="add-btn" data-bk-act="ch-add">＋ Novo capítulo</button>
+                    <button type="button" class="add-btn bk-pdf-btn" id="bkPdfBtn">📄 Importar capítulo de um PDF</button>
+                    <input type="file" id="bkPdfFile" accept="application/pdf,.pdf" hidden>
                 </div>
                 <div class="notice" id="bkNotice" role="status" hidden></div>
                 <div class="actions-row attr-save-row">
@@ -1984,6 +2024,29 @@
         <div class="actions-row">
             <button type="button" class="btn" value="cancel" id="confirmCancel">Cancelar</button>
             <button type="button" class="btn btn-danger" id="confirmOk">Confirmar</button>
+        </div>
+    </dialog>
+
+    <dialog id="pdfDialog" aria-labelledby="pdfDlgTitle">
+        <div class="pdf-head">
+            <h2 id="pdfDlgTitle">📄 Importar capítulo do PDF</h2>
+            <p class="pdf-file" id="pdfFileName"></p>
+            <p class="pdf-status" id="pdfStatus" role="status"></p>
+        </div>
+        <div class="pdf-opts">
+            <label class="pdf-f"><span>Título do capítulo</span><input type="text" id="pdfTitle" maxlength="80" autocomplete="off"></label>
+            <label class="pdf-f"><span>Onde colocar</span><select id="pdfPlace"></select></label>
+            <label class="pdf-chk" id="pdfCoverRow" hidden><input type="checkbox" id="pdfCover"> Usar a primeira imagem como capa do capítulo</label>
+            <p class="pdf-tip">Confira e corrija o texto aqui mesmo. Cada fala, parágrafo e imagem já está na ordem do PDF. Toque em <b>pág.</b> para ver a página original.</p>
+        </div>
+        <div class="pdf-list" id="pdfList"></div>
+        <div class="pdf-peek" id="pdfPeek" hidden>
+            <div class="pdf-peek-h"><span id="pdfPeekT"></span><button type="button" class="icon-btn" id="pdfPeekX" aria-label="Fechar a página do PDF">✕</button></div>
+            <canvas id="pdfPeekCv"></canvas>
+        </div>
+        <div class="pdf-foot">
+            <button type="button" class="btn" id="pdfCancel">Cancelar</button>
+            <button type="button" class="btn btn-primary" id="pdfGo" disabled>📥 Colocar no livro</button>
         </div>
     </dialog>
 
@@ -8102,6 +8165,370 @@
             $('#bkNotice').hidden = true;
             renderBookHome(false);
         });
+        // ========================================
+        // 📄 IMPORTAR CAPÍTULO DE UM PDF
+        // lê o texto e as imagens na ordem em que estão, junta as linhas em parágrafos,
+        // mostra tudo para revisar e só então põe no livro (as imagens sobem quando salvar)
+        // ========================================
+        const PDFJS_CDN = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';
+        let pdfjsLib = null, pdfImp = null;
+        async function loadPdfJs() {
+            if (pdfjsLib) return pdfjsLib;
+            const m = await import(PDFJS_CDN + 'pdf.min.mjs');
+            m.GlobalWorkerOptions.workerSrc = PDFJS_CDN + 'pdf.worker.min.mjs';
+            return (pdfjsLib = m);
+        }
+        const pdfMul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+        // "C A P Í T U L O" → "CAPÍTULO" (letras espaçadas de enfeite)
+        const pdfUnspace = s => /^(\S ){2,}\S$/.test(s) ? s.replace(/ /g, '') : s;
+        async function pdfReadPage(doc, p, pdfjs) {
+            const page = await doc.getPage(p);
+            const vp = page.getViewport({ scale: 1 });
+            const [tc, ol] = await Promise.all([page.getTextContent(), page.getOperatorList()]);
+            const fonts = {};
+            const fontOf = id => {
+                if (!fonts[id]) {
+                    let n = '';
+                    try { const f = page.commonObjs.get(id); n = (f && (f.name || f.loadedName)) || ''; } catch {}
+                    fonts[id] = { i: /italic|oblique/i.test(n), b: /bold|black|heavy|semibold/i.test(n) };
+                }
+                return fonts[id];
+            };
+            // imagens: onde cada uma é desenhada na página
+            const imgs = [], O = pdfjs.OPS, st = [];
+            let ctm = [1, 0, 0, 1, 0, 0];
+            ol.fnArray.forEach((fn, i) => {
+                const a = ol.argsArray[i];
+                if (fn === O.save) st.push(ctm.slice());
+                else if (fn === O.restore) ctm = st.pop() || ctm;
+                else if (fn === O.transform) ctm = pdfMul(ctm, a);
+                else if (fn === O.paintImageXObject || fn === O.paintInlineImageXObject || fn === O.paintImageXObjectRepeat) {
+                    const xs = [ctm[4], ctm[4] + ctm[0], ctm[4] + ctm[2], ctm[4] + ctm[0] + ctm[2]], ys = [ctm[5], ctm[5] + ctm[1], ctm[5] + ctm[3], ctm[5] + ctm[1] + ctm[3]];
+                    const x0 = Math.max(0, Math.min(...xs)), x1 = Math.min(vp.width, Math.max(...xs)), y0 = Math.max(0, Math.min(...ys)), y1 = Math.min(vp.height, Math.max(...ys));
+                    if (x1 - x0 > 2 && y1 - y0 > 2) imgs.push({ x0, x1, y0, y1, nw: (a && a[1]) || 0, nh: (a && a[2]) || 0 });
+                }
+            });
+            // linhas de texto: junta os pedaços que estão na mesma altura
+            const its = tc.items.filter(it => typeof it.str === 'string' && it.str !== '').map(it => {
+                const h = Math.hypot(it.transform[2], it.transform[3]) || it.height || 10;
+                return { s: it.str, x: it.transform[4], y: it.transform[5], h, w: it.width || 0, f: it.fontName, st: fontOf(it.fontName) };
+            }).sort((a, b) => b.y - a.y || a.x - b.x);
+            const lines = [];
+            for (const it of its) {
+                let ln = lines.find(l => Math.abs(l.y - it.y) < Math.max(2, Math.min(l.h, it.h) * 0.45));
+                if (!ln) { ln = { y: it.y, h: 0, parts: [] }; lines.push(ln); }
+                ln.parts.push(it);
+                if (it.s.trim()) ln.h = Math.max(ln.h, it.h);
+            }
+            lines.forEach(l => {
+                l.parts.sort((a, b) => a.x - b.x);
+                const solid = l.parts.filter(q => q.s.trim());
+                l.x = solid.length ? solid[0].x : 0;
+                l.right = Math.max(...l.parts.map(q => q.x + q.w));
+                // fonte principal da linha (a que tem mais letras)
+                const cnt = {};
+                solid.forEach(q => { cnt[q.f] = (cnt[q.f] || 0) + q.s.length; });
+                l.f = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || '';
+                l.chars = solid.reduce((n, q) => n + q.s.length, 0);
+            });
+            return { p, W: vp.width, H: vp.height, page, lines: lines.filter(l => l.chars), imgs };
+        }
+        // monta o texto da linha; *itálico* e **negrito** quando a fonte muda no meio (a fonte do corpo não conta)
+        function pdfLineText(l, bodyFont) {
+            const segs = [];
+            let prev = null;
+            for (const q of l.parts) {
+                const txt = pdfUnspace(q.s);
+                if (!txt.trim()) { segs.push(null); prev = q; continue; }
+                if (prev && prev.s.trim() && q.x - (prev.x + prev.w) > q.h * 0.22) segs.push(null);
+                const plain = !bodyFont || q.f === bodyFont;
+                segs.push({ t: txt, i: !plain && q.st.i, b: !plain && q.st.b });
+                prev = q;
+            }
+            // trechos seguidos com o mesmo estilo ganham uma marca só: *assim* ou **assim**
+            let out = '', run = null;
+            const close = () => {
+                if (!run) return;
+                const core = run.t.trim(), a = (run.b ? '**' : '') + (run.i ? '*' : ''), z = (run.i ? '*' : '') + (run.b ? '**' : '');
+                out += core ? (/^\s/.test(run.t) ? ' ' : '') + a + core + z + (/\s$/.test(run.t) ? ' ' : '') : run.t;
+                run = null;
+            };
+            for (const s of segs) {
+                if (!s) { if (run) run.t += ' '; else out += ' '; continue; }
+                if (run && run.i === s.i && run.b === s.b) { run.t += s.t; continue; }
+                close();
+                run = { t: s.t, i: s.i, b: s.b };
+            }
+            close();
+            // fala: "— SAM —" fica sem negrito, como no resto do livro
+            return out.replace(/\s+/g, ' ').trim().replace(/^(\*{1,3})(—\s*[^—*]{1,40}?\s*—)\1\s*/, '$2 ');
+        }
+        async function pdfParse(file, onProg) {
+            const pdfjs = await loadPdfJs();
+            const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), verbosity: 0 }).promise;
+            const pages = [];
+            for (let p = 1; p <= doc.numPages; p++) { onProg(`Lendo a página ${p} de ${doc.numPages}…`); pages.push(await pdfReadPage(doc, p, pdfjs)); }
+            // tamanho e fonte do corpo do texto: os mais comuns
+            const bySize = {}, byFont = {}, byX = {};
+            pages.forEach(pg => pg.lines.forEach(l => { const k = Math.round(l.h); bySize[k] = (bySize[k] || 0) + l.chars; byFont[l.f] = (byFont[l.f] || 0) + l.chars; byX[Math.round(l.x)] = (byX[Math.round(l.x)] || 0) + 1; }));
+            const top = o => Object.keys(o).sort((a, b) => o[b] - o[a])[0];
+            const body = Number(top(bySize)) || 12, bodyFont = top(byFont) || '', baseX = Number(top(byX)) || 0;
+            // cabeçalho, rodapé e número de página: perto da borda, pequenos ou repetidos
+            const rep = {};
+            pages.forEach(pg => pg.lines.forEach(l => { if (l.y > pg.H * 0.9 || l.y < pg.H * 0.08) { const k = pdfLineText(l, bodyFont).toLowerCase(); rep[k] = (rep[k] || 0) + 1; } }));
+            let dropped = 0;
+            pages.forEach(pg => {
+                pg.lines = pg.lines.filter(l => {
+                    if (!(l.y > pg.H * 0.9 || l.y < pg.H * 0.08)) return true;
+                    const t = pdfLineText(l, bodyFont);
+                    const junk = /^\d{1,4}$/.test(t) || /^(p[áa]g(ina)?\.?\s*)?\d{1,4}(\s*(de|\/)\s*\d{1,4})?$/i.test(t) || l.h < body * 0.9 || rep[t.toLowerCase()] >= 3;
+                    if (junk) dropped++;
+                    return !junk;
+                });
+            });
+            // fila única: linhas e imagens na ordem de leitura
+            const stream = [];
+            pages.forEach(pg => {
+                const ev = pg.lines.map(l => ({ k: 'line', y: l.y + l.h, l, pg }));
+                pg.imgs.filter(im => !((im.x1 - im.x0) < pg.W * 0.12 && (im.y1 - im.y0) < pg.H * 0.12)).forEach(im => ev.push({ k: 'img', y: im.y1, im, pg }));
+                ev.sort((a, b) => b.y - a.y);
+                stream.push(...ev);
+            });
+            const isBody = l => Math.abs(l.h - body) <= body * 0.12 && (!bodyFont || l.f === bodyFont);
+            const firstBody = stream.findIndex(e => e.k === 'line' && isBody(e.l));
+            // abertura (capa, "CAPÍTULO 4", título): o que vem antes do primeiro texto normal
+            let title = '', coverImg = null;
+            const front = firstBody < 0 ? stream : stream.slice(0, firstBody);
+            const fl = front.filter(e => e.k === 'line').map(e => ({ t: pdfLineText(e.l, ''), h: e.l.h }));
+            const ci = fl.findIndex(x => /^cap[ií]tulo\b/i.test(x.t.replace(/\*/g, '')));
+            const cand = (ci >= 0 ? fl.slice(ci + 1) : fl).filter(x => x.h >= body * 1.5);
+            if (cand.length) {
+                const big = ci >= 0 ? cand[0].h : Math.max(...cand.map(x => x.h));
+                const at = cand.findIndex(x => Math.abs(x.h - big) < 1);
+                title = cand.slice(at).filter((x, j, arr) => j === 0 || Math.abs(x.h - arr[0].h) < 1).slice(0, 3).map(x => x.t).join(' ').replace(/\*/g, '');
+            }
+            const frontImgs = front.filter(e => e.k === 'img');
+            if (frontImgs.length) coverImg = frontImgs[0];
+            // parágrafos
+            const parts = [];
+            let para = null, prev = null;
+            const flush = () => {
+                if (!para) return;
+                let t = para.lines.join(' ').replace(/\s+/g, ' ').trim().replace(/\*\* \*\*/g, ' ').replace(/(?<!\*)\* \*(?!\*)/g, ' ');
+                if (para.big) t = `***\n\n**${t.replace(/\*\*/g, '')}**`;
+                if (t) parts.push({ k: 'text', t, page: para.page });
+                para = null;
+            };
+            const SPEAK = /^(\*{1,2})?—\s*[^—]{1,40}\s*—/;
+            for (const e of firstBody < 0 ? [] : stream.slice(firstBody)) {
+                if (e.k === 'img') { flush(); prev = null; parts.push({ k: 'img', im: e.im, pg: e.pg, page: e.pg.p }); continue; }
+                const l = e.l, t = pdfLineText(l, bodyFont), big = l.h >= body * 1.5;
+                let brk = !para || !prev;
+                if (!brk) {
+                    const samePage = prev.pg === e.pg;
+                    const gap = prev.l.y - l.y, sizeChange = Math.abs(l.h - prev.l.h) > Math.max(l.h, prev.l.h) * 0.15;
+                    if (big !== para.big || sizeChange) brk = true;
+                    else if (SPEAK.test(t)) brk = true;
+                    else if (samePage && gap > Math.max(l.h, prev.l.h) * 1.32) brk = true;
+                    else if (!samePage && /[.!?…:"”»)\]]\**$/.test(para.lines[para.lines.length - 1])) brk = true;
+                    else if (!big && l.x > baseX + 8 && Math.abs(prev.l.x - baseX) < 3 && isBody(l)) brk = true;
+                }
+                if (brk) { flush(); para = { lines: [], big, page: e.pg.p }; }
+                const last = para.lines.length - 1;
+                // palavra quebrada no fim da linha: "conti-" + "nuava"
+                if (last >= 0 && /\p{Ll}-$/u.test(para.lines[last]) && /^\p{Ll}/u.test(t)) para.lines[last] = para.lines[last].slice(0, -1) + t;
+                else para.lines.push(t);
+                prev = e;
+            }
+            flush();
+            // texto seguido vira um bloco só (parágrafos separados por linha em branco)
+            const out = [];
+            for (const pt of parts) {
+                const lastOut = out[out.length - 1];
+                if (pt.k === 'text' && lastOut && lastOut.k === 'text') { lastOut.t += '\n\n' + pt.t; continue; }
+                out.push(pt.k === 'text' ? { k: 'text', t: pt.t, page: pt.page } : pt);
+            }
+            const nParas = parts.filter(x => x.k === 'text').length;
+            return { doc, pages: doc.numPages, title, coverImg, parts: out, nParas, dropped, body };
+        }
+        // tamanho da imagem no livro pelo tamanho dela na página do PDF
+        function pdfImgSize(im, pg) {
+            const w = im.x1 - im.x0, h = im.y1 - im.y0, cov = (w * h) / (pg.W * pg.H);
+            if (cov > 0.72) return 'bleed';
+            if (w > pg.W * 0.7) return 'wide';
+            const cx = (im.x0 + im.x1) / 2;
+            if (w < pg.W * 0.5 && cx < pg.W * 0.4) return 'left';
+            if (w < pg.W * 0.5 && cx > pg.W * 0.6) return 'right';
+            return 'normal';
+        }
+        // recorta a imagem desenhando a página (pega qualquer tipo de imagem do PDF)
+        async function pdfImgData(e) {
+            const { im, pg } = e, w = im.x1 - im.x0, h = im.y1 - im.y0;
+            const want = Math.min(1600, Math.max(im.nw || 0, im.nh || 0) || 1600);
+            const s = Math.min(4, Math.max(1, want / Math.max(w, h)));
+            const vp = pg.page.getViewport({ scale: s });
+            const full = document.createElement('canvas');
+            full.width = Math.ceil(vp.width); full.height = Math.ceil(vp.height);
+            await pg.page.render({ canvasContext: full.getContext('2d'), viewport: vp }).promise;
+            const c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+            ctx.drawImage(full, im.x0 * s, (pg.H - im.y1) * s, w * s, h * s, 0, 0, c.width, c.height);
+            freeCanvas(full);
+            const toBlob = q => new Promise(res => c.toBlob(res, 'image/jpeg', q));
+            let blob = await toBlob(0.85);
+            if (blob && blob.size > 700 * 1024) blob = await toBlob(0.72);
+            freeCanvas(c);
+            if (!blob) throw new Error('Não foi possível preparar uma das imagens do PDF.');
+            return blobToDataUrl(blob);
+        }
+        function pdfPlaceOpts() {
+            const chs = bookDraft.chapters;
+            return `<option value="new">➕ Capítulo novo, no fim do livro</option>` +
+                chs.map((c, i) => `<option value="rep:${i}">🔁 Substituir o capítulo ${romanNum(i)} · ${escapeHtml(c.title.trim() || 'Sem título')}</option>`).join('') +
+                chs.map((c, i) => `<option value="add:${i}">⤓ No fim do capítulo ${romanNum(i)} · ${escapeHtml(c.title.trim() || 'Sem título')}</option>`).join('');
+        }
+        function pdfDrawReview() {
+            const r = pdfImp.res, imgs = r.parts.filter(x => x.k === 'img');
+            $('#pdfStatus').innerHTML = `<b>${r.pages}</b> páginas · <b>${r.nParas}</b> parágrafos · <b>${imgs.length}</b> ${imgs.length === 1 ? 'imagem' : 'imagens'}${r.dropped ? ` · ${r.dropped} cabeçalhos e números de página tirados` : ''}`;
+            $('#pdfTitle').value = pdfImp.title;
+            $('#pdfPlace').innerHTML = pdfPlaceOpts();
+            $('#pdfCoverRow').hidden = !imgs.length && !r.coverImg;
+            $('#pdfList').innerHTML = r.parts.map((pt, i) => pt.k === 'text'
+                ? `<div class="pdf-part"><button type="button" class="pdf-pg" data-pdf-peek="${pt.page}" title="Ver a página ${pt.page} do PDF">pág. ${pt.page}</button><textarea data-pdf-t="${i}" aria-label="Texto vindo da página ${pt.page}">${escapeHtml(pt.t)}</textarea></div>`
+                : `<div class="pdf-part pdf-img${pt.off ? ' off' : ''}"><button type="button" class="pdf-pg" data-pdf-peek="${pt.page}" title="Ver a página ${pt.page} do PDF">pág. ${pt.page}</button>
+                    <img src="${pt.data}" alt="Imagem da página ${pt.page}">
+                    <div class="pdf-img-f">
+                        <select data-pdf-size="${i}" aria-label="Tamanho da imagem no livro">${BK_SIZES.filter(([v]) => v !== 'duo').map(([v, t]) => `<option value="${v}" ${pt.size === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+                        <input type="text" data-pdf-cap="${i}" value="${escapeHtml(pt.caption || '')}" maxlength="140" placeholder="Legenda (opcional)" aria-label="Legenda da imagem">
+                        <button type="button" class="btn btn-sm btn-ghost" data-pdf-off="${i}">${pt.off ? '↩️ Pôr de volta' : '🗑️ Não usar esta'}</button>
+                    </div></div>`).join('');
+            $$('#pdfList textarea').forEach(growArea);
+            $('#pdfGo').disabled = false;
+        }
+        async function pdfOpen(file) {
+            const dlg = $('#pdfDialog');
+            pdfImp = null;
+            $('#pdfFileName').textContent = file.name;
+            $('#pdfStatus').textContent = 'Abrindo o leitor de PDF…';
+            $('#pdfList').innerHTML = '';
+            $('#pdfPeek').hidden = true;
+            $('#pdfGo').disabled = true;
+            if (!dlg.open) dlg.showModal();
+            const say = t => { $('#pdfStatus').textContent = t; };
+            try {
+                if (file.size > 80 * 1024 * 1024) throw new Error('O PDF é muito grande (mais de 80 MB). Divida em partes menores.');
+                const res = await pdfParse(file, say);
+                if (!res.parts.some(x => x.k === 'text')) {
+                    if (!res.parts.length) throw new Error('Não achei texto nesse PDF. Ele parece ser escaneado (foto das páginas), e aí não dá para ler o texto. Exporte o PDF direto do Word ou do Google Docs.');
+                }
+                const imgs = res.parts.filter(x => x.k === 'img');
+                for (let i = 0; i < imgs.length; i++) {
+                    say(`Preparando as imagens… ${i + 1} de ${imgs.length}`);
+                    imgs[i].data = await pdfImgData(imgs[i]);
+                    imgs[i].size = pdfImgSize(imgs[i].im, imgs[i].pg);
+                }
+                if (res.coverImg) { say('Preparando a capa…'); res.coverImg.data = await pdfImgData(res.coverImg); }
+                pdfImp = { res, title: res.title || file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim() };
+                $('#pdfCover').checked = !!res.coverImg;
+                pdfDrawReview();
+            } catch (error) {
+                console.error(error);
+                $('#pdfStatus').innerHTML = `<span class="pdf-err">⚠️ ${escapeHtml(error && error.message && !/^[A-Z][a-zA-Z]+Error\b/.test(error.message) && /[áéíóúãõç ]/.test(error.message) ? error.message : 'Não consegui ler esse PDF. Confira se ele abre normalmente no celular ou no computador e tente de novo.')}</span>`;
+            }
+        }
+        async function pdfPeek(n) {
+            if (!pdfImp) return;
+            const box = $('#pdfPeek'), cv = $('#pdfPeekCv');
+            box.hidden = false;
+            $('#pdfPeekT').textContent = `Página ${n} do PDF`;
+            try {
+                const page = await pdfImp.res.doc.getPage(n);
+                const vp0 = page.getViewport({ scale: 1 }), s = Math.min(2, (Math.min(520, box.clientWidth || 520) * (window.devicePixelRatio || 1)) / vp0.width);
+                const vp = page.getViewport({ scale: s });
+                cv.width = Math.ceil(vp.width); cv.height = Math.ceil(vp.height);
+                await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+            } catch {}
+        }
+        $('#bkPdfBtn').addEventListener('click', () => $('#bkPdfFile').click());
+        $('#bkPdfFile').addEventListener('change', e => {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file || !bookDraft) return;
+            if (!/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name)) { showNotice($('#bkNotice'), 'error', 'Esse arquivo não é um PDF.'); return; }
+            pdfOpen(file);
+        });
+        $('#pdfList').addEventListener('input', e => {
+            const t = e.target;
+            if (!pdfImp) return;
+            if (t.dataset.pdfT !== undefined) { pdfImp.res.parts[Number(t.dataset.pdfT)].t = t.value; growArea(t); }
+            if (t.dataset.pdfCap !== undefined) pdfImp.res.parts[Number(t.dataset.pdfCap)].caption = t.value;
+        });
+        $('#pdfList').addEventListener('change', e => {
+            const t = e.target;
+            if (pdfImp && t.dataset.pdfSize !== undefined) pdfImp.res.parts[Number(t.dataset.pdfSize)].size = t.value;
+        });
+        $('#pdfDialog').addEventListener('click', e => {
+            const pk = e.target.closest('[data-pdf-peek]');
+            if (pk) { pdfPeek(Number(pk.dataset.pdfPeek)); return; }
+            const off = e.target.closest('[data-pdf-off]');
+            if (off && pdfImp) {
+                const pt = pdfImp.res.parts[Number(off.dataset.pdfOff)];
+                pt.off = !pt.off;
+                off.closest('.pdf-part').classList.toggle('off', pt.off);
+                off.textContent = pt.off ? '↩️ Pôr de volta' : '🗑️ Não usar esta';
+            }
+        });
+        $('#pdfTitle').addEventListener('input', e => { if (pdfImp) pdfImp.title = e.target.value; });
+        $('#pdfPeekX').addEventListener('click', () => { $('#pdfPeek').hidden = true; });
+        const pdfClose = () => { const d = $('#pdfDialog'); if (d.open) d.close(); if (pdfImp && pdfImp.res.doc) try { pdfImp.res.doc.destroy(); } catch {} pdfImp = null; $('#pdfList').innerHTML = ''; };
+        $('#pdfCancel').addEventListener('click', pdfClose);
+        $('#pdfDialog').addEventListener('cancel', e => { e.preventDefault(); pdfClose(); });
+        $('#pdfGo').addEventListener('click', async () => {
+            if (!pdfImp || !bookDraft) return;
+            const r = pdfImp.res, chs = bookDraft.chapters, place = $('#pdfPlace').value;
+            const blocks = [];
+            r.parts.forEach(pt => {
+                if (pt.k === 'text') { const t = pt.t.trim(); if (t) blocks.push({ type: 'text', text: t }); }
+                else if (!pt.off && pt.data) blocks.push({ type: 'image', src: '', caption: (pt.caption || '').trim(), size: pt.size, pending: { dataUrl: pt.data, ext: 'jpg' } });
+            });
+            if (!blocks.length) return;
+            // capa do capítulo: a imagem da abertura do PDF ou, se pedir, a primeira imagem do texto
+            let cover = null;
+            if ($('#pdfCover').checked) {
+                if (r.coverImg && r.coverImg.data) cover = { dataUrl: r.coverImg.data, ext: 'jpg' };
+                else { const k = blocks.findIndex(b => b.type === 'image'); if (k >= 0) { cover = blocks[k].pending; blocks.splice(k, 1); } }
+            }
+            const title = $('#pdfTitle').value.trim().slice(0, 80);
+            let ci;
+            if (place.startsWith('rep:')) {
+                ci = Number(place.slice(4));
+                const c = chs[ci];
+                if (wordsOf(c) > 0 || c.blocks.some(x => x.type === 'image')) {
+                    const ok = await confirmDialog('Substituir o capítulo?', `O texto e as imagens de "${c.title.trim() || 'Capítulo ' + (ci + 1)}" saem e entra o do PDF. O reino, o som e a música do capítulo continuam. Antes de salvar, dá para voltar com "Desfazer mudanças".`, 'Substituir');
+                    if (!ok) return;
+                }
+                c.title = title || c.title; c.blocks = blocks;
+                if (cover) { c.coverPage = true; c.coverPending = cover; c.coverImg = ''; }
+            } else if (place.startsWith('add:')) {
+                ci = Number(place.slice(4));
+                const c = chs[ci];
+                c.blocks = c.blocks.filter(b => b.type !== 'text' || b.text.trim()).concat(blocks);
+            } else {
+                chs.push({ title, ambient: '', ambient2: '', realm: '', music: '', musicPending: null, musicOwn: false, manual: false, coverPage: true, coverImg: '', coverPending: cover, blocks });
+                ci = chs.length - 1;
+            }
+            flMode.set(chs[ci], true);
+            const n = blocks.filter(b => b.type === 'image').length, w = blocks.reduce((s, b) => s + (b.type === 'text' ? (b.text.match(/\S+/g) || []).length : 0), 0);
+            pdfClose();
+            drawBookChapters();
+            setBookDirty();
+            const el = $$('#bkChapters .bk-ch')[ci];
+            if (el) el.scrollIntoView({ block: 'start', behavior: 'instant' });
+            showNotice($('#bkNotice'), 'success', `📄 Capítulo ${romanNum(ci)} montado do PDF: ${w} palavras e ${n} ${n === 1 ? 'imagem' : 'imagens'}. Confira na 👁️ Prévia e toque em Salvar para publicar.`);
+        });
+
         $('#bkSave').addEventListener('click', saveBook);
 
         async function saveBook() {
