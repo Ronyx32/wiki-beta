@@ -1260,8 +1260,8 @@
         .bk-ch-pg { font-size: 0.78rem; color: #f0cd7c; margin: -2px 0 8px; }
         /* 📄 páginas manuais */
         .bk-man-hint { margin: 4px 0 10px; }
-        .bk-pages { display: grid; gap: 14px; margin-bottom: 10px; }
-        .bk-page { border: 1px solid rgba(240, 205, 124, 0.3); border-radius: 14px; padding: 10px; background: rgba(240, 205, 124, 0.035); }
+        .bk-pages { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-bottom: 10px; }
+        .bk-page { min-width: 0; border: 1px solid rgba(240, 205, 124, 0.3); border-radius: 14px; padding: 10px; background: rgba(240, 205, 124, 0.035); }
         .bk-page-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
         .bk-page-head b { color: #f0cd7c; font-size: 0.9rem; white-space: nowrap; }
         .bk-page-head .icon-btn { width: 32px; height: 32px; min-height: 0; flex-shrink: 0; }
