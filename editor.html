@@ -1302,7 +1302,8 @@
         .fl-dock-b input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
         .fl-dock-b i { font-style: normal; font-size: 1.2rem; }
         .fl-dock-for { align-self: center; padding: 0 4px 0 6px; color: var(--text-3); font-size: 0.75rem; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        body.fl-dock-on .bk-top-btn { display: none; }
+        body.fl-dock-on .bk-jumps { bottom: calc(100px + env(safe-area-inset-bottom)); }
+        body.fl-kb .bk-jumps { display: none; }
         body.fl-dock-on #homeBook { padding-bottom: 96px; }
         @media (min-width: 1100px) { body.bk-pv-open .fl-dock { left: calc((100% - var(--pv-w)) / 2); } }
         @media (max-width: 1099px) { body.bk-pv-open .fl-dock { display: none; } }
@@ -1346,10 +1347,11 @@
         .bk-nav-ch span { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
         .bk-nav .bk-nav-add { width: 36px; padding: 0; justify-content: center; font-size: 1.1rem; color: var(--teal); }
         .bk-ch { scroll-margin-top: 66px; }
-        .bk-top-btn { position: fixed; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 40; height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(240, 205, 124, 0.5); background: rgba(20, 18, 44, 0.94); color: #f6e3b4; font-weight: 700; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); cursor: pointer; }
+        .bk-jumps { position: fixed; right: 14px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 40; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+        .bk-top-btn { height: 44px; min-width: 84px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(240, 205, 124, 0.5); background: rgba(20, 18, 44, 0.94); color: #f6e3b4; font-weight: 700; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); cursor: pointer; }
         .bk-top-btn:hover { border-color: #f0cd7c; }
-        @media (min-width: 1100px) { body.bk-pv-open .bk-top-btn { right: calc(var(--pv-w) + 18px); } }
-        @media (max-width: 1099px) { body.bk-pv-open .bk-top-btn { display: none; } }
+        @media (min-width: 1100px) { body.bk-pv-open .bk-jumps { right: calc(var(--pv-w) + 18px); } }
+        @media (max-width: 1099px) { body.bk-pv-open .bk-jumps { display: none; } }
         /* 🖼️ capa do capítulo */
         .bk-chc-row { display: flex; gap: 12px; align-items: flex-start; margin: -4px 0 14px 52px; }
         .bk-chc-thumb { width: 60px; aspect-ratio: 2 / 3; flex-shrink: 0; display: grid; place-items: center; overflow: hidden; border-radius: 4px 8px 8px 4px; border: 1px solid rgba(220, 180, 100, 0.6); background: radial-gradient(ellipse at 30% 18%, #64283a, #34121d); font: 700 1.3rem Georgia, serif; color: #e8c77c; }
@@ -1458,7 +1460,10 @@
             </div>
             <div id="homeBook" role="tabpanel" aria-labelledby="htab-book" hidden>
                 <nav class="bk-nav" id="bkNav" aria-label="Capítulos do livro"></nav>
-                <button type="button" class="bk-top-btn" id="bkTopBtn" aria-label="Voltar ao topo do livro" hidden>↑ Topo</button>
+                <div class="bk-jumps">
+                    <button type="button" class="bk-top-btn" id="bkTopBtn" aria-label="Subir até o começo" hidden>↑ Topo</button>
+                    <button type="button" class="bk-top-btn" id="bkEndBtn" aria-label="Descer até o final" hidden>↓ Fim</button>
+                </div>
                 <div class="panel">
                     <h2 class="panel-title">O livro do universo</h2>
                     <p class="panel-sub">Conte a história desde o início, em capítulos. No site ela aparece em <a href="livro.html" target="_blank" rel="noopener">📖 Livro</a>, com folhas que viram de verdade. As páginas são montadas sozinhas a partir do texto.</p>
@@ -7075,7 +7080,7 @@
 
         function drawBookCover() {
             const src = bookDraft.coverPending ? bookDraft.coverPending.dataUrl : bookDraft.cover;
-            $('#bkCover').innerHTML = src ? `<img src="${escapeHtml(bookImgSrc(src))}" data-src="${escapeHtml(src)}" onerror="bkImgRetry(this)" alt="">${isGifSrc(src, bookDraft.coverPending) ? '<span class="bk-gif">🎞️ Animada</span>' : ''}` : 'C';
+            $('#bkCover').innerHTML = src ? `<img src="${escapeHtml(bookImgSrc(src))}" data-src="${escapeHtml(src)}" onerror="bkImgRetry(this)" loading="lazy" decoding="async" alt="">${isGifSrc(src, bookDraft.coverPending) ? '<span class="bk-gif">🎞️ Animada</span>' : ''}` : 'C';
             $('#bkCoverDel').hidden = !src;
         }
 
@@ -7112,7 +7117,7 @@
         }
         function chCoverHTML(c, ci) {
             const on = !!c.coverPage, src = c.coverPending ? c.coverPending.dataUrl : c.coverImg;
-            const img = !src ? `<span>${romanNum(ci)}</span>` : c.coverPending ? `<img src="${src}" alt="">` : `<img src="${escapeHtml(bookImgSrc(src))}" data-src="${escapeHtml(src)}" onerror="bkImgRetry(this)" alt="">`;
+            const img = !src ? `<span>${romanNum(ci)}</span>` : c.coverPending ? `<img src="${src}" alt="">` : `<img src="${escapeHtml(bookImgSrc(src))}" data-src="${escapeHtml(src)}" onerror="bkImgRetry(this)" loading="lazy" decoding="async" alt="">`;
             return `<label class="bk-amb"><span>🖼️ Capa do capítulo</span><select data-bk-cover="${ci}" aria-label="Capa do capítulo ${ci + 1}"><option value="" ${on ? '' : 'selected'}>Sem capa</option><option value="page" ${on ? 'selected' : ''}>Página de capa antes do capítulo</option></select></label>
                 ${on ? `<div class="bk-chc-row">
                     <div class="bk-chc-thumb" aria-hidden="true">${img}${src && isGifSrc(src, c.coverPending) ? '<span class="bk-gif">🎞️</span>' : ''}</div>
@@ -7126,7 +7131,10 @@
         }
         function drawBookChapters(focusSel) {
             const chs = bookDraft.chapters;
-            $('#bkChapters').innerHTML = chs.length ? chs.map((c, ci) => {
+            // 📌 guarda onde a tela estava: o campo mexido fica no mesmo lugar e nada volta lá pra cima
+            const box = $('#bkChapters'), y0 = window.scrollY, a0 = focusSel && $(focusSel), at0 = a0 ? a0.getBoundingClientRect().top : null;
+            box.style.minHeight = box.offsetHeight + 'px';
+            box.innerHTML = chs.length ? chs.map((c, ci) => {
                 const label = escapeHtml(c.title.trim() || `Capítulo ${ci + 1}`);
                 const imgs = c.blocks.filter(b => b.type === 'image').length;
                 const pgs = c.manual ? pageSplit(c) : null;
@@ -7164,7 +7172,7 @@
                         if (b.type === 'image') {
                             const src = b.pending ? b.pending.dataUrl : b.src;
                             return `${ins}<div class="bk-block" data-ci="${ci}" data-bi="${bi}">${tools}<div class="bk-img">
-                                <img src="${escapeHtml(bookImgSrc(src))}" data-src="${escapeHtml(src)}" onerror="bkImgRetry(this)" alt="">
+                                <img src="${escapeHtml(bookImgSrc(src))}" data-src="${escapeHtml(src)}" onerror="bkImgRetry(this)" loading="lazy" decoding="async" alt="">
                                 <div class="bk-img-fields">
                                     <input type="text" id="bkcap-${ci}-${bi}" data-bk-ch="${ci}" data-bk-bl="${bi}" data-field="caption" value="${escapeHtml(b.caption)}" maxlength="140" placeholder="Legenda (opcional)" aria-label="Legenda da imagem">
                                     <select data-bk-ch="${ci}" data-bk-bl="${bi}" data-field="size" aria-label="Tamanho da imagem">
@@ -7188,7 +7196,17 @@
                 </div>`;
             }).join('') : '<p class="empty-hint">Nenhum capítulo ainda. Comece pelo primeiro: o início de tudo.</p>';
             $$('#bkChapters textarea').forEach(growArea);
-            if (focusSel) { const el = $(focusSel); if (el) { el.focus(); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }
+            box.style.minHeight = '';
+            window.scrollTo({ top: y0, behavior: 'instant' });
+            if (focusSel) {
+                const el = $(focusSel);
+                if (el) {
+                    if (at0 !== null) { const d = el.getBoundingClientRect().top - at0; if (Math.abs(d) > 1) window.scrollBy({ top: d, behavior: 'instant' }); }
+                    el.focus({ preventScroll: true });
+                    const r = el.getBoundingClientRect(), vh = window.visualViewport ? visualViewport.height : innerHeight;
+                    if (r.bottom < 70 || r.top > vh - 20) el.scrollIntoView({ block: 'center', behavior: 'instant' });
+                }
+            }
             pvApplyMap();
             pvSchedule();
             drawBkNav();
@@ -7208,7 +7226,7 @@
         function flTokHTML(b) {
             if (b.type === 'break') return `<div class="fl-brk" contenteditable="false" data-fl-k="${flId(b)}"><span>📄 Página nova a partir daqui</span><button type="button" class="icon-btn danger" data-fl-del aria-label="Tirar esta quebra de página">✕</button></div>`;
             const src = b.pending ? b.pending.dataUrl : b.src;
-            return `<div class="fl-img" contenteditable="false" data-fl-k="${flId(b)}"><img src="${escapeHtml(bookImgSrc(src))}" data-src="${escapeHtml(src)}" onerror="bkImgRetry(this)" alt="">
+            return `<div class="fl-img" contenteditable="false" data-fl-k="${flId(b)}"><img src="${escapeHtml(bookImgSrc(src))}" data-src="${escapeHtml(src)}" onerror="bkImgRetry(this)" loading="lazy" decoding="async" alt="">
                 <div class="fl-img-f"><b>🖼️ Imagem${b.pending ? ' <span class="bk-new">Nova · vai junto quando salvar</span>' : ''}</b>
                     <select data-fl-size aria-label="Tamanho da imagem">${BK_SIZES.map(([v, t]) => `<option value="${v}" ${b.size === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
                     <input type="text" data-fl-cap value="${escapeHtml(b.caption)}" maxlength="140" placeholder="Legenda (opcional)" aria-label="Legenda da imagem">
@@ -7302,7 +7320,7 @@
             }
             flSel = null;
             flSync(root);
-            window.scrollTo(window.scrollX, y0);
+            window.scrollTo({ left: window.scrollX, top: y0, behavior: 'instant' });
             root.focus({ preventScroll: true });
             const rr = document.createRange();
             rr.setStart(spot, 0);
@@ -7431,6 +7449,7 @@
             const vv = window.visualViewport;
             const kb = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0;
             flDock.style.bottom = kb > 40 ? `${kb + 8}px` : '';
+            document.body.classList.toggle('fl-kb', kb > 40);
         }
         const flDockSoon = () => { if (!flDockRaf) flDockRaf = requestAnimationFrame(flDockUpdate); };
         window.addEventListener('scroll', flDockSoon, { passive: true });
@@ -7513,17 +7532,19 @@
             if (on && list && nav.dataset.last !== cur) list.scrollTo({ left: on.offsetLeft - list.clientWidth / 2 + on.offsetWidth / 2, behavior: bkSmooth() });
             nav.dataset.last = cur;
             $('#bkTopBtn').hidden = window.scrollY < 700;
+            $('#bkEndBtn').hidden = document.documentElement.scrollHeight - (window.scrollY + innerHeight) < 700;
         }
         window.addEventListener('scroll', () => { if (!bkSpyRaf) bkSpyRaf = requestAnimationFrame(bkSpy); }, { passive: true });
         window.addEventListener('resize', () => { if (!bkSpyRaf) bkSpyRaf = requestAnimationFrame(bkSpy); });
         $('#bkNav').addEventListener('click', e => {
             const b = e.target.closest('[data-bk-nav]');
             if (!b) return;
-            if (b.dataset.bkNav === 'top') { window.scrollTo({ top: 0, behavior: bkSmooth() }); return; }
+            if (b.dataset.bkNav === 'top') { window.scrollTo({ top: 0, behavior: 'instant' }); return; }
             const el = $$('#bkChapters .bk-ch')[Number(b.dataset.bkNav)];
-            if (el) el.scrollIntoView({ block: 'start', behavior: bkSmooth() });
+            if (el) el.scrollIntoView({ block: 'start', behavior: 'instant' });
         });
-        $('#bkTopBtn').addEventListener('click', () => window.scrollTo({ top: 0, behavior: bkSmooth() }));
+        $('#bkTopBtn').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'instant' }));
+        $('#bkEndBtn').addEventListener('click', () => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
         // o nome do capítulo na barra acompanha o que você digita
         $('#homeBook').addEventListener('input', e => {
             const t = e.target;
