@@ -972,6 +972,7 @@
         .pdf-img img { width: 110px; height: 165px; object-fit: cover; border-radius: 8px; background: #000; }
         .pdf-img-f { display: grid; gap: 8px; }
         .pdf-img-f select, .pdf-img-f input { width: 100%; min-height: 40px; }
+        .pdf-img-f .btn { justify-self: start; width: auto; }
         .pdf-img.off img { opacity: 0.3; filter: grayscale(1); }
         .pdf-img.off .pdf-img-f select, .pdf-img.off .pdf-img-f input { opacity: 0.4; pointer-events: none; }
         .pdf-peek { position: absolute; right: 12px; top: 12px; bottom: 70px; z-index: 3; width: min(420px, calc(100% - 24px)); display: flex; flex-direction: column; border: 1px solid var(--border-strong); border-radius: 12px; background: #0e1030; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6); overflow: hidden; }
@@ -980,7 +981,10 @@
         .pdf-peek canvas { width: 100%; height: auto; flex: 1; object-fit: contain; overflow: auto; background: #fff; }
         .pdf-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 20px; padding-bottom: max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
         @media (max-width: 600px) {
-            #pdfDialog { max-width: 100%; width: 100%; max-height: 100dvh; height: 100dvh; margin: 0; border-radius: 0; border: 0; }
+            #pdfDialog { max-width: 100%; width: 100%; max-height: 100dvh; height: 100dvh; margin: 0; border-radius: 0; border: 0; overflow-y: auto; }
+            .pdf-list { flex: none; overflow: visible; }
+            .pdf-foot { position: sticky; bottom: 0; z-index: 2; background: #171a3d; }
+            .pdf-peek { position: fixed; inset: 10px 10px 84px; width: auto; }
             .pdf-opts { grid-template-columns: 1fr; padding: 6px 14px 10px; }
             .pdf-head, .pdf-list { padding-left: 14px; padding-right: 14px; }
             .pdf-img { grid-template-columns: 84px minmax(0, 1fr); }
