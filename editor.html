@@ -1337,6 +1337,16 @@
         /* barra do texto corrido: fica presa embaixo da tela (em cima do teclado no celular), longe da barra de capítulos */
         .fl-dock { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 45; display: flex; gap: 8px; padding: 8px; transform: translateX(-50%); border: 1px solid rgba(240, 205, 124, 0.45); border-radius: 18px; background: rgba(16, 14, 38, 0.96); box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
         .fl-dock[hidden] { display: none; }
+        .fl-sfx-menu { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); padding: 10px; border: 1px solid rgba(240, 205, 124, 0.45); border-radius: 16px; background: rgba(16, 14, 38, 0.98); box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55); max-height: min(60vh, 420px); overflow-y: auto; overscroll-behavior: contain; }
+        .fl-sfx-menu[hidden] { display: none; }
+        .fl-sfx-tit { margin: 0 4px 8px; color: var(--text-3); font-size: 0.78rem; }
+        .fl-sfx-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; }
+        .fl-sfx-it { display: flex; gap: 4px; min-width: 0; }
+        .fl-sfx-put, .fl-sfx-try { min-height: 44px; border: 1px solid rgba(240, 205, 124, 0.3); border-radius: 11px; background: rgba(240, 205, 124, 0.08); color: #f6e3b4; font: 600 0.9rem system-ui, -apple-system, 'Segoe UI', sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+        .fl-sfx-put { flex: 1; min-width: 0; padding: 0 10px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .fl-sfx-try { width: 44px; flex: none; }
+        .fl-sfx-put:hover, .fl-sfx-try:hover, .fl-sfx-put:focus-visible, .fl-sfx-try:focus-visible { border-color: #f0cd7c; background: rgba(240, 205, 124, 0.2); outline: none; }
+        @media (max-width: 600px) { .fl-sfx-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; } .fl-sfx-try { width: 38px; } .fl-sfx-put { font-size: 0.8rem; padding: 2px 8px; white-space: normal; line-height: 1.15; } }
         .fl-dock-b { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 48px; padding: 0 18px; border: 1px solid rgba(240, 205, 124, 0.4); border-radius: 13px; background: rgba(240, 205, 124, 0.1); color: #f6e3b4; font: 700 0.95rem system-ui, -apple-system, 'Segoe UI', sans-serif; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
         .fl-dock-b:hover, .fl-dock-b:focus-within, .fl-dock-b:focus-visible { border-color: #f0cd7c; background: rgba(240, 205, 124, 0.2); outline: none; }
         .fl-dock-b:active { transform: scale(0.97); }
@@ -6997,8 +7007,8 @@
         const BOOK_REALMS = [['', '📜 Nenhum (papel clássico)'], ['vulcao', '🌋 Vulcânico', 'Reinos'], ['gelo', '❄️ Gelo', 'Reinos'], ['natureza', '🌿 Natureza', 'Reinos'], ['arvoremae', '🌳 Árvore-Mãe na chuva (cena animada)', 'Reinos'], ['amanhecer', '🌅 Natureza ao amanhecer (cena animada)', 'Reinos'], ['raio', '⚡ Raio', 'Reinos'], ['origem', '✴️ Origem de tudo', 'Cósmicos'], ['nebulosa', '🌌 Nebulosa', 'Cósmicos'], ['vazio', '🕳️ O Vazio', 'Cósmicos'], ['constelacao', '⭐ Constelação', 'Cósmicos'], ['supernova', '🌟 Supernova', 'Cósmicos'], ['solar', '☀️ Solar', 'Cósmicos'], ['lunar', '🌕 Lunar', 'Cósmicos'], ['planetario', '🪐 Planetário', 'Cósmicos'], ['cometa', '☄️ Cometa', 'Cósmicos'], ['aurora', '🌈 Aurora cósmica', 'Cósmicos'], ['horizonte', '⚫ Horizonte de eventos', 'Cósmicos'], ['galaxia', '🌀 Galáxia espiral', 'Cósmicos'], ['meteoros', '🌠 Chuva de meteoros', 'Cósmicos'], ['pulsar', '📡 Pulsar', 'Cósmicos'], ['poeira', '✨ Poeira estelar', 'Cósmicos'], ['templo', '🏛️ Templo celestial', 'Cósmicos'], ['asteroides', '🪨 Cinturão de asteroides', 'Cósmicos'], ['ladoescuro', '🌑 Lado escuro da lua', 'Cósmicos'], ['portal', '🔮 Portal', 'Cósmicos'], ['cometagelo', '🧊 Cometa congelado', 'Cósmicos'], ['fimdostempos', '⏳ Fim dos tempos', 'Cósmicos'], ['bigbang', '💥 Big Bang', 'Cósmicos'], ['astral', '💭 Astral / sonho', 'Cósmicos'], ['moribunda', '🔴 Estrela moribunda', 'Cósmicos'], ['guerra', '🚀 Guerra estelar', 'Cósmicos'], ['vulcaocosmico', '🌋 Vulcão cósmico', 'Cósmicos'], ['florestaestelar', '🌳 Floresta estelar', 'Cósmicos'], ['tempestadecosmica', '🌩️ Tempestade cósmica', 'Cósmicos']];
         const REALM_AMB = { vulcao: 'lava', gelo: 'nevasca', natureza: 'floresta', arvoremae: 'chuva', amanhecer: 'riacho', raio: 'tempestade', origem: 'coro', nebulosa: 'espaco', vazio: 'espaco', constelacao: 'noite', supernova: 'misterio', solar: 'vento', lunar: 'noite', planetario: 'noite', cometa: 'noite', aurora: 'vento', horizonte: 'misterio', galaxia: 'espaco', meteoros: 'noite', pulsar: 'misterio', poeira: 'noite', templo: 'coro', asteroides: 'caverna', ladoescuro: 'vento', portal: 'portal', cometagelo: 'nevasca', fimdostempos: 'relogio', bigbang: 'misterio', astral: 'noite', moribunda: 'fogueira', guerra: 'batalha', vulcaocosmico: 'lava', florestaestelar: 'floresta', tempestadecosmica: 'tempestade' };
         const realmOptions = cur => { let g = null, out = ''; for (const [v, t, grp] of BOOK_REALMS) { if (grp !== g) { if (g) out += '</optgroup>'; if (grp) out += `<optgroup label="${grp}">`; g = grp; } out += `<option value="${v}" ${cur === v ? 'selected' : ''}>${t}</option>`; } return out + (g ? '</optgroup>' : ''); };
-        const BOOK_AMB = [['', 'Sem som'], ['chuva', '🌧️ Chuva', 'Natureza'], ['tempestade', '⛈️ Tempestade', 'Natureza'], ['vento', '🌬️ Vento', 'Natureza'], ['nevasca', '❄️ Nevasca (vento gelado e gelo rachando)', 'Natureza'], ['mar', '🌊 Mar', 'Natureza'], ['riacho', '💧 Riacho', 'Natureza'], ['floresta', '🌲 Floresta', 'Natureza'], ['noite', '🌙 Noite (grilos e coruja)', 'Natureza'], ['fogueira', '🔥 Fogueira', 'Natureza'], ['lava', '🌋 Lava (borbulhas e rocha)', 'Natureza'], ['caverna', '🕳️ Caverna', 'Natureza'], ['selva', '🌴 Selva (cigarras, pássaros, sapos)', 'Natureza'], ['cachoeira', '🏞️ Cachoeira', 'Natureza'], ['pantano', '🐸 Pântano (sapos, lodo, mosquito)', 'Natureza'],
-            ['conversa', '🗣️ Pessoas conversando', 'Gente e lugares'], ['taverna', '🍺 Taverna (conversa, copos e alaúde)', 'Gente e lugares'], ['vila', '🏘️ Vila medieval (cavalos, ferreiro, sino)', 'Gente e lugares'], ['castelo', '🏰 Salão do castelo (tochas, passos, eco)', 'Gente e lugares'],
+        const BOOK_AMB = [['', 'Sem som'], ['chuva', '🌧️ Chuva', 'Natureza'], ['tempestade', '⛈️ Tempestade', 'Natureza'], ['vento', '🌬️ Vento', 'Natureza'], ['nevasca', '❄️ Nevasca (vento gelado e gelo rachando)', 'Natureza'], ['mar', '🌊 Mar', 'Natureza'], ['riacho', '💧 Riacho', 'Natureza'], ['floresta', '🌲 Floresta', 'Natureza'], ['noite', '🌙 Noite (grilos e coruja)', 'Natureza'], ['fogueira', '🔥 Fogueira', 'Natureza'], ['lava', '🌋 Lava (borbulhas e rocha)', 'Natureza'], ['caverna', '🕳️ Caverna', 'Natureza'], ['selva', '🌴 Selva (cigarras, pássaros, sapos)', 'Natureza'], ['cachoeira', '🏞️ Cachoeira', 'Natureza'], ['pantano', '🐸 Pântano (sapos, lodo, mosquito)', 'Natureza'], ['acampamento', '🏕️ Acampamento (fogueira e grilos)', 'Natureza'],
+            ['conversa', '🗣️ Pessoas conversando', 'Gente e lugares'], ['taverna', '🍺 Taverna (conversa, copos e alaúde)', 'Gente e lugares'], ['vila', '🏘️ Vila medieval (cavalos, ferreiro, sino)', 'Gente e lugares'], ['castelo', '🏰 Salão do castelo (tochas, passos, eco)', 'Gente e lugares'], ['forja', '🔨 Forja / ferreiro (martelo na bigorna)', 'Gente e lugares'], ['cavalgada', '🐎 Cavalgada (cavalos na estrada)', 'Gente e lugares'], ['sinos', '🔔 Sinos do templo', 'Gente e lugares'], ['biblioteca', '📚 Biblioteca (relógio e páginas)', 'Gente e lugares'],
             ['arena', '🏟️ Arena de batalha (plateia, espadas, tambores)', 'Batalhas e criaturas'], ['batalha', '⚔️ Batalha ao longe', 'Batalhas e criaturas'], ['duelo', '🗡️ Duelo de espadas', 'Batalhas e criaturas'], ['magia', '✨ Batalha mágica (feitiços e raios)', 'Batalhas e criaturas'], ['dragao', '🐉 Dragão / fera (rugidos e asas)', 'Batalhas e criaturas'],
             ['misterio', '🌑 Mistério', 'Clima da cena'], ['coracao', '💓 Coração / tensão', 'Clima da cena'], ['relogio', '⏳ Relógio do tempo', 'Clima da cena'],
             ['espaco', '🌌 Espaço profundo', 'Cósmicos'], ['coro', '🏛️ Coro celestial', 'Cósmicos'], ['portal', '🔮 Portal / magia', 'Cósmicos']];
@@ -7293,6 +7303,7 @@
         }
         const flId = b => { if (!flIds.has(b)) { const id = 'f' + (++flSeq); flIds.set(b, id); flObjs.set(id, b); } return flIds.get(b); };
         function flTokHTML(b) {
+            if (b.type === 'line') return `<div>${escapeHtml(b.text)}</div>`;
             if (b.type === 'break') return `<div class="fl-brk" contenteditable="false" data-fl-k="${flId(b)}"><span>📄 Página nova a partir daqui</span><button type="button" class="icon-btn danger" data-fl-del aria-label="Tirar esta quebra de página">✕</button></div>`;
             const src = b.pending ? b.pending.dataUrl : b.src;
             return `<div class="fl-img" contenteditable="false" data-fl-k="${flId(b)}"><img src="${escapeHtml(bookImgSrc(src))}" data-src="${escapeHtml(src)}" onerror="bkImgRetry(this)" loading="lazy" decoding="async" alt="">
@@ -7309,7 +7320,7 @@
                 else inner += flTokHTML(b);
             });
             if (c.blocks.length && c.blocks[c.blocks.length - 1].type !== 'text') inner += '<div><br></div>';
-            return `<p class="bk-hint-sm">Cole ou escreva o capítulo inteiro aqui. Para pôr uma imagem, toque no ponto do texto e depois em <b>🖼️ Imagem</b> na barra de baixo (ou arraste a foto para dentro do texto). A tela fica onde você está. Cada linha vira um parágrafo no livro.</p>
+            return `<p class="bk-hint-sm">Cole ou escreva o capítulo inteiro aqui. Para pôr uma imagem, toque no ponto do texto e depois em <b>🖼️ Imagem</b> na barra de baixo (ou arraste a foto para dentro do texto). Em <b>🔊 Efeito</b> entra um som (trovão, porta, grito…) que toca quando a página aparece no livro. A tela fica onde você está. Cada linha vira um parágrafo no livro.</p>
                 <div class="bk-flow" id="bkfl-${ci}" data-fl="${ci}" contenteditable="${FL_CE}" role="textbox" aria-multiline="true" spellcheck="true" data-ph="Era uma vez… (cole aqui o capítulo inteiro)" aria-label="Texto do capítulo ${ci + 1}">${inner}</div>`;
         }
         // lê a caixa e devolve os blocos: o texto entre as imagens vira um bloco de texto; ins entra onde está a marca
@@ -7487,12 +7498,19 @@
         const flDock = document.createElement('div');
         flDock.className = 'fl-dock';
         flDock.id = 'flDock';
+        // 🔊 efeitos de cena (os mesmos do livro)
+        const FL_SFX = [["trovao","⛈️","Trovão"],["porta_range","🚪","Porta rangendo"],["porta_bate","🚪","Porta batendo"],["passos","👣","Passos"],["grito","😱","Grito"],["grito_medo","😨","Grito de medo"],["lobo","🐺","Lobo uivando"],["explosao","💥","Explosão"],["sino","🔔","Sino"],["rugido","🐉","Rugido"],["espada","⚔️","Espadas"],["relincho","🐎","Cavalo relinchando"],["coracao","💓","Coração acelerado"]];
         flDock.hidden = true;
         flDock.setAttribute('role', 'toolbar');
         flDock.setAttribute('aria-label', 'Pôr no texto, onde está o cursor');
         flDock.innerHTML = `<span class="fl-dock-for" id="flDockFor"></span>
             <label class="fl-dock-b"><i aria-hidden="true">🖼️</i><span>Imagem</span><input type="file" accept="image/*" multiple id="flDockFile" aria-label="Pôr imagem onde está o cursor"></label>
+            <button type="button" class="fl-dock-b" data-fl-dock="sfx" aria-expanded="false" aria-controls="flSfxMenu"><i aria-hidden="true">🔊</i><span>Efeito</span></button>
             <button type="button" class="fl-dock-b" data-fl-dock="brk"><i aria-hidden="true">📄</i><span>Página nova</span></button>
+            <div class="fl-sfx-menu" id="flSfxMenu" hidden role="menu" aria-label="Efeitos de som">
+                <p class="fl-sfx-tit">🔊 Toca uma vez quando a página aparecer no livro</p>
+                <div class="fl-sfx-list">${FL_SFX.map(([id, ic, nm]) => `<div class="fl-sfx-it"><button type="button" class="fl-sfx-put" data-fl-sfx="${id}" role="menuitem">${ic} ${nm}</button><button type="button" class="fl-sfx-try" data-fl-try="${id}" aria-label="Ouvir ${nm}">▶</button></div>`).join('')}</div>
+            </div>
             <button type="button" class="fl-dock-b" data-fl-dock="pv" aria-pressed="false"><i aria-hidden="true">👁️</i><span>Prévia</span></button>`;
         $('#homeBook').appendChild(flDock);
         // qual capítulo: o do cursor; se não tiver cursor, o que mais aparece na tela
@@ -7529,13 +7547,25 @@
         document.addEventListener('selectionchange', flDockSoon);
         // no computador, clicar na barra não tira o cursor do texto
         flDock.addEventListener('mousedown', e => { if (!e.target.closest('label')) e.preventDefault(); });
+        let flSfxAudio = null;
         flDock.addEventListener('click', e => {
+            const put = e.target.closest('[data-fl-sfx]'), tr = e.target.closest('[data-fl-try]');
+            if (tr) { try { if (flSfxAudio) flSfxAudio.pause(); flSfxAudio = new Audio('audio/efeitos/' + tr.dataset.flTry + '.mp3'); flSfxAudio.volume = 0.7; flSfxAudio.play().catch(() => {}); } catch {} return; }
+            if (put) {
+                const it = FL_SFX.find(x => x[0] === put.dataset.flSfx);
+                $('#flSfxMenu').hidden = true;
+                flDock.querySelector('[data-fl-dock="sfx"]').setAttribute('aria-expanded', 'false');
+                if (it) flInsert(Number(flDock.dataset.ci), [{ type: 'line', text: '🔊 ' + it[2] }]);
+                return;
+            }
             const b = e.target.closest('[data-fl-dock]');
             if (!b) return;
             const ci = Number(flDock.dataset.ci);
             if (b.dataset.flDock === 'brk') flInsert(ci, [{ type: 'break' }]);
+            else if (b.dataset.flDock === 'sfx') { const m = $('#flSfxMenu'); m.hidden = !m.hidden; b.setAttribute('aria-expanded', String(!m.hidden)); }
             else if (b.dataset.flDock === 'pv') { pvShow(!pvOpen, pvCurAt()); flDockSoon(); }
         });
+        document.addEventListener('pointerdown', e => { const m = $('#flSfxMenu'); if (m && !m.hidden && !flDock.contains(e.target)) { m.hidden = true; flDock.querySelector('[data-fl-dock="sfx"]').setAttribute('aria-expanded', 'false'); } });
         $('#flDockFile').addEventListener('change', e => {
             const t = e.target;
             flAddImgs(Number(flDock.dataset.ci), [...t.files]);

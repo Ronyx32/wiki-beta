@@ -566,7 +566,7 @@
             riacho: { icon: '💧', name: 'Riacho' }, espaco: { icon: '🌌', name: 'Espaço profundo' }, coro: { icon: '🏛️', name: 'Coro celestial' },
             portal: { icon: '🔮', name: 'Portal / magia' }, coracao: { icon: '💓', name: 'Coração / tensão' }, relogio: { icon: '⏳', name: 'Relógio do tempo' },
             arena: { icon: '🏟️', name: 'Arena de batalha' }, duelo: { icon: '🗡️', name: 'Duelo de espadas' }, magia: { icon: '✨', name: 'Batalha mágica' },
-            dragao: { icon: '🐉', name: 'Dragão / fera' }, selva: { icon: '🌴', name: 'Selva' }, cachoeira: { icon: '🏞️', name: 'Cachoeira' }, pantano: { icon: '🐸', name: 'Pântano' }
+            dragao: { icon: '🐉', name: 'Dragão / fera' }, forja: { icon: '🔨', name: 'Forja / ferreiro' }, cavalgada: { icon: '🐎', name: 'Cavalgada' }, sinos: { icon: '🔔', name: 'Sinos do templo' }, biblioteca: { icon: '📚', name: 'Biblioteca' }, acampamento: { icon: '🏕️', name: 'Acampamento' }, selva: { icon: '🌴', name: 'Selva' }, cachoeira: { icon: '🏞️', name: 'Cachoeira' }, pantano: { icon: '🐸', name: 'Pântano' }
         };
         const AMB_VOL = { off: 0, baixo: 0.45, alto: 0.9 };
         const AMB_DUCK = 0.35;
@@ -574,6 +574,146 @@
         const AMB_LEVEL = { chuva: 1, tempestade: 0.75, fogueira: 1, vento: 2, mar: 0.65, floresta: 4, noite: 5, caverna: 1.6, batalha: 1.1, misterio: 3,
             conversa: 10, taverna: 2.6, vila: 3.2, castelo: 3, lava: 0.8, nevasca: 1.2, riacho: 3, espaco: 1.2, coro: 7, portal: 3, coracao: 1.1, relogio: 3,
             arena: 0.9, duelo: 2.6, magia: 3, dragao: 0.6, selva: 3.5, cachoeira: 0.6, pantano: 3 };
+        // 🎧 gravações reais (CC0 / domínio público), em audio/ambiente/.
+        // l: gravações em loop [arquivo, nível, velocidade, sem emenda]; h: golpes de vez em quando; v: eco de salão.
+        // O som sintetizado continua de reserva: toca enquanto as gravações baixam e se não carregarem.
+        const AMB_REAL = {chuva: {l: [["chuva", 2]]}, tempestade: {l: [["tempestade", 2.47]]}, fogueira: {l: [["fogueira", 2.49]]}, vento: {l: [["vento", 1.56]]}, nevasca: {l: [["vento", 1.9, 0.82]]}, mar: {l: [["mar", 1.78]]}, floresta: {l: [["floresta", 1.65]]}, noite: {l: [["noite", 1.18]]}, caverna: {l: [["caverna", 2.97]]}, conversa: {l: [["conversa", 1.56]]}, taverna: {l: [["taverna", 1.75]]}, vila: {l: [["vila", 2.87]]}, riacho: {l: [["riacho", 3.4]]}, cachoeira: {l: [["cachoeira", 4.4]]}, arena: {l: [["arena", 1.78]]}, selva: {l: [["selva", 1.77]]}, pantano: {l: [["pantano", 1.33]]}, relogio: {l: [["relogio", 2.8, 1, 1]]}, coracao: {l: [["coracao", 1.56, 1, 1]]}, coro: {l: [["coro", 1.94]], v: 0.35}, dragao: {l: [["caverna", 2]], h: [{f: "rugidos", lv: 0.8, e: [5, 12], r: [0.9, 1]}], v: 0.35}, lava: {l: [["lava", 1.8, 0.55]]}, batalha: {l: [["batalha", 1.33]], h: [{f: "espadas", lv: 0.45, e: [0.4, 1.8], n: [1, 3], g: [0.25, 0.6]}]}, duelo: {h: [{f: "espadas", lv: 0.9, e: [0.6, 2.2], n: [1, 3], g: [0.3, 0.55]}]}, castelo: {l: [["conversa", 1.1], ["fogueira", 0.69]], v: 0.6}, forja: {l: [["fogueira", 1.74]], h: [{f: "martelo", lv: 0.8, e: [1.5, 4], n: [2, 5], g: [0.5, 0.65]}], v: 0.15}, cavalgada: {l: [["galope", 1.63], ["vento", 0.45]], h: [{f: "relincho", fx: 1, lv: 0.7, e: [12, 26], r: [0.97, 1.03]}]}, sinos: {l: [["sinos", 1.57]]}, biblioteca: {l: [["relogio", 1.1, 1, 1]], h: [{f: "paginas", lv: 0.5, e: [4, 11]}], v: 0.12}, acampamento: {l: [["fogueira", 1.74], ["noite", 0.86]]}};
+        // clipes dentro dos arquivos de golpes [início, duração] (s)
+        const AMB_CLIPS = {"rugidos":[[0,2.7],[3,2.4],[5.7,4.4],[10.4,4.4],[15.1,1.8],[17.2,1.6],[19.1,2.1],[21.5,3],[24.8,2.2],[27.3,3.3],[30.9,1.8],[33,2.2]],"espadas":[[0,0.417],[0.717,0.328],[1.345,0.383],[2.028,0.331],[2.659,0.425],[3.384,0.334],[4.018,0.485],[4.803,0.484],[5.587,0.623],[6.51,0.628],[7.438,0.403],[8.141,0.301],[8.742,0.329],[9.371,0.297],[9.968,0.232],[10.5,0.264],[11.063,0.263],[11.626,0.252],[12.178,0.411],[12.889,0.348]],"martelo":[[0,0.49],[0.79,1.69]],"paginas":[[0,0.405],[0.705,0.565],[1.569,0.741],[2.611,0.58],[3.491,0.491],[4.281,0.487],[5.068,0.72],[6.088,0.464],[6.852,0.678],[7.831,0.506]]};
+        // sons novos sem versão sintetizada: enquanto baixa, toca um parecido
+        const AMB_FALLBACK = { forja: 'fogueira', acampamento: 'fogueira', biblioteca: 'relogio', sinos: 'coro' };
+        const realBufs = new Map();
+        // emenda sem estalo: o fim da gravação se mistura com o começo
+        function loopBuf(buf, fadeS = 1.5) {
+            const a = ac(), f = Math.min(Math.floor(buf.sampleRate * fadeS), Math.floor(buf.length / 3)), n = buf.length - f;
+            const out = a.createBuffer(1, n, buf.sampleRate), src = buf.getChannelData(0), d = out.getChannelData(0);
+            for (let i = 0; i < n; i++) d[i] = i < f ? src[i] * Math.sqrt(i / f) + src[n + i] * Math.sqrt(1 - i / f) : src[i];
+            return out;
+        }
+        // kind: 'loop' (com emenda), 'raw' (loop que já emenda sozinho), 'hit' (golpes) ou 'fx' (efeito de cena)
+        function realBuf(file, kind = 'loop') {
+            const key = kind + ':' + file;
+            let p = realBufs.get(key);
+            if (!p) {
+                const url = kind === 'fx' ? 'audio/efeitos/' + file + '.mp3' : kind === 'hit' ? 'audio/ambiente/golpes/' + file + '.mp3' : 'audio/ambiente/' + file + '.mp3';
+                p = fetch(url)
+                    .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+                    .then(b => new Promise((ok, no) => ac().decodeAudioData(b, ok, no)))
+                    .then(b => (p.buf = kind === 'loop' ? loopBuf(b) : b));
+                p.catch(() => realBufs.delete(key));
+                realBufs.set(key, p);
+                // guarda poucos na memória (celular)
+                if (realBufs.size > 8) realBufs.delete(realBufs.keys().next().value);
+            }
+            return p;
+        }
+        // eco de salão grande, feito uma vez só
+        let verbIR = null;
+        function verbNode(wet) {
+            const a = ac(), c = a.createConvolver();
+            if (!verbIR) {
+                const n = Math.floor(a.sampleRate * 2.6);
+                verbIR = a.createBuffer(2, n, a.sampleRate);
+                for (let ch = 0; ch < 2; ch++) { const d = verbIR.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2); }
+            }
+            c.buffer = verbIR;
+            const g = gainN(wet);
+            c.connect(g);
+            return [c, g];
+        }
+        function realScene(k, w, def) {
+            const a = ac(), lim = a.createDynamicsCompressor(), bus = gainN(0);
+            lim.threshold.value = -6; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.003; lim.release.value = 0.25;
+            bus.connect(lim).connect(k.out);
+            if (def.v) { const [c, g] = verbNode(def.v); bus.connect(c); g.connect(k.out); }
+            const level = 1 / (AMB_LEVEL[w] || 1);
+            const loops = (def.l || []).map(([file, lv, rate = 1, raw]) => ({ p: realBuf(file, raw ? 'raw' : 'loop'), lv, rate }));
+            const hits = (def.h || []).map(h => ({ ...h, p: realBuf(h.f, h.fx ? 'fx' : 'hit'), next: 0 }));
+            const all = [...loops, ...hits].map(x => x.p);
+            const start = fade => {
+                if (k.dead) return;
+                const t = a.currentTime;
+                for (const L of loops) {
+                    const src = a.createBufferSource(), g = gainN(L.lv);
+                    src.buffer = L.p.buf; src.loop = true; src.playbackRate.value = L.rate;
+                    src.connect(g).connect(bus); src.start(0, Math.random() * L.p.buf.duration * 0.6);
+                    k.keep(src);
+                }
+                // golpes: de tempos em tempos, um ou vários seguidos (martelo, espadas, páginas)
+                k.tick = !hits.length ? null : now => {
+                    for (const H of hits) {
+                        if (!H.next) H.next = now + rnd(0.3, H.e[1] * 0.6);
+                        if (now < H.next) continue;
+                        const clips = AMB_CLIPS[H.f] || [[0, H.p.buf.duration]], n = H.n ? Math.round(rnd(H.n[0], H.n[1])) : 1;
+                        let at = now;
+                        for (let i = 0; i < n; i++) {
+                            const [o, d] = clips[Math.floor(Math.random() * clips.length)], src = a.createBufferSource(), g = gainN(H.lv * rnd(0.6, 1)), p = pan(rnd(-0.6, 0.6));
+                            src.buffer = H.p.buf; src.playbackRate.value = H.r ? rnd(H.r[0], H.r[1]) : rnd(0.94, 1.06);
+                            src.connect(g).connect(p).connect(bus);
+                            src.start(at, Math.min(o + 0.03, H.p.buf.duration - 0.05), d);
+                            at += H.g ? rnd(H.g[0], H.g[1]) : d * 0.9;
+                        }
+                        H.next = at + rnd(H.e[0], H.e[1]);
+                    }
+                };
+                bus.gain.setValueAtTime(0, t); bus.gain.linearRampToValueAtTime(level, t + fade);
+            };
+            if (all.every(p => p.buf)) { start(0.05); return; }
+            // ainda baixando: o sintetizado toca até as gravações chegarem
+            const fb = BUILD[w] ? w : AMB_FALLBACK[w];
+            if (!fb) { Promise.all(all).then(() => start(2.5)).catch(() => {}); return; }
+            const syn = scene(w);
+            syn.out.disconnect(); syn.out.gain.value = BUILD[w] ? 1 : 0.6; syn.out.connect(k.out);
+            BUILD[fb](syn);
+            k.srcs = syn.srcs;
+            k.tick = t => syn.tick && syn.tick(t);
+            Promise.all(all).then(() => {
+                if (k.dead) return;
+                const t = a.currentTime;
+                k.tick = null;
+                const old = syn.srcs.slice();
+                k.srcs = [];
+                start(2.5);
+                syn.out.gain.setValueAtTime(syn.out.gain.value, t); syn.out.gain.linearRampToValueAtTime(0, t + 2.5);
+                setTimeout(() => { syn.tick = null; old.forEach(x => { try { x.stop(); } catch {} }); try { syn.out.disconnect(); } catch {} }, 2800);
+            }).catch(() => {});
+        }
+        // 🔊 efeitos de cena: uma linha "🔊 Trovão" no texto vira um som que toca quando a página aparece
+        const SFX = {"trovao":["⛈️","Trovão"],"porta_range":["🚪","Porta rangendo"],"porta_bate":["🚪","Porta batendo"],"passos":["👣","Passos"],"grito":["😱","Grito"],"grito_medo":["😨","Grito de medo"],"lobo":["🐺","Lobo uivando"],"explosao":["💥","Explosão"],"sino":["🔔","Sino"],"rugido":["🐉","Rugido"],"espada":["⚔️","Espadas"],"relincho":["🐎","Cavalo relinchando"],"coracao":["💓","Coração acelerado"]};
+        const sfxKey = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+        const SFX_BY = new Map();
+        Object.entries(SFX).forEach(([id, [icon, name]]) => { SFX_BY.set(sfxKey(id), id); SFX_BY.set(sfxKey(name), id); });
+        const sfxOf = para => { const m = /^🔊\s*(.+)$/u.exec(para); return m ? SFX_BY.get(sfxKey(m[1].replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, ''))) || '' : null; };
+        const sfxPlayed = new Map();
+        let sfxTimer = 0;
+        function pageSfx() {
+            clearTimeout(sfxTimer);
+            if (!audioOk || !actx || opts.amb === 'off') return;
+            const idx = mode === 'spread' ? [leftOf(pos), rightOf(pos)] : [seq[pos]];
+            const want = [];
+            for (const i of idx) {
+                const p = P[i];
+                if (!p || !p.html || p.html.indexOf('data-sfx') < 0) continue;
+                [...p.html.matchAll(/data-sfx="(\w+)"/g)].forEach((m, j) => want.push([i + ':' + j, m[1]]));
+            }
+            if (!want.length) return;
+            // espera a folha terminar de virar
+            sfxTimer = setTimeout(() => {
+                const now = Date.now();
+                let at = 0;
+                for (const [key, id] of want) {
+                    // voltou para a mesma página logo depois: não repete
+                    if (now - (sfxPlayed.get(key) || 0) < 90000) continue;
+                    sfxPlayed.set(key, now);
+                    const lv = (AMB_VOL[opts.amb] ?? AMB_VOL.baixo) * 1.5 * (curMusic() ? 0.7 : 1), delay = at;
+                    realBuf(id, 'fx').then(buf => {
+                        const a = ac(), src = a.createBufferSource(), g = gainN(lv);
+                        src.buffer = buf; src.connect(g).connect(a.destination); src.start(a.currentTime + delay);
+                    }).catch(() => {});
+                    at += 0.9;
+                }
+            }, 650);
+        }
         let ambs = [null, null], ambWant = '', audioOk = false, ambTimer = 0;
         const ac = () => (actx = actx || new (window.AudioContext || window.webkitAudioContext)());
         const nbuf = {};
@@ -1482,6 +1622,7 @@
             if (!k) return;
             const t = actx.currentTime;
             k.tick = null;
+            k.dead = true;
             k.out.gain.cancelScheduledValues(t);
             k.out.gain.setValueAtTime(k.out.gain.value, t);
             k.out.gain.linearRampToValueAtTime(0, t + fade);
@@ -1504,7 +1645,7 @@
                 if (!w) continue;
                 try {
                     const k = scene(w);
-                    BUILD[w](k);
+                    if (AMB_REAL[w]) realScene(k, w, AMB_REAL[w]); else BUILD[w](k);
                     const t = actx.currentTime;
                     k.out.gain.setValueAtTime(0, t);
                     k.out.gain.linearRampToValueAtTime(vol, t + 2.2);
@@ -1744,6 +1885,8 @@
                     }
                     const paras = bl.text.split(/\n+/).map(s => s.trim()).filter(Boolean);
                     for (const para of paras) {
+                        const fx = sfxOf(para);
+                        if (fx !== null) { if (fx) { const m = document.createElement('i'); m.className = 'sfx'; m.dataset.sfx = fx; m.hidden = true; mp.appendChild(m); } continue; }
                         if (/^(\*\s*){3,}$|^[~#=]{3,}$/.test(para)) {
                             const p = document.createElement('p');
                             p.className = 'scene';
@@ -1792,6 +1935,8 @@
                                 continue;
                             }
                             for (const para of bl.text.split(/\n+/).map(s => s.trim()).filter(Boolean)) {
+                                const fx = sfxOf(para);
+                                if (fx !== null) { if (fx) { const m = document.createElement('i'); m.className = 'sfx'; m.dataset.sfx = fx; m.hidden = true; mp.appendChild(m); } continue; }
                                 const p = document.createElement('p');
                                 p.dataset.b = bl.oi;
                                 if (/^(\*\s*){3,}$|^[~#=]{3,}$/.test(para)) { p.className = 'scene'; p.textContent = '❦'; mp.appendChild(p); continue; }
@@ -2257,6 +2402,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             $('pageInfo').title = am.length ? 'Som ambiente: ' + am.map(x => AMB[x].name).join(' + ') : '';
             setAmbient();
             setMusic();
+            pageSfx();
             $('progress').style.width = (max ? pos / max * 100 : 0) + '%';
             try { history.replaceState(null, '', '#p/' + idxOfPos()); } catch {}
         }
