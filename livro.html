@@ -1665,6 +1665,7 @@
                 [0, 1].forEach(i => { const d = deck(i); if (!d.key) { d.el.src = sil; d.el.play().then(() => { if (!d.key) d.el.pause(); }).catch(() => {}); } });
                 setAmbient();
                 setMusic();
+                pageSfx();
             } catch {}
         }
         ['pointerdown', 'keydown', 'touchend'].forEach(ev => document.addEventListener(ev, unlockAudio, { passive: true }));
