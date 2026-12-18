@@ -1337,6 +1337,7 @@
         /* barra do texto corrido: fica presa embaixo da tela (em cima do teclado no celular), longe da barra de capítulos */
         .fl-dock { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 45; display: flex; gap: 8px; padding: 8px; transform: translateX(-50%); border: 1px solid rgba(240, 205, 124, 0.45); border-radius: 18px; background: rgba(16, 14, 38, 0.96); box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
         .fl-dock[hidden] { display: none; }
+        .fl-dock.fl-blk .fl-dock-img, .fl-dock.fl-blk [data-fl-dock="brk"], .fl-dock.fl-blk [data-fl-dock="pv"] { display: none; }
         .fl-sfx-menu { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); padding: 10px; border: 1px solid rgba(240, 205, 124, 0.45); border-radius: 16px; background: rgba(16, 14, 38, 0.98); box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55); max-height: min(60vh, 420px); overflow-y: auto; overscroll-behavior: contain; }
         .fl-sfx-menu[hidden] { display: none; }
         .fl-sfx-tit { margin: 0 4px 8px; color: var(--text-3); font-size: 0.78rem; }
@@ -7507,7 +7508,7 @@
         flDock.setAttribute('role', 'toolbar');
         flDock.setAttribute('aria-label', 'Pôr no texto, onde está o cursor');
         flDock.innerHTML = `<span class="fl-dock-for" id="flDockFor"></span>
-            <label class="fl-dock-b"><i aria-hidden="true">🖼️</i><span>Imagem</span><input type="file" accept="image/*" multiple id="flDockFile" aria-label="Pôr imagem onde está o cursor"></label>
+            <label class="fl-dock-b fl-dock-img"><i aria-hidden="true">🖼️</i><span>Imagem</span><input type="file" accept="image/*" multiple id="flDockFile" aria-label="Pôr imagem onde está o cursor"></label>
             <button type="button" class="fl-dock-b" data-fl-dock="amb" aria-expanded="false" aria-controls="flAmbMenu"><i aria-hidden="true">🎧</i><span>Som</span></button>
             <div class="fl-sfx-menu" id="flAmbMenu" hidden role="menu" aria-label="Som ambiente a partir daqui">
                 <p class="fl-sfx-tit">🎧 O som do livro muda a partir desta página, até a próxima troca ou o fim do capítulo. Para misturar dois, escreva assim: 🎧 Chuva + Noite</p>
@@ -7528,16 +7529,48 @@
             $$('#bkChapters .bk-flow').forEach(el => { const b = el.getBoundingClientRect(), v = Math.min(b.bottom, innerHeight) - Math.max(b.top, 0); if (v > most) { most = v; best = el; } });
             return most > 40 ? best : null;
         }
+        // modo 🧱 Blocos: o último texto em que a pessoa tocou (se ainda estiver na tela); senão, o que mais aparece
+        let blkTaId = '';
+        const blkVis = el => { const b = el.getBoundingClientRect(); return Math.min(b.bottom, innerHeight) - Math.max(b.top, 0); };
+        function blkDockTa() {
+            const last = blkTaId && document.getElementById(blkTaId);
+            if (last && blkVis(last) > 0) return last;
+            let best = null, most = 0;
+            $$('#bkChapters textarea[data-bk-bl][data-field="text"]').forEach(el => { const v = blkVis(el); if (v > most) { most = v; best = el; } });
+            return most > 40 ? best : null;
+        }
+        $('#bkChapters').addEventListener('focusin', e => { if (e.target.matches('textarea[data-bk-bl][data-field="text"]')) { blkTaId = e.target.id; flDockSoon(); } });
+        // 🔊 / 🎧 no modo Blocos: a linha entra sozinha, logo depois da linha onde está o cursor (sem cursor: no fim do bloco)
+        function blkPutLine(text) {
+            const ta = blkDockTa();
+            if (!ta) return;
+            const had = ta.id === blkTaId, v = ta.value;
+            let at = had ? v.indexOf('\n', ta.selectionEnd) : -1;
+            if (at < 0) at = v.length;
+            // mesmo espaçamento do texto: se os parágrafos têm linha em branco entre eles, a linha nova também
+            const sep = /\n[ \t]*\n/.test(v) ? '\n\n' : '\n';
+            const before = v.slice(0, at).replace(/\s+$/, ''), after = v.slice(at).replace(/^\s+/, ''), pre = before ? sep : '';
+            ta.value = before + pre + text + (after ? sep : '') + after;
+            ta.dispatchEvent(new Event('input', { bubbles: true }));
+            blkTaId = ta.id;
+            const pos = before.length + pre.length + text.length;
+            try { ta.setSelectionRange(pos, pos); } catch {}
+            if (!had) ta.closest('.bk-block').scrollIntoView({ block: 'nearest' });
+        }
+        const flPutLine = text => { if (flDock.classList.contains('fl-blk')) blkPutLine(text); else flInsert(Number(flDock.dataset.ci), [{ type: 'line', text }]); };
         let flDockRaf = 0;
         function flDockUpdate() {
             flDockRaf = 0;
             const root = !$('#homeBook').hidden && flDockRoot();
-            flDock.hidden = !root;
-            document.body.classList.toggle('fl-dock-on', !!root);
-            if (!root) return;
-            flDock.dataset.ci = root.dataset.fl;
-            const c = bookDraft && bookDraft.chapters[Number(root.dataset.fl)];
-            $('#flDockFor').textContent = c ? `${romanNum(Number(root.dataset.fl))} · ${c.title.trim() || 'Sem título'}` : '';
+            const ta = !root && !$('#homeBook').hidden && blkDockTa();
+            flDock.hidden = !root && !ta;
+            flDock.classList.toggle('fl-blk', !root && !!ta);
+            document.body.classList.toggle('fl-dock-on', !!(root || ta));
+            if (!root && !ta) return;
+            const ci = Number(root ? root.dataset.fl : ta.dataset.bkCh);
+            flDock.dataset.ci = ci;
+            const c = bookDraft && bookDraft.chapters[ci];
+            $('#flDockFor').textContent = c ? `${romanNum(ci)} · ${c.title.trim() || 'Sem título'}` : '';
             const pv = flDock.querySelector('[data-fl-dock="pv"]');
             pv.setAttribute('aria-pressed', String(pvOpen));
             // no celular, com o teclado aberto, a barra sobe junto e fica logo acima dele
@@ -7574,14 +7607,14 @@
                 const it = FL_AMB.find(x => x[0] === putA.dataset.flAmb);
                 $('#flAmbMenu').hidden = true;
                 flDock.querySelector('[data-fl-dock="amb"]').setAttribute('aria-expanded', 'false');
-                if (it) flInsert(Number(flDock.dataset.ci), [{ type: 'line', text: '🎧 ' + it[2] }]);
+                if (it) flPutLine('🎧 ' + it[2]);
                 return;
             }
             if (put) {
                 const it = FL_SFX.find(x => x[0] === put.dataset.flSfx);
                 $('#flSfxMenu').hidden = true;
                 flDock.querySelector('[data-fl-dock="sfx"]').setAttribute('aria-expanded', 'false');
-                if (it) flInsert(Number(flDock.dataset.ci), [{ type: 'line', text: '🔊 ' + it[2] }]);
+                if (it) flPutLine('🔊 ' + it[2]);
                 return;
             }
             const b = e.target.closest('[data-fl-dock]');
