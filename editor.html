@@ -7009,7 +7009,7 @@
         const realmOptions = cur => { let g = null, out = ''; for (const [v, t, grp] of BOOK_REALMS) { if (grp !== g) { if (g) out += '</optgroup>'; if (grp) out += `<optgroup label="${grp}">`; g = grp; } out += `<option value="${v}" ${cur === v ? 'selected' : ''}>${t}</option>`; } return out + (g ? '</optgroup>' : ''); };
         const BOOK_AMB = [['', 'Sem som'], ['chuva', '🌧️ Chuva', 'Natureza'], ['tempestade', '⛈️ Tempestade', 'Natureza'], ['vento', '🌬️ Vento', 'Natureza'], ['nevasca', '❄️ Nevasca (vento gelado e gelo rachando)', 'Natureza'], ['mar', '🌊 Mar', 'Natureza'], ['riacho', '💧 Riacho', 'Natureza'], ['floresta', '🌲 Floresta', 'Natureza'], ['noite', '🌙 Noite (grilos e coruja)', 'Natureza'], ['fogueira', '🔥 Fogueira', 'Natureza'], ['lava', '🌋 Lava (borbulhas e rocha)', 'Natureza'], ['caverna', '🕳️ Caverna', 'Natureza'], ['selva', '🌴 Selva (cigarras, pássaros, sapos)', 'Natureza'], ['cachoeira', '🏞️ Cachoeira', 'Natureza'], ['pantano', '🐸 Pântano (sapos, lodo, mosquito)', 'Natureza'], ['acampamento', '🏕️ Acampamento (fogueira e grilos)', 'Natureza'],
             ['conversa', '🗣️ Pessoas conversando', 'Gente e lugares'], ['taverna', '🍺 Taverna (conversa, copos e alaúde)', 'Gente e lugares'], ['vila', '🏘️ Vila medieval (cavalos, ferreiro, sino)', 'Gente e lugares'], ['castelo', '🏰 Salão do castelo (tochas, passos, eco)', 'Gente e lugares'], ['forja', '🔨 Forja / ferreiro (martelo na bigorna)', 'Gente e lugares'], ['cavalgada', '🐎 Cavalgada (cavalos na estrada)', 'Gente e lugares'], ['sinos', '🔔 Sinos do templo', 'Gente e lugares'], ['biblioteca', '📚 Biblioteca (relógio e páginas)', 'Gente e lugares'],
-            ['arena', '🏟️ Arena de batalha (plateia, espadas, tambores)', 'Batalhas e criaturas'], ['batalha', '⚔️ Batalha ao longe', 'Batalhas e criaturas'], ['duelo', '🗡️ Duelo de espadas', 'Batalhas e criaturas'], ['magia', '✨ Batalha mágica (feitiços e raios)', 'Batalhas e criaturas'], ['dragao', '🐉 Dragão / fera (rugidos e asas)', 'Batalhas e criaturas'],
+            ['arena', '🏟️ Arena de batalha (plateia, espadas, tambores)', 'Batalhas e criaturas'], ['batalha', '⚔️ Batalha ao longe', 'Batalhas e criaturas'], ['duelo', '🗡️ Duelo de espadas', 'Batalhas e criaturas'], ['magia', '✨ Batalha mágica (feitiços e raios)', 'Batalhas e criaturas'], ['dragao', '🐉 Dragão / fera (rugidos e asas)', 'Batalhas e criaturas'], ['luta', '🥊 Luta corpo a corpo (socos, chutes, esquivas)', 'Batalhas e criaturas'],
             ['misterio', '🌑 Mistério', 'Clima da cena'], ['coracao', '💓 Coração / tensão', 'Clima da cena'], ['relogio', '⏳ Relógio do tempo', 'Clima da cena'],
             ['espaco', '🌌 Espaço profundo', 'Cósmicos'], ['coro', '🏛️ Coro celestial', 'Cósmicos'], ['portal', '🔮 Portal / magia', 'Cósmicos']];
         const ambOptions = (cur, skip, none) => { let g = null, out = ''; for (const [v, t0, grp] of BOOK_AMB) { if (skip && v === skip) continue; const t = !v && none ? none : t0; if (grp !== g) { if (g) out += '</optgroup>'; if (grp) out += `<optgroup label="${grp}">`; g = grp; } out += `<option value="${v}" ${cur === v ? 'selected' : ''}>${t}</option>`; } return out + (g ? '</optgroup>' : ''); };
@@ -7499,7 +7499,7 @@
         flDock.className = 'fl-dock';
         flDock.id = 'flDock';
         // 🔊 efeitos de cena (os mesmos do livro)
-        const FL_SFX = [["trovao","⛈️","Trovão"],["porta_range","🚪","Porta rangendo"],["porta_bate","🚪","Porta batendo"],["passos","👣","Passos"],["grito","😱","Grito"],["grito_medo","😨","Grito de medo"],["lobo","🐺","Lobo uivando"],["explosao","💥","Explosão"],["sino","🔔","Sino"],["rugido","🐉","Rugido"],["espada","⚔️","Espadas"],["relincho","🐎","Cavalo relinchando"],["coracao","💓","Coração acelerado"]];
+        const FL_SFX = [["trovao","⛈️","Trovão"],["porta_range","🚪","Porta rangendo"],["porta_bate","🚪","Porta batendo"],["passos","👣","Passos"],["grito","😱","Grito"],["grito_medo","😨","Grito de medo"],["lobo","🐺","Lobo uivando"],["explosao","💥","Explosão"],["sino","🔔","Sino"],["rugido","🐉","Rugido"],["espada","⚔️","Espadas"],["relincho","🐎","Cavalo relinchando"],["coracao","💓","Coração acelerado"],["soco","👊","Soco",[0,0.369]],["soco_forte","🤜","Soco forte",[0,0.552]],["chute","🦶","Chute",[0,0.654]],["esquiva","💨","Esquiva",[0,0.529]],["bloqueio","🛡️","Bloqueio",[0,0.529]],["salto","🦘","Salto",[0,0.529]],["aterrissagem","🛬","Aterrissagem",[0,0.408]],["queda","🤕","Queda no chão",[0,0.808]],["troca_golpes","🥊","Troca de golpes",[0,1.656]],["passos_luta","👣","Passos de luta",[0,0.91]]];
         // 🎧 som ambiente a partir desta página (os mesmos sons do capítulo)
         const flAmbName = l => l.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '').replace(/\s*\(.*$/, '').trim();
         const FL_AMB = [['cap', '↩️', 'Som do capítulo'], ['off', '🔇', 'Silêncio'], ...BOOK_AMB.filter(a => a[0]).map(([id, l]) => [id, (/^\p{Extended_Pictographic}\uFE0F?/u.exec(l) || [''])[0], flAmbName(l)])];
@@ -7555,10 +7555,20 @@
         document.addEventListener('selectionchange', flDockSoon);
         // no computador, clicar na barra não tira o cursor do texto
         flDock.addEventListener('mousedown', e => { if (!e.target.closest('label')) e.preventDefault(); });
-        let flSfxAudio = null;
+        let flSfxAudio = null, flSfxStop = 0;
         flDock.addEventListener('click', e => {
             const put = e.target.closest('[data-fl-sfx]'), tr = e.target.closest('[data-fl-try]');
-            if (tr) { try { if (flSfxAudio) flSfxAudio.pause(); flSfxAudio = new Audio('audio/efeitos/' + tr.dataset.flTry + '.mp3'); flSfxAudio.volume = 0.7; flSfxAudio.play().catch(() => {}); } catch {} return; }
+            if (tr) {
+                try {
+                    if (flSfxAudio) flSfxAudio.pause();
+                    clearTimeout(flSfxStop);
+                    const it = FL_SFX.find(x => x[0] === tr.dataset.flTry), cl = it && it[3], au = new Audio('audio/efeitos/' + tr.dataset.flTry + '.mp3');
+                    flSfxAudio = au; au.volume = 0.7;
+                    if (cl) { au.currentTime = cl[0]; flSfxStop = setTimeout(() => au.pause(), cl[1] * 1000 + 60); }
+                    au.play().catch(() => {});
+                } catch {}
+                return;
+            }
             const putA = e.target.closest('[data-fl-amb]');
             if (putA) {
                 const it = FL_AMB.find(x => x[0] === putA.dataset.flAmb);
