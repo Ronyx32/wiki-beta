@@ -683,6 +683,28 @@
         const sfxKey = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
         const SFX_BY = new Map();
         Object.entries(SFX).forEach(([id, [icon, name]]) => { SFX_BY.set(sfxKey(id), id); SFX_BY.set(sfxKey(name), id); });
+        // 🎧 uma linha "🎧 Chuva" (ou "🎧 Chuva + Noite") troca o som ambiente dali em diante, até a próxima ou o fim do capítulo
+        // "🎧 Silêncio" desliga; "🎧 Som do capítulo" volta ao do capítulo
+        const AMB_BY = new Map();
+        for (const [id, a] of Object.entries(AMB)) [id, a.name, ...a.name.split('/')].forEach(n => { const k = sfxKey(n); if (k && !AMB_BY.has(k)) AMB_BY.set(k, id); });
+        const ambOne = t => {
+            const k = sfxKey(t.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '').replace(/\(.*$/, ''));
+            if (!k) return '';
+            if (AMB_BY.has(k)) return AMB_BY.get(k);
+            // "Batalha ao longe" acha "Batalha"; o nome mais comprido que serve ganha
+            let best = '', len = 0;
+            for (const [n, id] of AMB_BY) if (n.length > len && k.startsWith(n + ' ')) { best = id; len = n.length; }
+            return best;
+        };
+        const ambOf = para => {
+            const m = /^🎧\uFE0F?\s*(.+)$/u.exec(para);
+            if (!m) return null;
+            const k = sfxKey(m[1].replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, ''));
+            if (/^(silencio|sem som|nenhum|desligado|desliga|mudo)/.test(k)) return 'off';
+            if (/^(som do |o som do |volta( ao| para o| pro)? ?(som do )?)?capitulo/.test(k)) return 'cap';
+            const ids = [...new Set(m[1].split(/\s*[+,]\s*/).map(ambOne).filter(Boolean))].slice(0, 2);
+            return ids.join('+');
+        };
         const sfxOf = para => { const m = /^🔊\s*(.+)$/u.exec(para); return m ? SFX_BY.get(sfxKey(m[1].replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, ''))) || '' : null; };
         const sfxPlayed = new Map();
         let sfxTimer = 0;
@@ -1615,7 +1637,15 @@
         }
         // 🎧 os sons do capítulo: o principal e, se tiver, o misturado com ele
         function curAmbients() {
-            const c = curChapter(), a = curAmbient();
+            const c = curChapter();
+            if (!c) return ['', ''];
+            const p = mode === 'spread' ? [P[rightOf(pos)], P[leftOf(pos)]].find(x => x && x.ch !== undefined) : P[seq[pos]];
+            if (p && p.amb) {
+                if (p.amb === 'off') return ['', ''];
+                const [a, b] = p.amb.split('+');
+                return AMB[a] ? [a, AMB[b] && b !== a ? b : ''] : ['', ''];
+            }
+            const a = curAmbient();
             return [a, a && AMB[c.ambient2] && c.ambient2 !== a ? c.ambient2 : ''];
         }
         function stopScene(k, fade = 1.6) {
@@ -1888,6 +1918,8 @@
                     for (const para of paras) {
                         const fx = sfxOf(para);
                         if (fx !== null) { if (fx) { const m = document.createElement('i'); m.className = 'sfx'; m.dataset.sfx = fx; m.hidden = true; mp.appendChild(m); } continue; }
+                        const am = ambOf(para);
+                        if (am !== null) { if (am) { const m = document.createElement('i'); m.className = 'ambm'; m.dataset.amb = am; m.hidden = true; mp.appendChild(m); } continue; }
                         if (/^(\*\s*){3,}$|^[~#=]{3,}$/.test(para)) {
                             const p = document.createElement('p');
                             p.className = 'scene';
@@ -1938,6 +1970,8 @@
                             for (const para of bl.text.split(/\n+/).map(s => s.trim()).filter(Boolean)) {
                                 const fx = sfxOf(para);
                                 if (fx !== null) { if (fx) { const m = document.createElement('i'); m.className = 'sfx'; m.dataset.sfx = fx; m.hidden = true; mp.appendChild(m); } continue; }
+                                const am = ambOf(para);
+                                if (am !== null) { if (am) { const m = document.createElement('i'); m.className = 'ambm'; m.dataset.amb = am; m.hidden = true; mp.appendChild(m); } continue; }
                                 const p = document.createElement('p');
                                 p.dataset.b = bl.oi;
                                 if (/^(\*\s*){3,}$|^[~#=]{3,}$/.test(para)) { p.className = 'scene'; p.textContent = '❦'; mp.appendChild(p); continue; }
@@ -2025,6 +2059,15 @@
             P.push({ kind: 'endpaper' }, { kind: 'back' });
             chapterIdx = chStart.map(c => c + contentStart);
             seq = P.map((p, i) => i).filter(i => !['blank', 'endpaper', 'spreadR'].includes(P[i].kind));
+            // 🎧 o som trocado vale da página da linha até a próxima linha ou o fim do capítulo
+            let pgAmb, pgCh;
+            for (const p of P) {
+                if (p.ch === undefined) continue;
+                if (p.ch !== pgCh) { pgCh = p.ch; pgAmb = undefined; }
+                const ms = p.html ? [...p.html.matchAll(/data-amb="([\w+]+)"/g)] : [];
+                if (ms.length) { const v = ms[ms.length - 1][1]; pgAmb = v === 'cap' ? undefined : v; }
+                p.amb = pgAmb;
+            }
             if (PREVIEW) postMap();
         }
         function postMap() {

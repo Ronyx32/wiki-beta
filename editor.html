@@ -7320,7 +7320,7 @@
                 else inner += flTokHTML(b);
             });
             if (c.blocks.length && c.blocks[c.blocks.length - 1].type !== 'text') inner += '<div><br></div>';
-            return `<p class="bk-hint-sm">Cole ou escreva o capítulo inteiro aqui. Para pôr uma imagem, toque no ponto do texto e depois em <b>🖼️ Imagem</b> na barra de baixo (ou arraste a foto para dentro do texto). Em <b>🔊 Efeito</b> entra um som (trovão, porta, grito…) que toca quando a página aparece no livro. A tela fica onde você está. Cada linha vira um parágrafo no livro.</p>
+            return `<p class="bk-hint-sm">Cole ou escreva o capítulo inteiro aqui. Para pôr uma imagem, toque no ponto do texto e depois em <b>🖼️ Imagem</b> na barra de baixo (ou arraste a foto para dentro do texto). Em <b>🔊 Efeito</b> entra um som (trovão, porta, grito…) que toca quando a página aparece no livro. Em <b>🎧 Som</b> o som ambiente muda a partir daquela página. A tela fica onde você está. Cada linha vira um parágrafo no livro.</p>
                 <div class="bk-flow" id="bkfl-${ci}" data-fl="${ci}" contenteditable="${FL_CE}" role="textbox" aria-multiline="true" spellcheck="true" data-ph="Era uma vez… (cole aqui o capítulo inteiro)" aria-label="Texto do capítulo ${ci + 1}">${inner}</div>`;
         }
         // lê a caixa e devolve os blocos: o texto entre as imagens vira um bloco de texto; ins entra onde está a marca
@@ -7500,11 +7500,19 @@
         flDock.id = 'flDock';
         // 🔊 efeitos de cena (os mesmos do livro)
         const FL_SFX = [["trovao","⛈️","Trovão"],["porta_range","🚪","Porta rangendo"],["porta_bate","🚪","Porta batendo"],["passos","👣","Passos"],["grito","😱","Grito"],["grito_medo","😨","Grito de medo"],["lobo","🐺","Lobo uivando"],["explosao","💥","Explosão"],["sino","🔔","Sino"],["rugido","🐉","Rugido"],["espada","⚔️","Espadas"],["relincho","🐎","Cavalo relinchando"],["coracao","💓","Coração acelerado"]];
+        // 🎧 som ambiente a partir desta página (os mesmos sons do capítulo)
+        const flAmbName = l => l.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '').replace(/\s*\(.*$/, '').trim();
+        const FL_AMB = [['cap', '↩️', 'Som do capítulo'], ['off', '🔇', 'Silêncio'], ...BOOK_AMB.filter(a => a[0]).map(([id, l]) => [id, (/^\p{Extended_Pictographic}\uFE0F?/u.exec(l) || [''])[0], flAmbName(l)])];
         flDock.hidden = true;
         flDock.setAttribute('role', 'toolbar');
         flDock.setAttribute('aria-label', 'Pôr no texto, onde está o cursor');
         flDock.innerHTML = `<span class="fl-dock-for" id="flDockFor"></span>
             <label class="fl-dock-b"><i aria-hidden="true">🖼️</i><span>Imagem</span><input type="file" accept="image/*" multiple id="flDockFile" aria-label="Pôr imagem onde está o cursor"></label>
+            <button type="button" class="fl-dock-b" data-fl-dock="amb" aria-expanded="false" aria-controls="flAmbMenu"><i aria-hidden="true">🎧</i><span>Som</span></button>
+            <div class="fl-sfx-menu" id="flAmbMenu" hidden role="menu" aria-label="Som ambiente a partir daqui">
+                <p class="fl-sfx-tit">🎧 O som do livro muda a partir desta página, até a próxima troca ou o fim do capítulo. Para misturar dois, escreva assim: 🎧 Chuva + Noite</p>
+                <div class="fl-sfx-list">${FL_AMB.map(([id, ic, nm]) => `<div class="fl-sfx-it"><button type="button" class="fl-sfx-put" data-fl-amb="${id}" role="menuitem">${ic} ${nm}</button></div>`).join('')}</div>
+            </div>
             <button type="button" class="fl-dock-b" data-fl-dock="sfx" aria-expanded="false" aria-controls="flSfxMenu"><i aria-hidden="true">🔊</i><span>Efeito</span></button>
             <button type="button" class="fl-dock-b" data-fl-dock="brk"><i aria-hidden="true">📄</i><span>Página nova</span></button>
             <div class="fl-sfx-menu" id="flSfxMenu" hidden role="menu" aria-label="Efeitos de som">
@@ -7551,6 +7559,14 @@
         flDock.addEventListener('click', e => {
             const put = e.target.closest('[data-fl-sfx]'), tr = e.target.closest('[data-fl-try]');
             if (tr) { try { if (flSfxAudio) flSfxAudio.pause(); flSfxAudio = new Audio('audio/efeitos/' + tr.dataset.flTry + '.mp3'); flSfxAudio.volume = 0.7; flSfxAudio.play().catch(() => {}); } catch {} return; }
+            const putA = e.target.closest('[data-fl-amb]');
+            if (putA) {
+                const it = FL_AMB.find(x => x[0] === putA.dataset.flAmb);
+                $('#flAmbMenu').hidden = true;
+                flDock.querySelector('[data-fl-dock="amb"]').setAttribute('aria-expanded', 'false');
+                if (it) flInsert(Number(flDock.dataset.ci), [{ type: 'line', text: '🎧 ' + it[2] }]);
+                return;
+            }
             if (put) {
                 const it = FL_SFX.find(x => x[0] === put.dataset.flSfx);
                 $('#flSfxMenu').hidden = true;
@@ -7562,10 +7578,13 @@
             if (!b) return;
             const ci = Number(flDock.dataset.ci);
             if (b.dataset.flDock === 'brk') flInsert(ci, [{ type: 'break' }]);
-            else if (b.dataset.flDock === 'sfx') { const m = $('#flSfxMenu'); m.hidden = !m.hidden; b.setAttribute('aria-expanded', String(!m.hidden)); }
+            else if (b.dataset.flDock === 'sfx' || b.dataset.flDock === 'amb') {
+                const want = b.dataset.flDock;
+                for (const [k, id] of [['sfx', '#flSfxMenu'], ['amb', '#flAmbMenu']]) { const m = $(id), open = k === want && m.hidden; m.hidden = !open; flDock.querySelector(`[data-fl-dock="${k}"]`).setAttribute('aria-expanded', String(open)); }
+            }
             else if (b.dataset.flDock === 'pv') { pvShow(!pvOpen, pvCurAt()); flDockSoon(); }
         });
-        document.addEventListener('pointerdown', e => { const m = $('#flSfxMenu'); if (m && !m.hidden && !flDock.contains(e.target)) { m.hidden = true; flDock.querySelector('[data-fl-dock="sfx"]').setAttribute('aria-expanded', 'false'); } });
+        document.addEventListener('pointerdown', e => { if (flDock.contains(e.target)) return; for (const [k, id] of [['sfx', '#flSfxMenu'], ['amb', '#flAmbMenu']]) { const m = $(id); if (m && !m.hidden) { m.hidden = true; flDock.querySelector(`[data-fl-dock="${k}"]`).setAttribute('aria-expanded', 'false'); } } });
         $('#flDockFile').addEventListener('change', e => {
             const t = e.target;
             flAddImgs(Number(flDock.dataset.ci), [...t.files]);
