@@ -1551,7 +1551,7 @@
                                 <label class="btn btn-sm file-btn"><span aria-hidden="true">🖼️</span> Imagem da capa<input type="file" accept="image/*" id="bkCoverFile"></label>
                                 <button type="button" class="btn btn-sm btn-ghost" id="bkCoverDel" hidden>Tirar imagem</button>
                             </div>
-                            <p class="bk-hint-sm bk-gif-tip">🎞️ Pode ser <b>GIF animado</b> (até 8 MB): a capa fica se mexendo no livro.</p>
+                            <p class="bk-hint-sm bk-gif-tip">🎞️ Pode ser <b>GIF animado</b> (até 30 MB): a capa fica se mexendo no livro.</p>
                         </div>
                         <div>
                             <div class="field-block">
@@ -4539,7 +4539,7 @@
             if (file.size > 30 * 1024 * 1024) {
                 throw new Error('A imagem é muito grande (mais de 30 MB). Escolha outra.');
             }
-            // GIF até 8 MB: mantém como está para não perder a animação
+            // GIF até 30 MB: mantém como está para não perder a animação
             if (file.type === 'image/gif' && file.size <= GIF_MAX) {
                 let thumbDataUrl = '', hdDataUrl = '', tinyDataUrl = '';
                 try {
@@ -4579,9 +4579,9 @@
             if (!blob) throw new Error('Não foi possível preparar a imagem. Recarregue a página e tente de novo.');
             return { dataUrl: await blobToDataUrl(blob), thumbDataUrl, hdDataUrl, tinyDataUrl, ext: 'jpg', originalSize: file.size, newSize: blob.size, gifStill: file.type === 'image/gif' };
         }
-        // 🎞️ GIF animado: até 8 MB fica se mexendo; maior que isso vira imagem parada (avisa)
-        const GIF_MAX = 8 * 1024 * 1024;
-        const GIF_STILL_MSG = '🎞️ Esse GIF passou de 8 MB, então entrou como imagem parada (sem animação). Para ficar se mexendo, use um GIF menor: dá para diminuir em sites como ezgif.com (Optimize ou Resize).';
+        // 🎞️ GIF animado: até 30 MB fica se mexendo; maior que isso vira imagem parada (avisa)
+        const GIF_MAX = 30 * 1024 * 1024;
+        const GIF_STILL_MSG = '🎞️ Esse GIF passou de 30 MB, então entrou como imagem parada (sem animação). Para ficar se mexendo, use um GIF menor: dá para diminuir em sites como ezgif.com (Optimize ou Resize).';
         const isGifSrc = (src, pend) => (pend ? pend.ext === 'gif' : /\.gif(\?|$)/i.test(String(src || '')));
 
         // Versão reduzida (pela largura) que vai para images/thumbs/:
@@ -7275,7 +7275,7 @@
                         <label class="btn btn-sm file-btn">🖼️ ${src ? 'Trocar imagem' : 'Pôr imagem'}<input type="file" accept="image/*" data-bk-cover-file="${ci}" aria-label="Imagem da capa do capítulo ${ci + 1}"></label>
                         ${src ? `<button type="button" class="btn btn-sm btn-ghost" data-bk-cover-del="${ci}">Tirar imagem</button>` : ''}
                         ${c.coverPending ? '<span class="bk-new">Nova · vai junto quando salvar</span>' : ''}
-                        <p class="bk-hint-sm">${src ? 'A imagem ocupa a página inteira, com o número e o título do capítulo por cima.' : 'Sem imagem, a capa fica decorada com o número do capítulo e as cores do reino.'} O texto começa na folha da frente. 🎞️ Pode ser GIF animado (até 8 MB).</p>
+                        <p class="bk-hint-sm">${src ? 'A imagem ocupa a página inteira, com o número e o título do capítulo por cima.' : 'Sem imagem, a capa fica decorada com o número do capítulo e as cores do reino.'} O texto começa na folha da frente. 🎞️ Pode ser GIF animado (até 30 MB).</p>
                     </div>
                 </div>` : ''}`;
         }
