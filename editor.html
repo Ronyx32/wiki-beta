@@ -1413,7 +1413,29 @@
         .bk-chc-thumb img { width: 100%; height: 100%; object-fit: cover; }
         .bk-chc-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
         .bk-chc-acts .bk-hint-sm { flex-basis: 100%; margin: 0; }
+        /* 📚 sagas e arcos: marcados no capítulo onde começam */
+        .bk-div-add { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px 52px; }
+        .bk-div-add button { font-size: 0.8rem; padding: 5px 10px; border-radius: 999px; border: 1px dashed rgba(240, 205, 124, 0.45); background: none; color: var(--text-2); cursor: pointer; }
+        .bk-div-add button:hover { color: #f6e3b4; border-color: #f0cd7c; }
+        .bk-org .bk-div-add { display: none; }
+        .bk-div { margin: 0 0 12px 52px; padding: 10px 12px 12px; border-radius: 12px; display: grid; gap: 8px; }
+        .bk-div.saga { background: rgba(124, 36, 22, 0.22); border: 1px solid rgba(240, 205, 124, 0.45); }
+        .bk-div.arc { background: rgba(78, 205, 196, 0.07); border: 1px solid rgba(78, 205, 196, 0.35); }
+        .bk-div-head { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 0.9rem; }
+        .bk-div.saga .bk-div-head { color: #f0cd7c; }
+        .bk-div.arc .bk-div-head { color: #a9ece7; }
+        .bk-div-head span { flex: 1; min-width: 0; }
+        .bk-div-f { display: grid; gap: 4px; font-size: 0.8rem; color: var(--text-2); }
+        .bk-div-f textarea { min-height: 64px; resize: vertical; }
+        .bk-div-img { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .bk-div-img img { width: 96px; height: 60px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border-strong); }
+        .bk-div.saga .bk-div-img img { width: 48px; height: 72px; }
+        .bk-div-chk { display: flex; align-items: flex-start; gap: 8px; font-size: 0.85rem; color: var(--text-2); cursor: pointer; }
+        .bk-div-chk input { width: 18px; height: 18px; margin-top: 1px; flex-shrink: 0; }
+        .bk-nav-div { flex-shrink: 0; display: inline-flex; align-items: center; height: 36px; padding: 0 4px 0 8px; font: 700 0.7rem var(--font-body, inherit); letter-spacing: 0.06em; text-transform: uppercase; color: #a9ece7; border-left: 1px solid rgba(78, 205, 196, 0.4); }
+        .bk-nav-div.s { color: #f0cd7c; border-left-color: rgba(240, 205, 124, 0.55); }
         @media (max-width: 600px) {
+            .bk-div, .bk-div-add { margin-left: 36px; }
             .bk-chc-row { margin-left: 36px; }
             .bk-top { grid-template-columns: 1fr; }
             .bk-ch-head { grid-template-columns: 30px minmax(0, 1fr) 36px 36px 36px; gap: 6px; }
@@ -1543,6 +1565,11 @@
                             <div class="field-block">
                                 <label class="field-label" for="bk-author">Escrito por <span class="opt">(opcional)</span></label>
                                 <input type="text" id="bk-author" data-bk="author" maxlength="60" autocomplete="off" placeholder="Seu nome">
+                            </div>
+                            <div class="field-block">
+                                <label class="field-label" for="bk-soon">🔒 Próxima saga, em breve <span class="opt">(opcional)</span></label>
+                                <input type="text" id="bk-soon" data-bk="soon" maxlength="80" autocomplete="off" placeholder="Em breve…">
+                                <p class="bk-hint-sm" style="margin-top:4px">Aparece trancada no fim do sumário, depois da última saga.</p>
                             </div>
                             <div class="field-block">
                                 <label class="field-label" for="bk-font">🔤 Fonte do livro</label>
@@ -6956,8 +6983,11 @@
                 coverPending: b.coverPending || null,
                 music: str(b.music) === 'none' ? '' : str(b.music),
                 musicPending: keepPending(b.musicPending),
+                soon: str(b.soon),
                 chapters: (Array.isArray(b.chapters) ? b.chapters : []).map(c => ({
                     title: str(c && c.title),
+                    saga: divDraft(c && c.saga, 'saga'),
+                    arc: divDraft(c && c.arc, 'arc'),
                     ambient: BOOK_AMB.some(([v]) => v && v === c.ambient) ? c.ambient : '',
                     ambient2: c.ambient && c.ambient2 !== c.ambient && BOOK_AMB.some(([v]) => v && v === c.ambient2) ? c.ambient2 : '',
                     realm: BOOK_REALMS.some(([v]) => v && v === (c && c.realm)) ? c.realm : '',
@@ -6973,6 +7003,15 @@
                         : { type: 'text', text: str(x && x.text) })
                 }))
             };
+        }
+        // 📚 saga e arco começam no capítulo que tem a marca e valem até a próxima
+        function divDraft(d, k) {
+            if (!d || typeof d !== 'object') return null;
+            const s = v => typeof v === 'string' ? v : '';
+            const o = { title: s(d.title), img: s(d.img), imgPending: d.imgPending && d.imgPending.dataUrl ? d.imgPending : null, skip: s(d.skip) };
+            if (k === 'saga') o.quote = s(d.quote);
+            else Object.assign(o, { call: s(d.call), prev: s(d.prev), note: s(d.note), end: !!d.end });
+            return o;
         }
         // 🎵 música tema: link do YouTube ou MP3 enviado (o MP3 fica só na memória até salvar, é grande demais para o rascunho)
         const pendingAudio = new Map();
@@ -7058,6 +7097,7 @@
                 const s = new Set();
                 if (j && j.cover) s.add(j.cover);
                 ((j && j.chapters) || []).forEach(c => { if (c && c.coverImg) s.add(c.coverImg); });
+                ((j && j.chapters) || []).forEach(c => [c && c.saga, c && c.arc].forEach(d => { if (d && d.img) s.add(d.img); }));
                 ((j && j.chapters) || []).forEach(c => ((c && c.blocks) || []).forEach(b => { if (b && b.type === 'image' && b.src) s.add(b.src); }));
                 siteImgs = s;
             } catch { siteImgs = null; }
@@ -7150,7 +7190,7 @@
                     showNotice($('#bkNotice'), 'info', 'Para salvar, conecte ao GitHub na aba Personagens.');
                 } else { $('#bkNotice').hidden = true; showOldBookDraft(); }
             }
-            ['title', 'subtitle', 'author', 'font'].forEach(k => { $(`#bk-${k}`).value = bookDraft[k]; });
+            ['title', 'subtitle', 'author', 'font', 'soon'].forEach(k => { $(`#bk-${k}`).value = bookDraft[k]; });
             previewBookFont();
             drawBookCover();
             drawBookMusic();
@@ -7195,6 +7235,36 @@
                 </section>`;
             }).join('')}</div>`;
         }
+        // 📚 caixas de saga e arco no começo do capítulo
+        function divHTML(c, ci) {
+            const chs = bookDraft.chapters;
+            const box = k => {
+                const d = c[k];
+                if (!d) return '';
+                const n = chs.slice(0, ci + 1).filter(x => x[k]).length, saga = k === 'saga';
+                const src = d.imgPending ? d.imgPending.dataUrl : d.img;
+                const f = (field, label, ph, max, area) => `<label class="bk-div-f"><span>${label}</span>${area
+                    ? `<textarea rows="2" data-bk-div="${ci}" data-k="${k}" data-f="${field}" maxlength="${max}" placeholder="${ph}">${escapeHtml(d[field] || '')}</textarea>`
+                    : `<input type="text" data-bk-div="${ci}" data-k="${k}" data-f="${field}" maxlength="${max}" placeholder="${ph}" value="${escapeHtml(d[field] || '')}">`}</label>`;
+                const img = `<div class="bk-div-img">${src ? (d.imgPending ? `<img src="${src}" alt="">` : `<img src="${escapeHtml(bookImgSrc(src))}" data-src="${escapeHtml(src)}" onerror="bkImgRetry(this)" loading="lazy" alt="">`) : ''}
+                    <label class="btn btn-sm file-btn">🖼️ ${src ? 'Trocar imagem' : saga ? 'Imagem de fundo' : 'Imagem da página dupla'}<input type="file" accept="image/*" data-bk-div-file="${ci}" data-k="${k}" aria-label="${saga ? 'Imagem da abertura da saga' : 'Imagem da página dupla do arco'} ${n}"></label>
+                    ${src ? `<button type="button" class="btn btn-sm btn-ghost" data-bk-div-imgdel="${ci}" data-k="${k}">Tirar imagem</button>` : ''}${d.imgPending ? '<span class="bk-new">Nova · vai junto quando salvar</span>' : ''}</div>`;
+                return `<div class="bk-div ${k}" role="group" aria-label="${saga ? 'Saga' : 'Arco'} ${n}">
+                    <div class="bk-div-head"><span>${saga ? `📚 Saga ${romanNum(n - 1)} começa aqui` : `🗺️ Arco ${n} começa aqui`}</span><button type="button" class="icon-btn danger" data-bk-div-del="${ci}" data-k="${k}" aria-label="Tirar ${saga ? 'a saga' : 'o arco'} ${n}">✕</button></div>
+                    ${f('title', saga ? 'Nome da saga' : 'Nome do arco', saga ? 'A Era da Folha' : 'As Sete Estrelas', 80)}
+                    ${saga ? f('quote', 'Frase de efeito (opcional)', 'Uma frase que resume a saga', 160)
+                        : f('call', 'Chamada (opcional): aparece na abertura e no fim do arco anterior', 'Sete luzes no céu. Só uma caravana sabe o caminho.', 160)}
+                    ${img}
+                    <p class="bk-hint-sm" style="margin:0">${saga ? 'A saga abre com uma página escura, "Saga ' + romanNum(n - 1) + '" e o nome. Com imagem, ela fica de fundo.' : 'Com imagem, o arco abre numa página dupla colorida (a imagem atravessa as duas folhas). Sem imagem, abre numa página com o nome.'} 🎞️ Pode ser GIF.</p>
+                    ${saga ? '' : f('prev', 'Anteriormente (opcional): resumo curto no começo do capítulo', 'O que aconteceu no arco anterior, em 2 ou 3 frases.', 400, true)}
+                    ${f('skip', '⏳ Tempo depois (opcional): página preta antes da abertura', 'Dois anos depois…', 60)}
+                    ${saga ? '' : `<label class="bk-div-chk"><input type="checkbox" data-bk-div-end="${ci}" ${d.end ? 'checked' : ''}><span>🏁 Este arco já terminou: mostra a página "Fim do arco" depois do último capítulo dele, com a prévia do próximo arco.</span></label>
+                        ${d.end ? f('note', 'Nota do autor (opcional): aparece no Fim do arco', 'Um recado seu para quem leu até aqui.', 400, true) : ''}`}
+                </div>`;
+            };
+            const add = ['saga', 'arc'].filter(k => !c[k]).map(k => `<button type="button" data-bk-div-add="${ci}" data-k="${k}">${k === 'saga' ? '📚 Começar uma saga aqui' : '🗺️ Começar um arco aqui'}</button>`).join('');
+            return box('saga') + box('arc') + (add ? `<div class="bk-div-add">${add}</div>` : '');
+        }
         function chCoverHTML(c, ci) {
             const on = !!c.coverPage, src = c.coverPending ? c.coverPending.dataUrl : c.coverImg;
             const img = !src ? `<span>${romanNum(ci)}</span>` : c.coverPending ? `<img src="${src}" alt="">` : `<img src="${escapeHtml(bookImgSrc(src))}" data-src="${escapeHtml(src)}" onerror="bkImgRetry(this)" loading="lazy" decoding="async" alt="">`;
@@ -7228,6 +7298,7 @@
                         <button type="button" class="icon-btn danger" data-bk-act="ch-del" data-ci="${ci}" aria-label="Apagar ${label}">🗑️</button>
                     </div>
                     <p class="bk-meta" id="bkmeta-${ci}">${wordsOf(c)} palavras${imgs ? ` · ${imgs} ${imgs > 1 ? 'imagens' : 'imagem'}` : ''}</p>
+                    ${divHTML(c, ci)}
                     ${chCoverHTML(c, ci)}
                     <label class="bk-amb"><span>🏰 Reino</span><select data-bk-realm="${ci}" aria-label="Reino do capítulo ${ci + 1}">${realmOptions(c.realm)}</select></label>
                     <label class="bk-amb"><span>🎧 Som ambiente</span><select data-bk-ch="${ci}" data-field="ambient" aria-label="Som ambiente do capítulo ${ci + 1}">${ambOptions(c.ambient)}</select></label>
@@ -7671,7 +7742,7 @@
             const nav = $('#bkNav');
             if (!nav || !bookDraft) return;
             nav.innerHTML = `<button type="button" data-bk-nav="top" title="Capa, título e música do livro">📖 Livro</button>
-                <div class="bk-nav-list">${bookDraft.chapters.map((c, ci) => `<button type="button" class="bk-nav-ch" data-bk-nav="${ci}" title="Ir para o capítulo ${ci + 1}"><b>${romanNum(ci)}</b><span>${escapeHtml(c.title.trim() || 'Sem título')}</span></button>`).join('')}</div>
+                <div class="bk-nav-list">${bookDraft.chapters.map((c, ci, all) => (c.saga ? `<span class="bk-nav-div s">Saga ${romanNum(all.slice(0, ci + 1).filter(x => x.saga).length - 1)}</span>` : '') + (c.arc ? `<span class="bk-nav-div">Arco ${all.slice(0, ci + 1).filter(x => x.arc).length}</span>` : '') + `<button type="button" class="bk-nav-ch" data-bk-nav="${ci}" title="Ir para o capítulo ${ci + 1}"><b>${romanNum(ci)}</b><span>${escapeHtml(c.title.trim() || 'Sem título')}</span></button>`).join('')}</div>
                 <button type="button" class="bk-nav-add" data-bk-act="ch-add" title="Novo capítulo" aria-label="Novo capítulo">＋</button>`;
             delete nav.dataset.last;
             bkSpy();
@@ -7713,6 +7784,21 @@
             const sp = $(`#bkNav [data-bk-nav="${t.dataset.bkCh}"] span`);
             if (sp) sp.textContent = t.value.trim() || 'Sem título';
         });
+        // 📚 pôr e tirar saga/arco, e tirar a imagem deles
+        $('#homeBook').addEventListener('click', async e => {
+            const b = e.target.closest('[data-bk-div-add],[data-bk-div-del],[data-bk-div-imgdel]');
+            if (!b || !bookDraft) return;
+            const ci = Number(b.dataset.bkDivAdd ?? b.dataset.bkDivDel ?? b.dataset.bkDivImgdel), k = b.dataset.k, c = bookDraft.chapters[ci];
+            if (!c || (k !== 'saga' && k !== 'arc')) return;
+            if (b.dataset.bkDivAdd !== undefined) c[k] = divDraft({}, k);
+            else if (b.dataset.bkDivDel !== undefined) {
+                const d = c[k];
+                if (d && (d.title.trim() || d.img || d.imgPending) && !(await confirmDialog(k === 'saga' ? 'Tirar esta saga?' : 'Tirar este arco?', 'Os capítulos continuam do mesmo jeito: só some a divisão, com o nome, a imagem e os textos dela.', 'Tirar'))) return;
+                c[k] = null;
+            } else if (c[k]) { c[k].img = ''; c[k].imgPending = null; }
+            drawBookChapters(`#bkch-${ci}`);
+            setBookDirty();
+        });
         // 🖼️ capa do capítulo: ligar/desligar, pôr e tirar a imagem
         $('#homeBook').addEventListener('click', e => {
             const b = e.target.closest('[data-bk-cover-del]');
@@ -7733,6 +7819,13 @@
                 o.music = t.value.trim();
                 o.musicPending = null;
                 $(`#mi-${t.dataset.bkMus}`).innerHTML = musicInfo(o, t.dataset.bkMus);
+                setBookDirty();
+                return;
+            }
+            if (t.dataset.bkDiv !== undefined) {
+                const c = bookDraft.chapters[Number(t.dataset.bkDiv)], d = c && c[t.dataset.k];
+                if (!d) return;
+                d[t.dataset.f] = t.value;
                 setBookDirty();
                 return;
             }
@@ -7804,6 +7897,33 @@
                 if (!c.coverPage) { c.coverImg = ''; c.coverPending = null; }
                 drawBookChapters(`[data-bk-cover="${ci}"]`);
                 setBookDirty();
+                return;
+            }
+            if (t.dataset.bkDivEnd !== undefined) {
+                const ci = Number(t.dataset.bkDivEnd), d = bookDraft.chapters[ci] && bookDraft.chapters[ci].arc;
+                if (!d) return;
+                d.end = t.checked;
+                drawBookChapters(`[data-bk-div-end="${ci}"]`);
+                setBookDirty();
+                return;
+            }
+            if (t.dataset.bkDivFile !== undefined) {
+                const file = t.files[0];
+                t.value = '';
+                if (!file) return;
+                const ci = Number(t.dataset.bkDivFile), d = bookDraft.chapters[ci] && bookDraft.chapters[ci][t.dataset.k];
+                if (!d) return;
+                showNotice($('#bkNotice'), 'info', 'Preparando a imagem…');
+                try {
+                    const img = await processImageFile(file, 1600, '#120d08');
+                    d.imgPending = { dataUrl: img.dataUrl, ext: img.ext };
+                    $('#bkNotice').hidden = true;
+                    drawBookChapters(`[data-bk-div-file="${ci}"][data-k="${t.dataset.k}"]`);
+                    setBookDirty();
+                    if (img.gifStill) showNotice($('#bkNotice'), 'info', GIF_STILL_MSG);
+                } catch (error) {
+                    showNotice($('#bkNotice'), 'error', error.message);
+                }
                 return;
             }
             if (t.dataset.bkCoverFile !== undefined) {
@@ -7977,9 +8097,11 @@
             const d = bookDraft, src = b => b.pending ? b.pending.dataUrl : bookImgSrc(b.src);
             return {
                 title: d.title.trim() || 'Crônicas do Codex', subtitle: d.subtitle.trim(), author: d.author.trim(),
-                cover: d.coverPending ? d.coverPending.dataUrl : d.cover, font: d.font,
+                cover: d.coverPending ? d.coverPending.dataUrl : d.cover, font: d.font, soon: (d.soon || '').trim(),
                 chapters: d.chapters.map((c, ci) => ({
                     title: c.title.trim(), ambient: c.ambient, ambient2: c.ambient2, realm: c.realm, manual: c.manual,
+                    saga: c.saga ? { ...c.saga, img: c.saga.imgPending ? c.saga.imgPending.dataUrl : c.saga.img ? bookImgSrc(c.saga.img) : '', imgPending: undefined } : null,
+                    arc: c.arc ? { ...c.arc, img: c.arc.imgPending ? c.arc.imgPending.dataUrl : c.arc.img ? bookImgSrc(c.arc.img) : '', imgPending: undefined } : null,
                     coverPage: c.coverPage, coverImg: c.coverPending ? c.coverPending.dataUrl : c.coverImg ? bookImgSrc(c.coverImg) : '',
                     blocks: c.blocks.map((b, bi) => b.type === 'break' ? { type: 'break' } : b.type === 'image' ? { type: 'image', src: src(b), caption: b.caption.trim(), size: b.size, ...pvDim(ci, bi) } : { type: 'text', text: b.text })
                 }))
@@ -8648,6 +8770,14 @@
                 kept.push(['./' + path, p.dataUrl]);
                 return './' + path;
             };
+            const divOut = (x, k) => {
+                const o = {}, put = f => { const v = String(x[f] || '').trim(); if (v) o[f] = v; };
+                put('title');
+                if (x.imgPending) o.img = take(x.imgPending); else put('img');
+                if (k === 'saga') put('quote'); else { put('call'); put('prev'); if (x.end) o.end = true; put('note'); }
+                put('skip');
+                return o;
+            };
             const d = bookDraft;
             let audios = 0;
             const musOut = async o => {
@@ -8672,8 +8802,11 @@
                 cover: d.coverPending ? take(d.coverPending) : d.cover,
                 ...(d.font && d.font !== 'classica' ? { font: d.font } : {}),
                 ...(bookMusic ? { music: bookMusic } : {}),
+                ...((d.soon || '').trim() ? { soon: d.soon.trim() } : {}),
                 chapters: d.chapters.map((c, i) => ({
                     title: c.title.trim(),
+                    ...(c.saga ? { saga: divOut(c.saga, 'saga') } : {}),
+                    ...(c.arc ? { arc: divOut(c.arc, 'arc') } : {}),
                     ...(chMusic[i] ? { music: chMusic[i] } : {}),
                     ...(c.ambient ? { ambient: c.ambient } : {}),
                     ...(c.ambient && c.ambient2 ? { ambient2: c.ambient2 } : {}),

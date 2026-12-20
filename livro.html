@@ -173,6 +173,71 @@
         .toc .td { flex: 1; min-width: 12px; border-bottom: 1.5px dotted rgba(90, 58, 24, 0.45); transform: translateY(-4px); }
         .toc .tpn { flex-shrink: 0; font-variant-numeric: oldstyle-nums; color: #5a3a1a; }
         .toc-empty { font-style: italic; color: #6a4a2a; margin-top: 20px; }
+        /* 📚 sumário com sagas e arcos */
+        .toc-g ol { gap: 0; }
+        .toc-g li { flex-shrink: 0; }
+        .toc-g button { padding: 0 4px; }
+        .toc-g .tg-ch button { height: 28px; align-items: center; font-size: 15.5px; }
+        .toc-g .tg-ch.in1 button { padding-left: 10px; }
+        .toc-g .tg-ch.in2 button { padding-left: 18px; }
+        .toc-g .tg-ch.here button { color: #7c2416; font-weight: 600; }
+        .toc-g .tme { font-size: 12px; flex-shrink: 0; }
+        .toc-g .tg-saga button { height: 44px; margin-top: 6px; align-items: center; border-top: 1.5px solid rgba(124, 36, 22, 0.45); border-radius: 0; padding-top: 4px; }
+        .toc-g .tg-saga .tk { flex-shrink: 0; font: 700 11px var(--bk-h); letter-spacing: 0.2em; text-transform: uppercase; color: #7c2416; }
+        .toc-g .tg-saga .tt { flex: 1; font: 700 16px var(--bk-h); color: #2a1a0f; letter-spacing: 0.03em; }
+        .toc-g .tg-arc button { height: 31px; align-items: center; padding-left: 8px; }
+        .toc-g .tg-arc.solo button { padding-left: 4px; }
+        .toc-g .tg-arc .tk { flex-shrink: 0; font: 600 11px var(--bk-h); letter-spacing: 0.12em; color: #8a5a2b; }
+        .toc-g .tg-arc .tt { flex: 1; font: 600 14px var(--bk-h); color: #4a3018; }
+        .toc-g .tok { flex-shrink: 0; color: #4d7a2a; font-size: 13px; }
+        .toc-g .tr { flex-shrink: 0; font: italic 13px var(--bk-b); color: #8a6a44; }
+        .toc-g .tg-soon { display: flex; align-items: baseline; gap: 8px; height: 40px; margin-top: 6px; padding: 10px 4px 0; border-top: 1.5px dashed rgba(124, 36, 22, 0.35); font: italic 15px var(--bk-b); color: #8a6a44; text-align: left; }
+        .toc-g .tg-soon .tk { flex-shrink: 0; font: 700 11px var(--bk-h); font-style: normal; letter-spacing: 0.2em; text-transform: uppercase; color: #9a7a5a; }
+        .toc-g .tg-soon .tt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        /* 📚 aberturas de saga e arco, "tempo depois" e fim do arco */
+        .pg-dark { background: #120d08; color: #f3e8cf; }
+        .pg-dark::before { opacity: 0.35; }
+        .dv-k { font: 700 12px var(--bk-h); letter-spacing: 0.42em; text-transform: uppercase; color: #8a5a2b; }
+        .pg-dark .dv-k { color: #f0cd7c; }
+        .dv-r { font: 14px var(--bk-b); letter-spacing: 0.08em; color: #8a6a44; margin-top: 18px; }
+        .pg-dark .dv-r { color: #bfa87c; }
+        .dv-orn { color: #f0cd7c; font-size: 14px; letter-spacing: 0.5em; margin: 6px 0; }
+        .sg-box, .sg-over, .arc-box, .skp, .ae { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 40px 36px; }
+        .sg-box { background: radial-gradient(circle at 50% 36%, rgba(240, 205, 124, 0.16), transparent 58%); }
+        .sg-n { font: 900 84px/1 var(--bk-h); color: #f0cd7c; margin: 12px 0 2px; }
+        .sg-t { font: 700 30px/1.15 var(--bk-h); color: #f3e8cf; letter-spacing: 0.04em; margin: 12px 0 14px; overflow-wrap: anywhere; }
+        .sg-q { font: italic 18px/1.45 var(--bk-b); color: #e6d6b0; max-width: 290px; }
+        .sg-arc { margin-top: 26px; padding-top: 12px; border-top: 1px solid rgba(240, 205, 124, 0.35); font: 600 14px var(--bk-h); letter-spacing: 0.08em; color: #f0cd7c; }
+        .sg-img > img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; }
+        .sg-over { justify-content: flex-end; padding-bottom: 46px; background: linear-gradient(rgba(18, 13, 8, 0) 25%, rgba(18, 13, 8, 0.86) 62%); }
+        .sg-over .sg-n { font-size: 64px; }
+        .arc-box { padding: 40px 40px; }
+        .arc-t { font: 900 32px/1.12 var(--bk-h); color: #2a1a0f; margin: 14px 0 10px; overflow-wrap: anywhere; }
+        .arc-c { font: italic 18px/1.45 var(--bk-b); color: #4a3220; margin-top: 14px; max-width: 290px; }
+        .pg-arcsp > img { position: absolute; top: 0; z-index: 1; width: 800px; max-width: none; height: 600px; object-fit: cover; margin: 0; }
+        .pg-arcsp.left > img { left: 0; }
+        .pg-arcsp.right > img { left: -400px; }
+        .arc-one > img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; }
+        .arc-cap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; padding: 90px 30px 34px; text-align: left; color: #f3e8cf; background: linear-gradient(rgba(10, 7, 4, 0), rgba(10, 7, 4, 0.82) 55%); }
+        .arc-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 210px; z-index: 3; background: linear-gradient(rgba(10, 7, 4, 0), rgba(10, 7, 4, 0.82) 55%); }
+        .arc-cap h2 { font: 900 34px/1.05 var(--bk-h); letter-spacing: 0.03em; margin: 8px 0 6px; overflow-wrap: anywhere; }
+        .arc-cap p { font: italic 17px/1.4 var(--bk-b); color: #e6d6b0; }
+        .arc-tag { position: absolute; top: 24px; right: 26px; z-index: 4; font: 700 11px var(--bk-h); letter-spacing: 0.3em; text-transform: uppercase; color: #120d08; background: #f0cd7c; padding: 6px 11px; border-radius: 2px; }
+        .skp-t { font: italic 30px/1.3 var(--bk-b); color: #e9e1cf; overflow-wrap: anywhere; }
+        .skp-ln { display: block; width: 70px; height: 1px; background: #6b604b; margin-top: 22px; }
+        .prev-box { margin: 18px 6px 0; padding: 10px 14px; border: 1px solid rgba(124, 36, 22, 0.35); background: rgba(124, 36, 22, 0.06); font: italic 15.5px/1.45 var(--bk-b); color: #4a3220; text-align: left; }
+        .prev-box b { display: block; margin-bottom: 4px; font: 700 10.5px var(--bk-h); font-style: normal; letter-spacing: 0.28em; text-transform: uppercase; color: #7c2416; }
+        .ae { justify-content: flex-start; padding: 70px 40px 50px; }
+        .pg-arcend .pg-foot { position: absolute; left: 0; right: 0; bottom: 22px; z-index: 5; }
+        .ae-t { font: 900 28px/1.15 var(--bk-h); color: #2a1a0f; margin: 10px 0 8px; overflow-wrap: anywhere; }
+        .ae-next { width: 100%; margin: 26px 0 18px; padding: 14px 16px; background: #2d2117; color: #f3e8cf; display: flex; flex-direction: column; gap: 4px; }
+        .ae-next b { font: 700 10.5px var(--bk-h); letter-spacing: 0.3em; text-transform: uppercase; color: #f0cd7c; }
+        .ae-next span { font: 700 20px var(--bk-h); }
+        .ae-next i { font: italic 16px/1.4 var(--bk-b); color: #e6d6b0; }
+        .ae-note { width: 100%; padding-top: 12px; border-top: 1px dashed rgba(90, 58, 24, 0.45); font: italic 15.5px/1.45 var(--bk-b); color: #4a3220; text-align: left; overflow: hidden; }
+        .ae-note b { display: block; margin-bottom: 4px; font: 700 10px var(--bk-h); font-style: normal; letter-spacing: 0.28em; text-transform: uppercase; color: #7c2416; }
+        .go-chs .go-g { padding: 10px 10px 2px; font: 600 0.72rem var(--font-body, inherit); letter-spacing: 0.08em; text-transform: uppercase; color: #c9a868; }
+        .go-chs .go-s { padding-top: 14px; color: #e3bd6c; }
         .fin { justify-content: center; gap: 14px; }
         .fin-orn { color: #8a5a2b; font-size: 30px; }
         .fin-t { font: 700 28px var(--bk-h); color: #2a1a0f; }
@@ -1749,12 +1814,15 @@
                 author: str(b.author).trim(),
                 cover: safeSrc(str(b.cover).trim()),
                 music: musicKey(b.music) === 'none' ? '' : musicKey(b.music),
+                soon: str(b.soon).trim(),
                 font: Object.prototype.hasOwnProperty.call(FONTS, b.font) ? b.font : 'classica',
                 chapters: (Array.isArray(b.chapters) ? b.chapters : []).map((c, oc) => ({
                     oc,
                     manual: !!(c && c.manual),
                     coverPage: !!(c && c.coverPage),
                     coverImg: c && c.coverPage ? safeSrc(str(c.coverImg).trim()) : '',
+                    saga: divOf(c && c.saga, 'saga'),
+                    arc: divOf(c && c.arc, 'arc'),
                     title: str(c && c.title).trim(),
                     ambient: str(c && c.ambient),
                     ambient2: str(c && c.ambient2),
@@ -1767,6 +1835,32 @@
                 })).filter(c => c.title || c.blocks.length)
             };
         }
+        // 📚 sagas e arcos: marcados no capítulo onde começam; valem até a próxima marca
+        function divOf(d, k) {
+            if (!d || typeof d !== 'object') return null;
+            const t = s => str(d[s]).trim();
+            const o = { title: t('title'), img: safeSrc(t('img')), skip: t('skip') };
+            if (k === 'saga') o.quote = t('quote').replace(/^["“”']+|["“”']+$/g, '');
+            else Object.assign(o, { call: t('call'), prev: t('prev'), note: t('note'), end: !!d.end });
+            return o;
+        }
+        function groupBook(B) {
+            let S = null, A = null;
+            B.sagas = []; B.arcs = [];
+            B.chapters.forEach((c, ci) => {
+                if (c.saga) { S = Object.assign(c.saga, { n: B.sagas.length + 1, from: ci, to: ci }); B.sagas.push(S); A = null; }
+                if (c.arc) { A = Object.assign(c.arc, { n: B.arcs.length + 1, from: ci, to: ci, saga: S }); B.arcs.push(A); }
+                if (S) S.to = ci;
+                if (A) A.to = ci;
+                c.S = S; c.A = A;
+            });
+            B.chapters.forEach((c, ci) => { c.arcEnd = !!(c.A && c.A.end && c.A.to === ci); });
+            B.grouped = B.sagas.length + B.arcs.length > 0;
+            return B;
+        }
+        const DIVK = new Set(['skip', 'saga', 'arc', 'arcL', 'arcR', 'arcend']);
+        const rngOf = g => g.from === g.to ? `Cap. ${roman(g.from + 1)}` : `Caps. ${roman(g.from + 1)}–${roman(g.to + 1)}`;
+        const divName = g => esc(g.title || 'Sem nome');
         function roman(n) {
             const r = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
             let s = '';
@@ -1815,7 +1909,7 @@
             const s = fitSize(info, maxW, maxH);
             return `<span class="ink"><img src="${esc(bl.src)}" alt="${esc(bl.caption)}" style="width:${s.w}px;height:${s.h}px"></span>${bl.caption ? `<figcaption>${esc(bl.caption)}</figcaption>` : ''}`;
         }
-        const openingHTML = (ch, ci) => `<header class="ch-open"><div class="ch-num">Capítulo ${roman(ci + 1)}</div><h2 class="ch-title">${esc(ch.title || 'Sem título')}</h2><div class="ch-orn">❦</div></header>`;
+        const openingHTML = (ch, ci) => `<header class="ch-open"><div class="ch-num">Capítulo ${roman(ci + 1)}</div><h2 class="ch-title">${esc(ch.title || 'Sem título')}</h2><div class="ch-orn">❦</div>${ch.arc && ch.arc.prev ? `<div class="prev-box"><b>Anteriormente</b>${esc(ch.arc.prev)}</div>` : ''}</header>`;
 
         // ---------- paginação: tudo é medido numa página escondida do mesmo tamanho ----------
         function paginate(chs) {
@@ -1830,12 +1924,43 @@
                 out.push({ kind: 'chcover', ch: ci, src: info ? ch.coverImg : '', info });
                 return out.length - 1;
             };
+            // 📚 antes do capítulo que começa uma saga ou um arco: "tempo depois", abertura da saga e abertura do arco
+            const divPages = (ch, ci) => {
+                const S = ch.saga ? ch.S : null, A = ch.arc ? ch.A : null;
+                if (!S && !A) return undefined;
+                const prevCh = ci > 0 ? ci - 1 : undefined, skip = (S && S.skip) || (A && A.skip);
+                let first;
+                const put = pg => { out.push(pg); if (first === undefined && pg.kind !== 'blank') first = out.length - 1; };
+                if (S) {
+                    // a saga abre numa página da direita; o "tempo depois" fica de frente para ela
+                    if (skip) { if (out.length % 2 === 0) put({ kind: 'blank', ch: prevCh }); put({ kind: 'skip', ch: ci, text: skip }); }
+                    else if (out.length % 2 === 1) put({ kind: 'blank', ch: prevCh });
+                    // arco sem imagem que começa junto com a saga: vai na própria página da saga
+                    put({ kind: 'saga', ch: ci, g: S, arc: A && !(A.img && imgInfo.get(A.img)) ? A : null });
+                } else if (skip) put({ kind: 'skip', ch: ci, text: skip });
+                if (A) {
+                    const info = A.img ? imgInfo.get(A.img) : null;
+                    if (S && !info) return first;
+                    if (info) {
+                        // página dupla colorida: começa numa página da esquerda
+                        if (out.length % 2 === 0) put({ kind: 'blank', ch: S || skip ? ci : prevCh });
+                        put({ kind: 'arcL', ch: ci, g: A, src: A.img });
+                        put({ kind: 'arcR', ch: ci, g: A, src: A.img });
+                    } else {
+                        // o arco abre numa página da direita, como uma folha de rosto
+                        if (out.length % 2 === 1) put({ kind: 'blank', ch: skip ? ci : prevCh });
+                        put({ kind: 'arc', ch: ci, g: A });
+                    }
+                }
+                return first;
+            };
+            const endPages = (ch, ci) => { if (ch.arcEnd) out.push({ kind: 'arcend', ch: ci, g: ch.A }); };
             chs.forEach((ch, ci) => {
-                if (ch.manual) { manualChapter(ch, ci); return; }
+                if (ch.manual) { manualChapter(ch, ci); endPages(ch, ci); return; }
                 let opening = true, count = 0, first = true, curB = -1;
                 const reset = () => { mp.innerHTML = opening ? openingHTML(ch, ci) : ''; count = 0; };
                 const flush = () => { out.push({ kind: 'text', ch: ci, opening, html: mp.innerHTML }); opening = false; reset(); };
-                chStart[ci] = chCover(ch, ci) ?? out.length;
+                { const d = divPages(ch, ci), cv = chCover(ch, ci); chStart[ci] = d ?? cv ?? out.length; }
                 reset();
                 const placePara = (units, cls) => {
                     let rest = units, c = cls;
@@ -1942,12 +2067,13 @@
                     }
                 }
                 if (count || opening) flush();
+                endPages(ch, ci);
             });
             return { pages: out, chStart };
             // 📄 páginas montadas à mão: o que estiver entre duas quebras fica numa página só.
             // Se não couber (texto demais ou letra maior nas opções), as imagens diminuem um pouco e depois a página inteira encolhe para caber.
             function manualChapter(ch, ci) {
-                chStart[ci] = chCover(ch, ci) ?? out.length;
+                { const d = divPages(ch, ci), cv = chCover(ch, ci); chStart[ci] = d ?? cv ?? out.length; }
                 const segs = [[]];
                 ch.blocks.forEach(bl => { if (bl.type === 'break') segs.push([]); else segs[segs.length - 1].push(bl); });
                 while (segs.length > 1 && !segs[segs.length - 1].length) segs.pop();
@@ -2054,9 +2180,21 @@
         function build() {
             const { pages, chStart } = paginate(BOOK.chapters);
             P = [{ kind: 'cover' }, { kind: 'endpaper', front: true }, { kind: 'title' }];
-            const per = 12;
-            const tocN = Math.max(1, Math.ceil(BOOK.chapters.length / per));
-            for (let k = 0; k < tocN; k++) P.push({ kind: 'toc', from: k * per, to: (k + 1) * per, first: k === 0 });
+            if (BOOK.grouped) {
+                // 📚 sumário com sagas e arcos: cada linha tem altura fixa e a página enche até onde cabe (o título da saga ou do arco não fica sozinho no pé da página)
+                const rows = [];
+                BOOK.chapters.forEach((c, ci) => { if (c.saga) rows.push({ t: 'saga', g: c.S, h: 50 }); if (c.arc) rows.push({ t: 'arc', g: c.A, h: 31 }); rows.push({ t: 'ch', ci, h: 28 }); });
+                if (BOOK.soon) rows.push({ t: 'soon', h: 46 });
+                const pages = [];
+                let cur = [], room = 430;
+                rows.forEach(r => { const need = r.t === 'saga' || r.t === 'arc' ? r.h + 28 : r.h; if (cur.length && need > room) { pages.push(cur); cur = []; room = 492; } cur.push(r); room -= r.h; });
+                pages.push(cur);
+                pages.forEach((rows, k) => P.push({ kind: 'toc', rows, first: k === 0 }));
+            } else {
+                const per = 12;
+                const tocN = Math.max(1, Math.ceil(BOOK.chapters.length / per));
+                for (let k = 0; k < tocN; k++) P.push({ kind: 'toc', from: k * per, to: (k + 1) * per, first: k === 0 });
+            }
             if (P.length % 2) P.push({ kind: 'blank' });
             contentStart = P.length;
             if (pages.length) P.push(...pages); else P.push({ kind: 'empty' });
@@ -2064,7 +2202,7 @@
             if (P.length % 2) P.push({ kind: 'blank' });
             P.push({ kind: 'endpaper' }, { kind: 'back' });
             chapterIdx = chStart.map(c => c + contentStart);
-            seq = P.map((p, i) => i).filter(i => !['blank', 'endpaper', 'spreadR'].includes(P[i].kind));
+            seq = P.map((p, i) => i).filter(i => !['blank', 'endpaper', 'spreadR', 'arcR'].includes(P[i].kind));
             // 🎧 o som trocado vale da página da linha até a próxima linha ou o fim do capítulo
             let pgAmb, pgCh;
             for (const p of P) {
@@ -2295,7 +2433,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
         function pageHTML(idx, side) {
             const h = pageHTML0(idx, side), p = P[idx];
             const c = p && p.ch !== undefined && BOOK ? BOOK.chapters[p.ch] : null;
-            if (!h || !c || !c.realm || opts.realms === '0' || !/^<div class="page /.test(h)) return h;
+            if (!h || !c || !c.realm || opts.realms === '0' || DIVK.has(p.kind) || !/^<div class="page /.test(h)) return h;
             const T = COS.th(c.realm);
             if (T) {
                 const st = `--rm-bg:${T.bg};--rm-ink:${T.ink};--rm-head:${T.head};--rm-acc:${T.acc}`;
@@ -2333,6 +2471,17 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
                         ${BOOK.author ? `<p class="tp-by">escrito por</p><p class="tp-author">${esc(BOOK.author)}</p>` : ''}
                         </div><p class="tp-house" style="left:0;right:0;z-index:1">Character Codex</p></div>`;
                 case 'toc': {
+                    if (p.rows) {
+                        const mi = markIdx(), mch = mi >= 0 && P[mi] ? P[mi].ch : undefined;
+                        const items = p.rows.map(r => {
+                            if (r.t === 'saga') return `<li class="tg-saga"><button type="button" data-go="${chapterIdx[r.g.from]}"><span class="tk">Saga ${roman(r.g.n)}</span><span class="tt">${divName(r.g)}</span><span class="tr">${rngOf(r.g)}</span></button></li>`;
+                            if (r.t === 'arc') return `<li class="tg-arc${r.g.saga ? '' : ' solo'}"><button type="button" data-go="${chapterIdx[r.g.from]}"><span class="tk">Arco ${r.g.n}</span><span class="tt">${divName(r.g)}</span>${mch !== undefined && mch > r.g.to ? '<span class="tok" title="Já lido">✓</span>' : ''}<span class="tr">${rngOf(r.g)}</span></button></li>`;
+                            if (r.t === 'soon') return `<li class="tg-soon"><span class="tk">🔒 Saga ${roman(BOOK.sagas.length + 1)}</span><span class="tt">${esc(BOOK.soon)}</span></li>`;
+                            const c = BOOK.chapters[r.ci], here = r.ci === mch;
+                            return `<li class="tg-ch${c.A ? ' in2' : c.S ? ' in1' : ''}${here ? ' here' : ''}"><button type="button" data-go="${chapterIdx[r.ci]}"><span class="tn">${roman(r.ci + 1)}.</span><span class="tt">${esc(c.title || 'Sem título')}</span>${here ? '<span class="tme" title="Você parou aqui">🔖</span>' : ''}<span class="td"></span><span class="tpn">${numOf(chapterIdx[r.ci])}</span></button></li>`;
+                        }).join('');
+                        return `<div class="${cls}"><div class="toc toc-g">${p.first ? '<h2>Sumário</h2><div class="ch-orn">❦</div>' : ''}<ol>${items}</ol></div></div>`;
+                    }
                     const items = BOOK.chapters.slice(p.from, p.to).map((c, k) => {
                         const ci = p.from + k;
                         return `<li><button type="button" data-go="${chapterIdx[ci]}"><span class="tn">${roman(ci + 1)}.</span><span class="tt">${esc(c.title || 'Sem título')}</span><span class="td"></span><span class="tpn">${numOf(chapterIdx[ci])}</span></button></li>`;
@@ -2341,7 +2490,8 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
                         ${items ? `<ol>${items}</ol>` : '<p class="toc-empty">Nenhum capítulo escrito ainda.</p>'}</div></div>`;
                 }
                 case 'text': {
-                    const head = p.opening ? '' : esc(idx % 2 ? BOOK.title : (BOOK.chapters[p.ch].title || BOOK.title));
+                    const hc = BOOK.chapters[p.ch], grp = hc.A && hc.A.title ? hc.A.title : hc.S && hc.S.title ? hc.S.title : BOOK.title;
+                    const head = p.opening ? '' : esc(idx % 2 ? grp : (hc.title || BOOK.title));
                     return `<div class="${cls} pg-text"><div class="pg-head">${head}</div><div class="pg-body">${p.html}</div>${foot}</div>`;
                 }
                 case 'chcover': {
@@ -2373,6 +2523,31 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
                     }
                     const sd = p.kind === 'spreadL' ? 'left' : 'right';
                     return `<div class="page ${sd} pg-spread"><img src="${esc(p.src)}" alt="${sd === 'left' ? esc(p.caption) : ''}">${sd === 'right' && p.caption ? `<p class="sp-cap">${esc(p.caption)}</p>` : ''}</div>`;
+                }
+                case 'skip':
+                    return `<div class="${cls} pg-dark"><div class="skp"><p class="skp-t">${esc(p.text)}</p><i class="skp-ln"></i></div></div>`;
+                case 'saga': {
+                    const g = p.g, na = BOOK.arcs.filter(a => a.saga === g).length;
+                    const inner = `<div class="dv-k">Saga</div><div class="sg-n">${roman(g.n)}</div><div class="dv-orn">✦ ✦ ✦</div><h2 class="sg-t">${divName(g)}</h2>${g.quote ? `<p class="sg-q">“${esc(g.quote)}”</p>` : ''}<p class="dv-r">${rngOf(g)}${na ? ` · ${na} ${na > 1 ? 'arcos' : 'arco'}` : ''}</p>${p.arc ? `<p class="sg-arc">Arco ${p.arc.n} · ${divName(p.arc)}</p>` : ''}`;
+                    if (g.img && imgInfo.has(g.img)) return `<div class="${cls} pg-dark sg-img"><img src="${esc(g.img)}" alt=""><div class="sg-over">${inner}</div></div>`;
+                    return `<div class="${cls} pg-dark"><div class="sg-box">${inner}</div></div>`;
+                }
+                case 'arc': {
+                    const g = p.g;
+                    return `<div class="${cls}"><div class="arc-box"><div class="dv-k">Arco ${g.n}</div><h2 class="arc-t">${divName(g)}</h2><div class="ch-orn">❦</div>${g.call ? `<p class="arc-c">${esc(g.call)}</p>` : ''}<p class="dv-r">${rngOf(g)}</p></div></div>`;
+                }
+                case 'arcL':
+                case 'arcR': {
+                    const g = p.g, cap = `<div class="arc-cap"><div class="dv-k">Arco ${g.n} · ${rngOf(g).replace('Caps.', 'capítulos').replace('Cap.', 'capítulo')}</div><h2>${divName(g)}</h2>${g.call ? `<p>${esc(g.call)}</p>` : ''}</div>`;
+                    if (mode === 'single') return `<div class="${cls} pg-dark arc-one"><img src="${esc(p.src)}" alt=""><span class="arc-tag">Novo arco</span>${cap}</div>`;
+                    const sd = p.kind === 'arcL' ? 'left' : 'right';
+                    return `<div class="page ${sd} pg-arcsp pg-dark"><img src="${esc(p.src)}" alt="">${sd === 'left' ? cap : '<i class="arc-fade"></i><span class="arc-tag">Novo arco</span>'}</div>`;
+                }
+                case 'arcend': {
+                    const g = p.g, nx = BOOK.arcs[g.n];
+                    return `<div class="${cls}"><div class="ae"><div class="dv-k">Fim do arco ${g.n}</div><h2 class="ae-t">${divName(g)}</h2><div class="ch-orn">✦ ✦ ✦</div>
+                        <div class="ae-next"><b>No próximo arco</b><span>${nx ? divName(nx) : 'Em breve…'}</span>${nx && nx.call ? `<i>${esc(nx.call)}</i>` : ''}</div>
+                        ${g.note ? `<div class="ae-note"><b>Nota do autor</b>${esc(g.note)}</div>` : ''}</div>${foot}</div>`;
                 }
                 case 'fin':
                     return `<div class="${cls}"><div class="fin"><div class="fin-orn">❦</div><p class="fin-t">Continua…</p><a href="editor.html#livro">✒️ Escrever o próximo capítulo</a></div></div>`;
@@ -3032,6 +3207,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             $('goErr').hidden = true;
             const chNow = P[ci] && P[ci].ch;
             $('goChs').innerHTML = BOOK.chapters.map((c, k) => chapterIdx[k] === undefined ? '' :
+                (c.saga ? `<li class="go-g go-s">Saga ${roman(c.S.n)} · ${divName(c.S)}</li>` : '') + (c.arc ? `<li class="go-g">Arco ${c.A.n} · ${divName(c.A)}</li>` : '') +
                 `<li><button type="button" data-ch="${k}" ${k === chNow ? 'aria-current="true"' : ''}><span class="go-n">${roman(k + 1)}.</span><span class="go-t">${esc(c.title || 'Sem título')}</span><span class="go-p">pág. ${numOf(chapterIdx[k])}</span></button></li>`).join('')
                 || '<li class="toc-empty" style="color:var(--text-2)">Nenhum capítulo ainda.</li>';
             const mi = markIdx(), here = mi >= 0 && cur !== '' && mi === ci;
@@ -3188,13 +3364,14 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
 
         // ---------- abrir ----------
         async function loadBook(raw) {
-            BOOK = normalizeBook(raw);
+            BOOK = groupBook(normalizeBook(raw));
             PV_MISS.clear();
             await Promise.race([applyFont(BOOK.font), new Promise(r => setTimeout(r, 3500))]);
             const srcs = new Set();
             // na prévia o editor já manda o tamanho das imagens que abriu; as outras são baixadas (com uma segunda tentativa se a internet falhar)
             BOOK.chapters.forEach(c => c.blocks.forEach(b => { if (b.type !== 'image' || imgInfo.has(b.src)) return; if (b.w && b.h) imgInfo.set(b.src, { w: b.w, h: b.h }); else srcs.add(b.src); }));
             BOOK.chapters.forEach(c => { if (c.coverImg && !imgInfo.has(c.coverImg)) srcs.add(c.coverImg); });
+            BOOK.chapters.forEach(c => [c.saga, c.arc].forEach(d => { if (d && d.img && !imgInfo.has(d.img)) srcs.add(d.img); }));
             const moved = new Map();
             await Promise.all([...srcs].map(async s => {
                 let i = await loadImg(s);
@@ -3206,7 +3383,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
                 }
                 if (i) imgInfo.set(s, i);
             }));
-            if (moved.size) BOOK.chapters.forEach(c => { if (moved.has(c.coverImg)) c.coverImg = moved.get(c.coverImg); c.blocks.forEach(b => { if (b.type === 'image' && moved.has(b.src)) b.src = moved.get(b.src); }); });
+            if (moved.size) BOOK.chapters.forEach(c => { [c.saga, c.arc].forEach(d => { if (d && moved.has(d.img)) d.img = moved.get(d.img); }); if (moved.has(c.coverImg)) c.coverImg = moved.get(c.coverImg); c.blocks.forEach(b => { if (b.type === 'image' && moved.has(b.src)) b.src = moved.get(b.src); }); });
         }
         function firstShow(start) {
             mode = pickMode(stage.clientWidth, window.innerHeight - 200);
@@ -3234,7 +3411,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             const md = n => [...n.childNodes].map(x => x.nodeType === 3 ? x.textContent : x.tagName === 'STRONG' ? '**' + md(x) + '**' : x.tagName === 'EM' ? '*' + md(x) + '*' : md(x)).join('');
             const pushText = (b, text) => { const l = items[items.length - 1]; if (l && l.t === 'text' && l.b === b) l.text += '\n' + text; else items.push({ t: 'text', b, text }); };
             P.forEach(p => {
-                if (p.ch !== ci || p.kind === 'blank' || p.kind === 'spreadR') return;
+                if (p.ch !== ci || p.kind === 'blank' || p.kind === 'spreadR' || DIVK.has(p.kind)) return;
                 if (started) items.push({ t: 'break' });
                 started = true;
                 if (p.kind === 'text') {
