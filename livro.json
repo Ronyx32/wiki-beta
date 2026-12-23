@@ -7,6 +7,16 @@
   "chapters": [
     {
       "title": "O início",
+      "saga": {
+        "title": "Raízes de Um Herdeiro",
+        "img": "./images/livro-my0ikva3-1.jpg",
+        "quote": "Juventude"
+      },
+      "arc": {
+        "title": "Príncipe da floresta",
+        "img": "./images/livro-my0ikva3-2.jpg",
+        "call": "…🍃"
+      },
       "music": "https://youtu.be/y2ArPx4nyX0?is=qB4JmQylJr4PQKwv",
       "ambient": "misterio",
       "realm": "origem",
