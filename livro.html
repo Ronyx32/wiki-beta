@@ -1619,7 +1619,9 @@
         const MUS_VOL = { off: 0, baixa: 0.4, alta: 0.85 };
         // abafada: corta os agudos, como música tocando em outro cômodo (o YouTube não deixa filtrar, então lá só fica mais baixa)
         const muffled = () => opts.muffle !== '0';
-        const musVol = () => (MUS_VOL[opts.music] ?? MUS_VOL.baixa) * (narrando() ? 0.3 : 1);
+        // 🎧 com alguém narrando a música fica uns 20 dB abaixo da voz (no fone, menos que isso já disputa com a fala)
+        const MUS_NAR = { off: 0, baixa: 0.035, alta: 0.06 };
+        const musVol = () => { const v = narrando() ? MUS_NAR : MUS_VOL; return v[opts.music] ?? v.baixa; };
         const ytVolTarget = () => musVol() * (muffled() ? 0.6 : 1) * 100;
         const ytIdOf = u => { const m = String(u).match(/(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/); return m ? m[1] : ''; };
         function musicKey(s) {
@@ -1668,7 +1670,7 @@
             return decks[i];
         }
         function setMuffle(d, now) {
-            const t = actx.currentTime, on = muffled();
+            const t = actx.currentTime, on = muffled() || narrando();
             d.lp.frequency.setTargetAtTime(on ? 850 : 20000, t, now ? 0 : 0.4);
             d.shelf.gain.setTargetAtTime(on ? 3 : 0, t, now ? 0 : 0.4);
         }
@@ -1679,6 +1681,8 @@
             g.gain.linearRampToValueAtTime(v, t + s);
         }
         // YouTube: o vídeo aparece num cartãozinho, como o YouTube exige
+        // no iPhone e no iPad o YouTube ignora o volume pedido pelo site: lá a música pausa durante a narração e volta depois
+        let ytSurdo = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), ytProva = 0;
         let yt = null, ytReady = false, ytCur = '', ytVol = 0, ytFadeT = 0;
         function ytLoad(cb) {
             if (window.YT && window.YT.Player) return cb();
@@ -1698,7 +1702,13 @@
                 i++;
                 ytVol = from + (target - from) * (i / steps);
                 try { yt.setVolume(Math.round(ytVol)); } catch {}
-                if (i >= steps) { clearInterval(ytFadeT); done && done(); }
+                if (i >= steps) {
+                    clearInterval(ytFadeT);
+                    done && done();
+                    // confere se o volume pegou mesmo neste aparelho
+                    clearTimeout(ytProva);
+                    ytProva = setTimeout(() => { try { if (!ytSurdo && narrando() && yt.getPlayerState() === 1 && !yt.isMuted() && yt.getVolume() > ytVol + 5) { ytSurdo = true; ytSync(); } } catch {} }, 1500);
+                }
             }, 100);
         }
         function ytSync() {
@@ -1709,6 +1719,7 @@
                 ytFade(0, 1.5, () => { try { yt.pauseVideo(); } catch {} if (!musKey.startsWith('yt:')) $('musCard').hidden = true; });
                 return;
             }
+            if (ytSurdo && narrando()) { clearInterval(ytFadeT); ytVol = 0; try { yt.pauseVideo(); } catch {} $('musCard').hidden = true; return; }
             $('musCard').hidden = false;
             if (want !== ytCur) {
                 ytCur = want;
@@ -1717,7 +1728,7 @@
             } else {
                 try { if (yt.getPlayerState() !== 1) yt.playVideo(); } catch {}
             }
-            ytFade(vol, want === ytCur && ytVol > 0 ? 0.6 : 2.5);
+            ytFade(vol, want === ytCur && ytVol > 0 ? (vol > ytVol ? 1.8 : 0.5) : 2.5);
         }
         function ytStart(id) {
             $('musCard').hidden = false;
@@ -1843,7 +1854,7 @@
         document.addEventListener('visibilitychange', () => {
             if (!actx || !audioOk) return;
             if (document.hidden) actx.suspend(); else actx.resume();
-            if (yt && ytReady && musKey.startsWith('yt:')) { try { if (document.hidden) yt.pauseVideo(); else yt.playVideo(); } catch {} }
+            if (yt && ytReady && musKey.startsWith('yt:')) { try { if (document.hidden) yt.pauseVideo(); else ytSync(); } catch {} }
         });
 
 
