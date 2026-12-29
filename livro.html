@@ -1640,10 +1640,11 @@
         }
         // capa, sumário e fim tocam o tema do livro; um capítulo pode trocar ou silenciar
         function curMusic() {
-            if (!BOOK || opts.music === 'off' || (narrando() && !narMus())) return '';
+            if (!BOOK || opts.music === 'off') return '';
             const c = curChapter();
             const k = c && c.music ? c.music : BOOK.music;
-            return k === 'none' ? '' : k;
+            if (k === 'none' || (narrando() && (!narMus() || (ytSurdo && String(k).startsWith('yt:'))))) return '';
+            return k;
         }
         const decks = [];
         let deckOn = null, deckFlip = 0, musKey = '';
@@ -1683,7 +1684,7 @@
             g.gain.linearRampToValueAtTime(v, t + s);
         }
         // YouTube: o vídeo aparece num cartãozinho, como o YouTube exige
-        // no iPhone e no iPad o YouTube ignora o volume pedido pelo site: lá o botão do tocador só liga e desliga a música
+        // no iPhone e no iPad o YouTube ignora o volume pedido pelo site: lá a música toca nos respiros da narração (ver nar), nunca junto com a voz
         const ytSurdo = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
         let yt = null, ytReady = false, ytCur = '', ytVol = 0, ytFadeT = 0;
         function ytLoad(cb) {
@@ -1712,7 +1713,7 @@
             const want = musKey.startsWith('yt:') ? musKey.slice(3) : '';
             const vol = ytVolTarget();
             if (!want) {
-                ytFade(0, 1.5, () => { try { yt.pauseVideo(); } catch {} if (!musKey.startsWith('yt:')) $('musCard').hidden = true; });
+                ytFade(0, ytSurdo ? 0.1 : 1.5, () => { try { yt.pauseVideo(); } catch {} if (!musKey.startsWith('yt:')) $('musCard').hidden = true; });
                 return;
             }
             $('musCard').hidden = false;
@@ -1725,6 +1726,7 @@
             }
             ytFade(vol, want === ytCur && ytVol > 0 ? (vol > ytVol ? 1.8 : 0.5) : 2.5);
         }
+        const ytTocando = () => { try { return ytReady && !!musKey && yt.getPlayerState() === 1; } catch { return false; } };
         function ytStart(id) {
             $('musCard').hidden = false;
             $('musErr').hidden = true;
@@ -3525,6 +3527,49 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             const IC = { play: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>', pause: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>' };
             let lista = [], de = new Map(), livro = null, atual = null, falas = [], i = -1, segue = true, mapa = null, mapaP = null, virou = -1, puxando = false, salvo = 0;
             el.preload = 'metadata';
+            // 🎵 respiros (iPhone): a voz espera uns segundos e a música toca sozinha na abertura, nas trocas de cena e nas ilustrações
+            const RESP = { abre: 6, cena: 7, img: 5 }, CENA = /^(\*\s*){3,}$|^[~#=]{3,}$|^⸻$/;
+            let cortes = new Map(), resp = 0, falhou = 0, respT = 0, marcado = 0, feito = -1;
+            const comRespiro = () => { const c = atual && BOOK.chapters[capDe(atual)], k = c && c.music ? c.music : BOOK.music; return ytSurdo && opts.music !== 'off' && !!narMus() && falhou < 2 && String(k).startsWith('yt:'); };
+            function achaCortes() {
+                const c = BOOK.chapters[capDe(atual)], k = contaChave(), tipo = new Map(), fim = atual.d - 60;
+                let vem = '', ult = 0;
+                cortes = new Map();
+                if (!c) return;
+                c.blocks.forEach(b => {
+                    if (b.type !== 'text') { if (b.type === 'image') vem = vem || 'img'; return; }
+                    b.text.split(/\n+/).map(s => s.trim()).filter(Boolean).forEach(s => { const x = k(s); if (CENA.test(s)) { vem = 'cena'; return; } if (vem) tipo.set(x, vem); vem = ''; });
+                });
+                // troca de cena sempre; ilustração só se faz mais de 3 minutos e meio do último respiro
+                falas.forEach((f, n) => { const t = tipo.get(f[1]); if (t && f[0] > 60 && f[0] < fim && f[0] - ult > (t === 'cena' ? 45 : 210)) { cortes.set(n, t); ult = f[0]; } });
+            }
+            function respira(tipo) {
+                clearInterval(respT);
+                resp = 1; el.pause();
+                $('narQuem').textContent = '🎵 Música';
+                estado();
+                const ini = Date.now();
+                let des = 0;
+                respT = setInterval(() => {
+                    if (!des && ytTocando()) { des = Date.now(); falhou = 0; }
+                    // a música sai meio segundo antes de a voz voltar
+                    if (des && Date.now() - des > RESP[tipo] * 1000 - 500) try { yt.pauseVideo(); } catch {}
+                    // se a música não começou em 4 segundos, segue a leitura sem deixar silêncio
+                    if (document.hidden || (des ? Date.now() - des > RESP[tipo] * 1000 : Date.now() - ini > 4000)) { if (!des && !document.hidden) falhou++; volta(); }
+                }, 200);
+            }
+            const larga = () => { clearInterval(respT); clearTimeout(marcado); marcado = 0; resp = 0; };
+            function volta() { if (!resp) return; larga(); i = -1; el.play().catch(() => { estado(); showTip('🎧 Toque no play pra continuar a narração'); }); anda(); }
+            // marca a pausa para o silêncio logo antes da próxima fala
+            function vigia() {
+                const n = i + 1;
+                if (marcado || resp || el.paused || feito === n || !cortes.has(n) || document.hidden || !comRespiro()) return;
+                const falta = (falas[n][0] - 0.2 - el.currentTime) / el.playbackRate;
+                if (falta > 0.7 || falta < -0.1) return;
+                marcado = setTimeout(() => { marcado = 0; if (el.paused || Math.abs(el.currentTime - falas[n][0]) > 0.8) return; feito = n; respira(cortes.get(n)); }, Math.max(0, falta * 1000));
+            }
+            document.addEventListener('visibilitychange', () => { if (document.hidden) volta(); });
+            const tocando = () => !el.paused || !!resp;
             const mm = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
             const guarda = () => { if (atual && el.currentTime > 3) opts.nar = { f: atual.f, t: Math.round(el.currentTime), v: el.playbackRate }; if (!PREVIEW) try { localStorage.setItem(OPT_KEY, JSON.stringify(opts)); } catch {} };
             // qual gravação é de qual capítulo do livro aberto agora
@@ -3582,7 +3627,8 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
                 let n = Math.max(0, i);
                 if (!falas[n] || falas[n][0] > t) n = 0;
                 while (falas[n + 1] && falas[n + 1][0] <= t) n++;
-                if (n !== i) { i = n; $('narQuem').textContent = falas[i] ? falas[i][2] : 'Narrador'; }
+                if (n !== i) { i = n; if (!resp) $('narQuem').textContent = falas[i] ? falas[i][2] : 'Narrador'; }
+                vigia();
                 pinta(); acompanha();
                 if (!puxando) $('narBarra').value = el.duration ? Math.round(el.currentTime / el.duration * 1000) : 0;
                 $('narT').textContent = mm(el.currentTime);
@@ -3591,17 +3637,19 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             function mostra(on) { if ($('nar').hidden === !on) return; $('nar').hidden = !on; musica(); fit(); setTimeout(fit, 60); }
             // 🎵 altura da música durante a narração
             function musica() {
-                const n = opts.music === 'off' ? 0 : narMus(), t = ytSurdo && n ? 'Ligada' : MUS_NAR[n][0];
+                const n = opts.music === 'off' ? 0 : narMus(), t = ytSurdo && n ? 'Nas pausas' : MUS_NAR[n][0];
                 $('narMus').textContent = '🎵 ' + t;
-                $('narMus').setAttribute('aria-label', 'Música junto com a narração: ' + t.toLowerCase() + '. Toque para mudar');
+                $('narMus').setAttribute('aria-label', (ytSurdo && n ? 'Música nas pausas da narração' : 'Música junto com a narração: ' + t.toLowerCase()) + '. Toque para mudar');
             }
             $('narMus').addEventListener('click', () => {
                 const n = opts.music === 'off' ? 0 : narMus();
                 if (opts.music === 'off') { opts.music = 'baixa'; syncOpts(); }
                 opts.narMus = ytSurdo ? (n ? 0 : 1) : (n + 1) % MUS_NAR.length;
                 guarda(); musica(); updateUI();
+                falhou = 0;
+                if (ytSurdo) { if (resp && n) volta(); showTip(n ? '🎵 Narração sem música' : '🎵 A música toca nas pausas da narração'); }
             });
-            const estado = () => { const p = !el.paused; $('narPlay').innerHTML = p ? IC.pause : IC.play; $('narPlay').setAttribute('aria-label', p ? 'Pausar a narração' : 'Continuar a narração'); setAmbient(); setMusic(); botao(); };
+            const estado = () => { const p = tocando(); $('narPlay').innerHTML = p ? IC.pause : IC.play; $('narPlay').setAttribute('aria-label', p ? 'Pausar a narração' : 'Continuar a narração'); setAmbient(); setMusic(); botao(); };
             // os tempos vêm assim que o capítulo aparece: no iPhone o som só toca se começar na hora do toque
             const tempos = n => n.vem = n.vem || fetch(DIR + n.f + '.json?v=' + n.v).then(r => r.ok ? r.json() : null).then(d => { if (d) n.dados = d; else n.vem = null; return d; }).catch(() => { n.vem = null; return null; });
             async function abre(n, em) {
@@ -3609,19 +3657,22 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
                 if (novo) {
                     const d = n.dados || await tempos(n);
                     if (!d) { showTip('🎧 Não deu pra carregar a narração. Tente de novo.'); return; }
-                    atual = n; falas = d.t; i = -1; mapaP = null;
+                    atual = n; falas = d.t; i = -1; mapaP = null; feito = -1; achaCortes();
                     el.src = DIR + n.f + '.mp3?v=' + n.v;
                     el.playbackRate = el.defaultPlaybackRate = VEL.includes(opts.nar && opts.nar.v) ? opts.nar.v : 1;
                     $('narVel').textContent = String(el.playbackRate).replace('.', ',') + '×';
                     $('narD').textContent = mm(n.d);
                     if ('mediaSession' in navigator) try { navigator.mediaSession.metadata = new MediaMetadata({ title: BOOK.chapters[capDe(n)].title, artist: BOOK.title, artwork: BOOK.cover ? [{ src: new URL(BOOK.cover, location.href).href }] : [] }); } catch {}
                 }
+                larga();
                 segue = true; mostra(true);
                 const vai = typeof em === 'function' ? em() : em;
                 if (vai !== undefined) {
                     el.currentTime = vai; i = -1;
                     if (el.readyState < 1) el.addEventListener('loadedmetadata', () => { if (Math.abs(el.currentTime - vai) > 1) el.currentTime = vai; }, { once: true });
                 }
+                // o play no toque libera o som no iPhone; depois a música abre o capítulo sozinha
+                if (!(el.currentTime > 1 || vai > 1) && comRespiro() && !document.hidden) { el.play().catch(() => {}); anda(); respira('abre'); return; }
                 try { await el.play(); } catch (e) { if (e && e.name !== 'AbortError') showTip('🎧 Toque no play pra começar a narração'); }
                 anda();
             }
@@ -3641,12 +3692,12 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
                 const ci = capAberto(), b = $('narBtn'), aqui = atual && ci >= 0 && casa().get(ci) === atual && !$('nar').hidden;
                 b.hidden = PREVIEW || ci < 0;
                 if (!b.hidden) tempos(casa().get(ci));
-                b.setAttribute('aria-pressed', aqui && !el.paused ? 'true' : 'false');
-                b.setAttribute('aria-label', aqui && !el.paused ? 'Pausar a narração' : 'Ouvir este capítulo');
+                b.setAttribute('aria-pressed', aqui && tocando() ? 'true' : 'false');
+                b.setAttribute('aria-label', aqui && tocando() ? 'Pausar a narração' : 'Ouvir este capítulo');
             }
-            const alterna = () => { if (el.paused) el.play().catch(() => {}); else el.pause(); };
-            function fecha() { guarda(); el.pause(); mostra(false); pinta(); botao(); }
-            const pula = s => { el.currentTime = Math.max(0, Math.min((el.duration || 1e9) - 0.2, el.currentTime + s)); segue = true; anda(); };
+            const alterna = () => { if (resp) { larga(); i = -1; anda(); estado(); return; } if (el.paused) el.play().catch(() => {}); else el.pause(); };
+            function fecha() { larga(); guarda(); el.pause(); mostra(false); pinta(); botao(); }
+            const pula = s => { if (resp && s > 0) { volta(); return; } feito = -1; el.currentTime = Math.max(0, Math.min((el.duration || 1e9) - 0.2, el.currentTime + s)); segue = true; anda(); };
             $('narBtn').addEventListener('click', () => {
                 const ci = capAberto();
                 if (ci < 0) return;
@@ -3663,8 +3714,9 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             $('narVolta').addEventListener('click', () => { segue = true; acompanha(); });
             $('narVel').addEventListener('click', () => { const v = VEL[(VEL.indexOf(el.playbackRate) + 1) % VEL.length]; el.playbackRate = el.defaultPlaybackRate = v; $('narVel').textContent = String(v).replace('.', ',') + '×'; guarda(); });
             $('narBarra').addEventListener('input', () => { puxando = true; $('narT').textContent = mm($('narBarra').value / 1000 * (el.duration || 0)); });
-            $('narBarra').addEventListener('change', () => { puxando = false; if (el.duration) { el.currentTime = $('narBarra').value / 1000 * el.duration; segue = true; anda(); } });
+            $('narBarra').addEventListener('change', () => { puxando = false; if (el.duration) { feito = -1; el.currentTime = $('narBarra').value / 1000 * el.duration; segue = true; if (resp) volta(); else anda(); } });
             el.addEventListener('timeupdate', anda);
+            el.addEventListener('play', () => { if (resp && !el.paused) larga(); }); // play pela tela bloqueada no meio de um respiro
             ['play', 'pause'].forEach(e => el.addEventListener(e, estado));
             el.addEventListener('pause', guarda);
             el.addEventListener('error', () => { if (atual) showTip('🎧 O áudio não carregou. Confira a internet e tente de novo.'); });
@@ -3674,7 +3726,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             return {
                 fala: () => !el.paused,
                 // chamado a cada página mostrada: se foi o leitor que virou, a narração não puxa de volta
-                pagina() { musica(); if (atual && !$('nar').hidden && !el.paused) { const a = alvo(); if (a >= 0 && !visiveis().includes(a) && !visiveis().includes(virou)) { segue = false; $('narVolta').hidden = false; } } botao(); pinta(); }
+                pagina() { musica(); if (atual && !$('nar').hidden && tocando()) { const a = alvo(); if (a >= 0 && !visiveis().includes(a) && !visiveis().includes(virou)) { segue = false; $('narVolta').hidden = false; } } botao(); pinta(); }
             };
         })();
 
