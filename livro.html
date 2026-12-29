@@ -1623,9 +1623,16 @@
         // 🎧 música junto com a narração: quem ouve escolhe a altura no botão 🎵 do tocador
         const MUS_NAR = [['Sem', 0], ['Baixa', 0.08], ['Média', 0.14], ['Alta', 0.24]];
         const narMus = () => MUS_NAR[opts.narMus] ? opts.narMus : 1;
-        // no iPhone o volume não muda, então as escolhas são: junto com a voz, só nas pausas ou sem
-        const IOS_MUS = [['Junto', 'A música toca junto com a narração'], ['Nas pausas', 'A música toca só nas pausas da narração'], ['Sem', 'Narração sem música']];
-        const iosMus = () => IOS_MUS[opts.narIos] ? opts.narIos : 0;
+        // no iPhone o volume não muda, então durante a narração toca a mesma música numa gravação mais calma e baixa do próprio YouTube
+        // (vídeo do capítulo → vídeo calmo, medidos em LUFS: a voz fica em -11, os calmos entre -10 e -25)
+        const YT_CALMA = {
+            'WLdVVDW_-ag': 'MCefT8ML3NM', '1z8zZBBkIRw': 'GcODe-6o-0I', Ck3BkAMmsUM: 'XCd0UrutDX4', Zshc1EZlG1Y: 'nVoFDfIV91M',
+            HYmn5BQIxdQ: 'F-0bnFYEtiY', '0g1mX-izaq0': 'hPq-AVwS2T4', Rjula7wnf90: 'M52EDsGeiNk', qo1DT0BFLe4: 'BLGr4ur-k00',
+            '0mmyZ4Y6NkM': 'l3OOu7hxp64', 'w5fSuEdhU-0': 'dV3uc0WYU-I', zuVTn7TgysY: 'E8APv2PHsMs', udOc9hkkvf8: 'oCK0vVo6148'
+        };
+        const ouvindo = () => { try { return nar.aberta(); } catch { return false; } };
+        const IOS_MUS = [['Calma', 'Junto com a voz, na versão calma da música'], ['Original', 'Junto com a voz, na versão original (mais alta)'], ['Nas pausas', 'A música toca só nas pausas da narração'], ['Sem', 'Narração sem música']];
+        const iosMus = () => IOS_MUS[opts.narSom] ? opts.narSom : 0;
         const musVol = () => narrando() ? MUS_NAR[narMus()][1] : (MUS_VOL[opts.music] ?? MUS_VOL.baixa);
         const ytVolTarget = () => musVol() * (muffled() && !narrando() ? 0.6 : 1) * 100;
         const ytIdOf = u => { const m = String(u).match(/(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/); return m ? m[1] : ''; };
@@ -1646,8 +1653,9 @@
             if (!BOOK || opts.music === 'off') return '';
             const c = curChapter();
             const k = c && c.music ? c.music : BOOK.music;
-            if (k === 'none' || (narrando() && (ytSurdo ? iosMus() === 2 || (iosMus() === 1 && String(k).startsWith('yt:')) : !narMus()))) return '';
-            return k;
+            if (k === 'none' || (narrando() && (ytSurdo ? iosMus() === 3 || (iosMus() === 2 && String(k).startsWith('yt:')) : !narMus()))) return '';
+            const calma = ytSurdo && iosMus() === 0 && ouvindo() && YT_CALMA[String(k).slice(3)];
+            return calma ? 'yt:' + calma : k;
         }
         const decks = [];
         let deckOn = null, deckFlip = 0, musKey = '';
@@ -1687,7 +1695,7 @@
             g.gain.linearRampToValueAtTime(v, t + s);
         }
         // YouTube: o vídeo aparece num cartãozinho, como o YouTube exige
-        // no iPhone e no iPad o YouTube ignora o volume pedido pelo site: lá o botão do tocador escolhe entre junto com a voz, só nos respiros (ver nar) ou sem
+        // no iPhone e no iPad o YouTube ignora o volume pedido pelo site: lá o botão do tocador escolhe entre a versão calma, a original, só nos respiros (ver nar) ou sem
         const ytSurdo = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
         let yt = null, ytReady = false, ytCur = '', ytVol = 0, ytFadeT = 0;
         function ytLoad(cb) {
@@ -1743,7 +1751,12 @@
                     events: {
                         onReady: () => { ytReady = true; ytVol = 0; try { yt.setVolume(0); yt.playVideo(); } catch {} ytSync(); },
                         onStateChange: e => { if (e.data === 0) { try { yt.seekTo(0); yt.playVideo(); } catch {} } },
-                        onError: () => { $('musErr').hidden = false; }
+                        onError: () => {
+                            // versão calma saiu do ar: volta para a original
+                            const c = Object.keys(YT_CALMA).find(q => YT_CALMA[q] === ytCur);
+                            if (c && ouvindo() && ytSurdo) { delete YT_CALMA[c]; setMusic(); return; }
+                            $('musErr').hidden = false;
+                        }
                     }
                 });
             });
@@ -3533,7 +3546,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             // 🎵 respiros (iPhone): a voz espera uns segundos e a música toca sozinha na abertura, nas trocas de cena e nas ilustrações
             const RESP = { abre: 6, cena: 7, img: 5 }, CENA = /^(\*\s*){3,}$|^[~#=]{3,}$|^⸻$/;
             let cortes = new Map(), resp = 0, falhou = 0, respT = 0, marcado = 0, feito = -1;
-            const comRespiro = () => { const c = atual && BOOK.chapters[capDe(atual)], k = c && c.music ? c.music : BOOK.music; return ytSurdo && opts.music !== 'off' && iosMus() === 1 && falhou < 2 && String(k).startsWith('yt:'); };
+            const comRespiro = () => { const c = atual && BOOK.chapters[capDe(atual)], k = c && c.music ? c.music : BOOK.music; return ytSurdo && opts.music !== 'off' && iosMus() === 2 && falhou < 2 && String(k).startsWith('yt:'); };
             function achaCortes() {
                 const c = BOOK.chapters[capDe(atual)], k = contaChave(), tipo = new Map(), fim = atual.d - 60;
                 let vem = '', ult = 0;
@@ -3640,14 +3653,14 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             function mostra(on) { if ($('nar').hidden === !on) return; $('nar').hidden = !on; musica(); fit(); setTimeout(fit, 60); }
             // 🎵 altura da música durante a narração
             function musica() {
-                const off = opts.music === 'off', t = ytSurdo ? IOS_MUS[off ? 2 : iosMus()][0] : MUS_NAR[off ? 0 : narMus()][0];
+                const off = opts.music === 'off', t = ytSurdo ? IOS_MUS[off ? 3 : iosMus()][0] : MUS_NAR[off ? 0 : narMus()][0];
                 $('narMus').textContent = '🎵 ' + t;
-                $('narMus').setAttribute('aria-label', (ytSurdo ? IOS_MUS[off ? 2 : iosMus()][1] : 'Música junto com a narração: ' + t.toLowerCase()) + '. Toque para mudar');
+                $('narMus').setAttribute('aria-label', (ytSurdo ? IOS_MUS[off ? 3 : iosMus()][1] : 'Música junto com a narração: ' + t.toLowerCase()) + '. Toque para mudar');
             }
             $('narMus').addEventListener('click', () => {
                 const off = opts.music === 'off', n = off ? 0 : narMus();
                 if (off) { opts.music = 'baixa'; syncOpts(); }
-                if (ytSurdo) opts.narIos = off ? 0 : (iosMus() + 1) % 3;
+                if (ytSurdo) opts.narSom = off ? 0 : (iosMus() + 1) % 4;
                 else opts.narMus = (n + 1) % MUS_NAR.length;
                 guarda(); musica(); updateUI();
                 falhou = 0;
@@ -3700,7 +3713,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
                 b.setAttribute('aria-label', aqui && tocando() ? 'Pausar a narração' : 'Ouvir este capítulo');
             }
             const alterna = () => { if (resp) { larga(); i = -1; anda(); estado(); return; } if (el.paused) el.play().catch(() => {}); else el.pause(); };
-            function fecha() { larga(); guarda(); el.pause(); mostra(false); pinta(); botao(); }
+            function fecha() { larga(); guarda(); el.pause(); mostra(false); pinta(); botao(); setMusic(); }
             const pula = s => { if (resp && s > 0) { volta(); return; } feito = -1; el.currentTime = Math.max(0, Math.min((el.duration || 1e9) - 0.2, el.currentTime + s)); segue = true; anda(); };
             $('narBtn').addEventListener('click', () => {
                 const ci = capAberto();
@@ -3729,6 +3742,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             if (!PREVIEW) fetch(DIR + 'indice.json?t=' + Date.now()).then(r => r.ok ? r.json() : []).then(l => { lista = Array.isArray(l) ? l : []; livro = null; if (P.length) botao(); }).catch(() => {});
             return {
                 fala: () => !el.paused,
+                aberta: () => !!atual && !$('nar').hidden,
                 // chamado a cada página mostrada: se foi o leitor que virou, a narração não puxa de volta
                 pagina() { musica(); if (atual && !$('nar').hidden && tocando()) { const a = alvo(); if (a >= 0 && !visiveis().includes(a) && !visiveis().includes(virou)) { segue = false; $('narVolta').hidden = false; } } botao(); pinta(); }
             };
