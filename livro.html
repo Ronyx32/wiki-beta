@@ -262,6 +262,28 @@
         .mus-player iframe { display: block; width: 200px; height: 113px; border: 0; border-radius: 8px; }
         .mus-err { margin: 6px 0 0; color: #f3b9a8; line-height: 1.35; }
         @media (min-width: 1100px) { .mus-card { position: fixed; left: 18px; bottom: 18px; margin: 0; z-index: 30; } }
+        /* 🎧 narração: tocador embaixo dos botões e a fala acesa na página */
+        .nar { width: min(560px, 94%); margin-top: 14px; padding: 10px 12px; border-radius: 18px; background: rgba(12, 15, 36, 0.9); border: 1px solid rgba(220, 180, 100, 0.45); color: #f4ead2; display: grid; grid-template-columns: auto auto auto 1fr auto auto; align-items: center; gap: 6px 8px; }
+        .nar[hidden], #narBtn[hidden] { display: none; }
+        .nar button { min-width: 44px; height: 44px; padding: 0 8px; border: 0; border-radius: 999px; background: transparent; color: inherit; font: 600 0.85rem var(--font-display); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+        .nar button:hover { background: rgba(255, 255, 255, 0.1); }
+        .nar button:focus-visible { outline: 2px solid #f3d58a; outline-offset: 2px; }
+        .nar #narPlay { background: linear-gradient(180deg, #f3d58a, #c9963f); color: #1b1206; }
+        .nar-quem { min-width: 0; padding: 0 4px; font-size: 0.88rem; line-height: 1.25; }
+        .nar-quem b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .nar-quem small { color: #c9c0dc; font-size: 0.75rem; }
+        .nar-fim { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; font-size: 0.76rem; font-variant-numeric: tabular-nums; color: #c9c0dc; }
+        .nar-fim input { flex: 1; min-width: 0; height: 24px; margin: 0; accent-color: #f0cd7c; cursor: pointer; }
+        .nar #narVolta { grid-column: 1 / -1; height: 38px; background: rgba(243, 213, 138, 0.16); }
+        .nar #narVolta[hidden] { display: none; }
+        .pg-body p.falando { background: color-mix(in srgb, #e9b44c 34%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, #e9b44c 34%, transparent); border-radius: 3px; }
+        body.reading.short .nar { position: fixed; top: 8px; left: 50%; translate: -50% 0; margin: 0; z-index: 51; }
+        @media (max-width: 560px) { .nar { width: 100%; max-width: 440px; gap: 4px; padding: 8px 10px; } .nar button { min-width: 42px; padding: 0 4px; } }
+        @media (min-width: 700px) {
+            .nar { width: min(760px, 94%); padding: 6px 10px; grid-template-columns: auto auto auto 130px 1fr auto auto; }
+            .nar .nar-fim { grid-column: 5; grid-row: 1; }
+            .nar #narVel { grid-column: 6; } .nar #narFecha { grid-column: 7; }
+        }
         .bk-hint { margin-top: 10px; font-size: 0.82rem; color: var(--text-3); text-align: center; transition: opacity 0.6s; }
         .book-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-2); font: 600 1rem var(--font-display); }
         .measure { position: absolute; left: -9999px; top: 0; width: 400px; height: 600px; visibility: hidden; pointer-events: none; }
@@ -490,6 +512,17 @@
         .bk-fine .pg-body { font-kerning: normal; font-variant-ligatures: common-ligatures discretionary-ligatures historical-ligatures; font-variant-numeric: oldstyle-nums proportional-nums; text-rendering: optimizeLegibility; }
         .bk-fine .pg-body p.dc::first-line { font-variant-caps: small-caps; letter-spacing: 0.04em; }
         .bk-fine .ch-orn { letter-spacing: 0.7em; }
+        /* 🎧 com o botão Ouvir são sete botões: no celular ficam mais justos para caber numa linha */
+        @media (max-width: 560px) {
+            .book-bar:has(#narBtn:not([hidden])) { gap: 4px; }
+            .book-bar:has(#narBtn:not([hidden])) .bk-btn { min-width: 0; flex: 1 1 40px; padding: 0; }
+            .book-bar:has(#narBtn:not([hidden])) .bk-arrow { flex-basis: 48px; padding: 0 0 4px; }
+            .book-main:has(#nar:not([hidden])) .bk-hint { display: none; }
+            .book-main:has(#nar:not([hidden])) .book-bar { margin-top: 10px; }
+        }
+        body.reading.short #narBtn .bk-wide-text { display: none; }
+        body.reading.short .nar { transition: opacity 0.5s; }
+        body.reading.short.idle .nar { opacity: 0; pointer-events: none; }
 </style>
 </head>
 <body class="livro">
@@ -514,6 +547,7 @@
             <button type="button" class="bk-btn bk-arrow" id="prevBtn" aria-label="Página anterior">‹</button>
             <button type="button" class="bk-btn" id="tocBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="goPanel" aria-label="Ir para: sumário, capítulos e páginas"><span aria-hidden="true">☰</span><span class="bk-wide-text">&nbsp;Sumário</span></button>
             <button type="button" class="bk-info" id="pageInfo" aria-live="polite" aria-haspopup="dialog" aria-expanded="false" aria-controls="goPanel" title="Escolher página ou capítulo"></button>
+            <button type="button" class="bk-btn" id="narBtn" hidden aria-pressed="false" aria-label="Ouvir este capítulo"><span aria-hidden="true">🎧</span><span class="bk-wide-text">&nbsp;Ouvir</span></button>
             <button type="button" class="bk-btn" id="optsBtn" aria-expanded="false" aria-controls="opts" aria-label="Opções da virada de página">⚙️</button>
             <button type="button" class="bk-btn" id="fsBtn" aria-pressed="false" aria-label="Ler em tela cheia" title="Ler em tela cheia (F)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="fs-in" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="fs-out" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
             <a class="bk-btn" href="editor.html#livro" title="Escrever no livro" aria-label="Escrever no livro">✒️</a>
@@ -598,8 +632,19 @@
                     <button type="button" data-v="1">🔊 Ligado</button>
                     <button type="button" data-v="0">🔇 Desligado</button>
                 </div>
+                <p style="margin:14px 0 0;font-size:.74rem;line-height:1.4;color:var(--text-3)">🎧 Narração com vozes geradas por IA: Supertonic, Kokoro e Pocket TTS (Kyutai, CC BY 4.0).</p>
             </div>
         </div>
+        <section class="nar" id="nar" hidden aria-label="Narração">
+            <button type="button" id="narMenos" aria-label="Voltar 15 segundos">−15</button>
+            <button type="button" id="narPlay" aria-label="Pausar a narração"></button>
+            <button type="button" id="narMais" aria-label="Avançar 15 segundos">+15</button>
+            <div class="nar-quem"><b id="narQuem">Narrador</b><small>Voz gerada por IA</small></div>
+            <button type="button" id="narVel" aria-label="Velocidade da narração">1×</button>
+            <button type="button" id="narFecha" aria-label="Fechar a narração">✕</button>
+            <div class="nar-fim"><span id="narT">0:00</span><input type="range" id="narBarra" min="0" max="1000" value="0" aria-label="Posição na narração"><span id="narD">0:00</span></div>
+            <button type="button" id="narVolta" hidden>Voltar pra página da narração</button>
+        </section>
         <div class="bk-progress" aria-hidden="true"><i id="progress"></i></div>
         <p class="bk-hint" id="hint">Puxe o canto da folha, toque nas laterais ou use as setas</p>
         <aside class="mus-card" id="musCard" hidden aria-label="Música tema">
@@ -1570,10 +1615,11 @@
             }
         };
         // ---------- música tema (MP3 do próprio site ou vídeo do YouTube) ----------
+        const narrando = () => { try { return nar.fala(); } catch { return false; } }; // música e ambiente ficam baixinhos enquanto alguém fala
         const MUS_VOL = { off: 0, baixa: 0.4, alta: 0.85 };
         // abafada: corta os agudos, como música tocando em outro cômodo (o YouTube não deixa filtrar, então lá só fica mais baixa)
         const muffled = () => opts.muffle !== '0';
-        const musVol = () => (MUS_VOL[opts.music] ?? MUS_VOL.baixa);
+        const musVol = () => (MUS_VOL[opts.music] ?? MUS_VOL.baixa) * (narrando() ? 0.3 : 1);
         const ytVolTarget = () => musVol() * (muffled() ? 0.6 : 1) * 100;
         const ytIdOf = u => { const m = String(u).match(/(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/); return m ? m[1] : ''; };
         function musicKey(s) {
@@ -1759,7 +1805,7 @@
             if (!audioOk || !actx) return;
             // dois sons juntos: cada um um pouco mais baixo, para a soma não ficar alta demais
             // 🎵 com a música tema tocando, o ambiente fica bem mais baixo, só de fundo
-            const mix = (want[1] ? 0.75 : 1) * (curMusic() ? AMB_DUCK : 1);
+            const mix = (want[1] ? 0.75 : 1) * (curMusic() ? AMB_DUCK : 1) * (narrando() ? 0.45 : 1);
             for (let i = 0; i < 2; i++) {
                 const w = want[i], vol = (AMB_VOL[opts.amb] ?? AMB_VOL.baixo) * (AMB_LEVEL[w] || 1) * mix, j = 1 - i;
                 // o som só trocou de lugar (era o misturado e virou o principal): continua tocando sem recomeçar
@@ -1892,6 +1938,11 @@
             return s;
         }
 
+        // 🎧 chave de cada parágrafo, tirada do texto: liga a narração gravada ao parágrafo na página
+        const chaveTxt = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); };
+        const contaChave = () => { const n = {}; return s => { const h = chaveTxt(s); n[h] = (n[h] || 0) + 1; return h + ':' + n[h]; }; };
+        const chavesDe = c => { const k = contaChave(); return c.blocks.filter(b => b.type === 'text').flatMap(b => b.text.split(/\n+/).map(s => s.trim()).filter(Boolean).map(k)); };
+
         // **negrito** e *itálico*, quebrável palavra por palavra
         function unitsOf(text) {
             const units = [];
@@ -1981,7 +2032,8 @@
             const endPages = (ch, ci) => { if (ch.arcEnd) out.push({ kind: 'arcend', ch: ci, g: ch.A }); };
             chs.forEach((ch, ci) => {
                 if (ch.manual) { manualChapter(ch, ci); endPages(ch, ci); return; }
-                let opening = true, count = 0, first = true, curB = -1;
+                let opening = true, count = 0, first = true, curB = -1, curK = '';
+                const chave = contaChave();
                 const reset = () => { mp.innerHTML = opening ? openingHTML(ch, ci) : ''; count = 0; };
                 const flush = () => { out.push({ kind: 'text', ch: ci, opening, html: mp.innerHTML }); opening = false; reset(); };
                 { const d = divPages(ch, ci), cv = chCover(ch, ci); chStart[ci] = d ?? cv ?? out.length; }
@@ -1992,6 +2044,7 @@
                         const p = document.createElement('p');
                         if (c) p.className = c;
                         p.dataset.b = curB;
+                        p.dataset.k = curK;
                         p.innerHTML = renderUnits(rest);
                         mp.appendChild(p);
                         if (fits()) { count++; return; }
@@ -2071,6 +2124,7 @@
                     }
                     const paras = bl.text.split(/\n+/).map(s => s.trim()).filter(Boolean);
                     for (const para of paras) {
+                        curK = chave(para);
                         const fx = sfxOf(para);
                         if (fx !== null) { if (fx) { const m = document.createElement('i'); m.className = 'sfx'; m.dataset.sfx = fx; m.hidden = true; mp.appendChild(m); } continue; }
                         const am = ambOf(para);
@@ -2102,6 +2156,7 @@
                 ch.blocks.forEach(bl => { if (bl.type === 'break') segs.push([]); else segs[segs.length - 1].push(bl); });
                 while (segs.length > 1 && !segs[segs.length - 1].length) segs.pop();
                 let opening = true;
+                const chave = contaChave();
                 const FULL = ['bleed', 'page', 'spread', 'duo'];
                 segs.forEach((seg, si) => {
                     let inline = [], made = 0;
@@ -2124,12 +2179,14 @@
                                 continue;
                             }
                             for (const para of bl.text.split(/\n+/).map(s => s.trim()).filter(Boolean)) {
+                                const ck = chave(para);
                                 const fx = sfxOf(para);
                                 if (fx !== null) { if (fx) { const m = document.createElement('i'); m.className = 'sfx'; m.dataset.sfx = fx; m.hidden = true; mp.appendChild(m); } continue; }
                                 const am = ambOf(para);
                                 if (am !== null) { if (am) { const m = document.createElement('i'); m.className = 'ambm'; m.dataset.amb = am; m.hidden = true; mp.appendChild(m); } continue; }
                                 const p = document.createElement('p');
                                 p.dataset.b = bl.oi;
+                                p.dataset.k = ck;
                                 if (/^(\*\s*){3,}$|^[~#=]{3,}$/.test(para)) { p.className = 'scene'; p.textContent = '❦'; mp.appendChild(p); continue; }
                                 if (first) { p.className = /^[\p{L}\p{N}]/u.test(para.replace(/^\*+/, '')) ? 'dc' : 'noind'; first = false; }
                                 p.innerHTML = renderUnits(unitsOf(para));
@@ -2718,6 +2775,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             setAmbient();
             setMusic();
             pageSfx();
+            nar.pagina();
             $('progress').style.width = (max ? pos / max * 100 : 0) + '%';
             try { history.replaceState(null, '', '#p/' + idxOfPos()); } catch {}
         }
@@ -2808,10 +2866,11 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             const short = reading && Math.min(window.innerHeight, window.visualViewport ? window.visualViewport.height : 1e9) < 600;
             document.body.classList.toggle('short', short);
             const used = PREVIEW ? $('bar').offsetHeight + 24 : reading ? (short ? 14 : $('bar').offsetHeight + 40) : $('siteNav').offsetHeight + $('bar').offsetHeight + 74 + fixedNav;
+            const narH = $('nar').hidden || short ? 0 : $('nar').offsetHeight + (window.innerWidth <= 560 && !reading ? -34 : 14);
             const vh = reading && window.visualViewport ? Math.min(window.innerHeight, Math.round(window.visualViewport.height)) : window.innerHeight;
-            const availH = Math.max(reading || PREVIEW ? 150 : 340, vh - used); // na tela cheia o livro encolhe para a barra nunca sair da tela (celular deitado)
+            const availH = Math.max(reading || PREVIEW ? 150 : 340, vh - used - narH); // na tela cheia o livro encolhe para a barra nunca sair da tela (celular deitado)
             const Z = zoomOf();
-            let newMode = pickMode(availW / Z, availH / Z);
+            let newMode = pickMode(availW / Z, (availH + narH) / Z);
             // se as duas páginas grandes não cabem lado a lado, mostra uma de cada vez (fica maior sem rolar para o lado)
             if (newMode === 'spread' && Z > 1 && PW * 2 * Math.min(availW / (PW * 2), availH / PH, 1.55) * Z > availW + 1) newMode = 'single';
             if (newMode !== mode && !busy) {
@@ -3451,6 +3510,155 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
         document.addEventListener('click', () => { if (!$('opts').hidden) toggleOpts(false); });
         document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('opts').hidden) { toggleOpts(false); $('optsBtn').focus(); } });
         syncOpts();
+
+        // ---------- 🎧 narração: áudio gravado por capítulo, em audio/narrador/ ----------
+        // indice.json diz quais capítulos têm narração e reconhece cada um pelas primeiras falas (não pela ordem nem pelo título).
+        // cap.json guarda a hora em que começa cada parágrafo; a chave do parágrafo sai do próprio texto, igual à de data-k.
+        const nar = (() => {
+            const DIR = './audio/narrador/', el = new Audio(), VEL = [1, 1.15, 1.3, 1.5, 0.85];
+            const IC = { play: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>', pause: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>' };
+            let lista = [], de = new Map(), livro = null, atual = null, falas = [], i = -1, segue = true, mapa = null, mapaP = null, virou = -1, puxando = false, salvo = 0;
+            el.preload = 'metadata';
+            const mm = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+            const guarda = () => { if (atual && el.currentTime > 3) opts.nar = { f: atual.f, t: Math.round(el.currentTime), v: el.playbackRate }; if (!PREVIEW) try { localStorage.setItem(OPT_KEY, JSON.stringify(opts)); } catch {} };
+            // qual gravação é de qual capítulo do livro aberto agora
+            function casa() {
+                if (livro === BOOK) return de;
+                livro = BOOK; de = new Map();
+                if (!BOOK || !lista.length) return de;
+                BOOK.chapters.forEach((c, ci) => {
+                    const ks = new Set(chavesDe(c));
+                    const n = lista.find(x => x.k.filter(k => ks.has(k)).length >= Math.ceil(x.k.length * 0.6));
+                    if (n) de.set(ci, n);
+                });
+                return de;
+            }
+            const capDe = n => { for (const [ci, x] of casa()) if (x === n) return ci; return -1; };
+            const visiveis = () => (mode === 'spread' ? [leftOf(pos), rightOf(pos)] : [seq[pos]]).filter(x => P[x]);
+            // em que páginas está cada parágrafo (um parágrafo pode passar de uma página para outra)
+            function paginas(k) {
+                if (mapaP !== P) {
+                    mapaP = P; mapa = new Map();
+                    const d = document.createElement('div');
+                    P.forEach((p, ix) => { if (p.kind !== 'text') return; d.innerHTML = p.html.replace(/<img[^>]*>/g, ''); d.querySelectorAll('p[data-k]').forEach(e => { const id = p.ch + '/' + e.dataset.k; if (!mapa.has(id)) mapa.set(id, []); mapa.get(id).push([ix, e.textContent.length]); }); });
+                }
+                return mapa.get(capDe(atual) + '/' + k) || [];
+            }
+            function alvo() {
+                const f = falas[i];
+                if (!f || !atual) return -1;
+                if (f[1] === 'abre') { const ci = capDe(atual); return P.findIndex(p => p.ch === ci && p.kind === 'text'); }
+                const ps = paginas(f[1]);
+                if (ps.length < 2) return ps.length ? ps[0][0] : -1;
+                const fim = falas[i + 1] ? falas[i + 1][0] : el.duration || f[0] + 1, tot = ps.reduce((s, x) => s + x[1], 0);
+                let q = (el.currentTime - f[0]) / Math.max(0.1, fim - f[0]) * tot;
+                for (const [ix, n] of ps) { if (q < n) return ix; q -= n; }
+                return ps[ps.length - 1][0];
+            }
+            function pinta() {
+                const f = atual && !$('nar').hidden ? falas[i] : null, ci = f ? capDe(atual) : -1;
+                [slotL, slotR].forEach((s, n) => {
+                    const ix = mode === 'spread' ? (n ? rightOf(pos) : leftOf(pos)) : (n ? seq[pos] : -1), ok = f && P[ix] && P[ix].ch === ci;
+                    s.querySelectorAll('.pg-body p.falando').forEach(e => { if (!ok || e.dataset.k !== f[1]) e.classList.remove('falando'); });
+                    if (ok) s.querySelectorAll('.pg-body p[data-k]').forEach(e => { if (e.dataset.k === f[1]) e.classList.add('falando'); });
+                });
+            }
+            function acompanha() {
+                const a = alvo();
+                if (a < 0) return;
+                if (visiveis().includes(a)) segue = true;
+                else if (segue && !busy && !drag) { virou = a; jumpIdx(a); }
+                $('narVolta').hidden = segue;
+            }
+            function anda() {
+                if (!atual || $('nar').hidden) return;
+                const t = el.currentTime + 0.05;
+                let n = Math.max(0, i);
+                if (!falas[n] || falas[n][0] > t) n = 0;
+                while (falas[n + 1] && falas[n + 1][0] <= t) n++;
+                if (n !== i) { i = n; $('narQuem').textContent = falas[i] ? falas[i][2] : 'Narrador'; }
+                pinta(); acompanha();
+                if (!puxando) $('narBarra').value = el.duration ? Math.round(el.currentTime / el.duration * 1000) : 0;
+                $('narT').textContent = mm(el.currentTime);
+                if (Date.now() - salvo > 5000) { salvo = Date.now(); guarda(); }
+            }
+            function mostra(on) { if ($('nar').hidden === !on) return; $('nar').hidden = !on; fit(); setTimeout(fit, 60); }
+            const estado = () => { const p = !el.paused; $('narPlay').innerHTML = p ? IC.pause : IC.play; $('narPlay').setAttribute('aria-label', p ? 'Pausar a narração' : 'Continuar a narração'); setAmbient(); setMusic(); botao(); };
+            // os tempos vêm assim que o capítulo aparece: no iPhone o som só toca se começar na hora do toque
+            const tempos = n => n.vem = n.vem || fetch(DIR + n.f + '.json?v=' + n.v).then(r => r.ok ? r.json() : null).then(d => { if (d) n.dados = d; else n.vem = null; return d; }).catch(() => { n.vem = null; return null; });
+            async function abre(n, em) {
+                const novo = atual !== n;
+                if (novo) {
+                    const d = n.dados || await tempos(n);
+                    if (!d) { showTip('🎧 Não deu pra carregar a narração. Tente de novo.'); return; }
+                    atual = n; falas = d.t; i = -1; mapaP = null;
+                    el.src = DIR + n.f + '.mp3?v=' + n.v;
+                    el.playbackRate = el.defaultPlaybackRate = VEL.includes(opts.nar && opts.nar.v) ? opts.nar.v : 1;
+                    $('narVel').textContent = String(el.playbackRate).replace('.', ',') + '×';
+                    $('narD').textContent = mm(n.d);
+                    if ('mediaSession' in navigator) try { navigator.mediaSession.metadata = new MediaMetadata({ title: BOOK.chapters[capDe(n)].title, artist: BOOK.title, artwork: BOOK.cover ? [{ src: new URL(BOOK.cover, location.href).href }] : [] }); } catch {}
+                }
+                segue = true; mostra(true);
+                const vai = typeof em === 'function' ? em() : em;
+                if (vai !== undefined) {
+                    el.currentTime = vai; i = -1;
+                    if (el.readyState < 1) el.addEventListener('loadedmetadata', () => { if (Math.abs(el.currentTime - vai) > 1) el.currentTime = vai; }, { once: true });
+                }
+                try { await el.play(); } catch (e) { if (e && e.name !== 'AbortError') showTip('🎧 Toque no play pra começar a narração'); }
+                anda();
+            }
+            // começa do primeiro parágrafo da página aberta (se ela só tem imagem, do próximo texto)
+            function daPagina() {
+                const ci = capDe(atual);
+                for (let ix = visiveis()[0]; P[ix] && (P[ix].ch === ci || visiveis().includes(ix)); ix++) {
+                    if (P[ix].kind !== 'text' || P[ix].ch !== ci) continue;
+                    if (P[ix].opening) return 0;
+                    const ks = [...P[ix].html.matchAll(/<p class="([^"]*)"[^>]*data-k="([^"]+)"|<p[^>]*data-k="([^"]+)"/g)].filter(m => !/\bcont\b/.test(m[1] || '')).map(m => m[2] || m[3]);
+                    for (const k of ks) { const f = falas.find(x => x[1] === k); if (f) return f[0] + 0.01; }
+                }
+                return 0;
+            }
+            const capAberto = () => { for (const ix of visiveis().reverse()) { const c = P[ix].ch; if (c !== undefined && casa().has(c)) return c; } return -1; };
+            function botao() {
+                const ci = capAberto(), b = $('narBtn'), aqui = atual && ci >= 0 && casa().get(ci) === atual && !$('nar').hidden;
+                b.hidden = PREVIEW || ci < 0;
+                if (!b.hidden) tempos(casa().get(ci));
+                b.setAttribute('aria-pressed', aqui && !el.paused ? 'true' : 'false');
+                b.setAttribute('aria-label', aqui && !el.paused ? 'Pausar a narração' : 'Ouvir este capítulo');
+            }
+            const alterna = () => { if (el.paused) el.play().catch(() => {}); else el.pause(); };
+            function fecha() { guarda(); el.pause(); mostra(false); pinta(); botao(); }
+            const pula = s => { el.currentTime = Math.max(0, Math.min((el.duration || 1e9) - 0.2, el.currentTime + s)); segue = true; anda(); };
+            $('narBtn').addEventListener('click', () => {
+                const ci = capAberto();
+                if (ci < 0) return;
+                const n = casa().get(ci);
+                if (atual === n && !$('nar').hidden) { alterna(); return; }
+                const s = opts.nar, noComeco = visiveis().some(ix => P[ix].opening || P[ix].kind === 'chcover');
+                if (noComeco && s && s.f === n.f && s.t > 20 && s.t < n.d - 20) { showTip('🎧 Continuando de onde você parou'); abre(n, s.t); }
+                else abre(n, daPagina);
+            });
+            $('narPlay').addEventListener('click', alterna);
+            $('narMenos').addEventListener('click', () => pula(-15));
+            $('narMais').addEventListener('click', () => pula(15));
+            $('narFecha').addEventListener('click', fecha);
+            $('narVolta').addEventListener('click', () => { segue = true; acompanha(); });
+            $('narVel').addEventListener('click', () => { const v = VEL[(VEL.indexOf(el.playbackRate) + 1) % VEL.length]; el.playbackRate = el.defaultPlaybackRate = v; $('narVel').textContent = String(v).replace('.', ',') + '×'; guarda(); });
+            $('narBarra').addEventListener('input', () => { puxando = true; $('narT').textContent = mm($('narBarra').value / 1000 * (el.duration || 0)); });
+            $('narBarra').addEventListener('change', () => { puxando = false; if (el.duration) { el.currentTime = $('narBarra').value / 1000 * el.duration; segue = true; anda(); } });
+            el.addEventListener('timeupdate', anda);
+            ['play', 'pause'].forEach(e => el.addEventListener(e, estado));
+            el.addEventListener('pause', guarda);
+            el.addEventListener('error', () => { if (atual) showTip('🎧 O áudio não carregou. Confira a internet e tente de novo.'); });
+            el.addEventListener('ended', () => { const px = casa().get(capDe(atual) + 1); if (px) { abre(px, 0); return; } fecha(); opts.nar = { v: el.playbackRate }; el.currentTime = 0; guarda(); });
+            if ('mediaSession' in navigator) { const m = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch {} }; m('play', () => el.play()); m('pause', () => el.pause()); m('seekbackward', () => pula(-15)); m('seekforward', () => pula(15)); }
+            if (!PREVIEW) fetch(DIR + 'indice.json?t=' + Date.now()).then(r => r.ok ? r.json() : []).then(l => { lista = Array.isArray(l) ? l : []; livro = null; if (P.length) botao(); }).catch(() => {});
+            return {
+                fala: () => !el.paused,
+                // chamado a cada página mostrada: se foi o leitor que virou, a narração não puxa de volta
+                pagina() { if (atual && !$('nar').hidden && !el.paused) { const a = alvo(); if (a >= 0 && !visiveis().includes(a) && !visiveis().includes(virou)) { segue = false; $('narVolta').hidden = false; } } botao(); pinta(); }
+            };
+        })();
 
         // ---------- abrir ----------
         async function loadBook(raw) {
