@@ -274,6 +274,7 @@
         .nar-quem small { color: #c9c0dc; font-size: 0.75rem; }
         .nar-fim { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; font-size: 0.76rem; font-variant-numeric: tabular-nums; color: #c9c0dc; }
         .nar-fim input { flex: 1; min-width: 0; height: 24px; margin: 0; accent-color: #f0cd7c; cursor: pointer; }
+        .nar #narMus { min-width: 0; height: 36px; padding: 0 10px; font-size: 0.78rem; border: 1px solid rgba(220, 180, 100, 0.45); white-space: nowrap; }
         .nar #narVolta { grid-column: 1 / -1; height: 38px; background: rgba(243, 213, 138, 0.16); }
         .nar #narVolta[hidden] { display: none; }
         .pg-body p.falando { background: color-mix(in srgb, #e9b44c 34%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, #e9b44c 34%, transparent); border-radius: 3px; }
@@ -642,7 +643,7 @@
             <div class="nar-quem"><b id="narQuem">Narrador</b><small>Voz gerada por IA</small></div>
             <button type="button" id="narVel" aria-label="Velocidade da narração">1×</button>
             <button type="button" id="narFecha" aria-label="Fechar a narração">✕</button>
-            <div class="nar-fim"><span id="narT">0:00</span><input type="range" id="narBarra" min="0" max="1000" value="0" aria-label="Posição na narração"><span id="narD">0:00</span></div>
+            <div class="nar-fim"><span id="narT">0:00</span><input type="range" id="narBarra" min="0" max="1000" value="0" aria-label="Posição na narração"><span id="narD">0:00</span><button type="button" id="narMus">🎵 Baixa</button></div>
             <button type="button" id="narVolta" hidden>Voltar pra página da narração</button>
         </section>
         <div class="bk-progress" aria-hidden="true"><i id="progress"></i></div>
@@ -1619,10 +1620,11 @@
         const MUS_VOL = { off: 0, baixa: 0.4, alta: 0.85 };
         // abafada: corta os agudos, como música tocando em outro cômodo (o YouTube não deixa filtrar, então lá só fica mais baixa)
         const muffled = () => opts.muffle !== '0';
-        // 🎧 com alguém narrando a música fica uns 20 dB abaixo da voz (no fone, menos que isso já disputa com a fala)
-        const MUS_NAR = { off: 0, baixa: 0.035, alta: 0.06 };
-        const musVol = () => { const v = narrando() ? MUS_NAR : MUS_VOL; return v[opts.music] ?? v.baixa; };
-        const ytVolTarget = () => musVol() * (muffled() ? 0.6 : 1) * 100;
+        // 🎧 música junto com a narração: quem ouve escolhe a altura no botão 🎵 do tocador
+        const MUS_NAR = [['Sem', 0], ['Baixa', 0.08], ['Média', 0.14], ['Alta', 0.24]];
+        const narMus = () => MUS_NAR[opts.narMus] ? opts.narMus : 1;
+        const musVol = () => narrando() ? MUS_NAR[narMus()][1] : (MUS_VOL[opts.music] ?? MUS_VOL.baixa);
+        const ytVolTarget = () => musVol() * (muffled() && !narrando() ? 0.6 : 1) * 100;
         const ytIdOf = u => { const m = String(u).match(/(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/); return m ? m[1] : ''; };
         function musicKey(s) {
             s = typeof s === 'string' ? s.trim() : '';
@@ -1638,7 +1640,7 @@
         }
         // capa, sumário e fim tocam o tema do livro; um capítulo pode trocar ou silenciar
         function curMusic() {
-            if (!BOOK || opts.music === 'off') return '';
+            if (!BOOK || opts.music === 'off' || (narrando() && !narMus())) return '';
             const c = curChapter();
             const k = c && c.music ? c.music : BOOK.music;
             return k === 'none' ? '' : k;
@@ -1681,8 +1683,8 @@
             g.gain.linearRampToValueAtTime(v, t + s);
         }
         // YouTube: o vídeo aparece num cartãozinho, como o YouTube exige
-        // no iPhone e no iPad o YouTube ignora o volume pedido pelo site: lá a música pausa durante a narração e volta depois
-        let ytSurdo = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), ytProva = 0;
+        // no iPhone e no iPad o YouTube ignora o volume pedido pelo site: lá o botão do tocador só liga e desliga a música
+        const ytSurdo = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
         let yt = null, ytReady = false, ytCur = '', ytVol = 0, ytFadeT = 0;
         function ytLoad(cb) {
             if (window.YT && window.YT.Player) return cb();
@@ -1702,13 +1704,7 @@
                 i++;
                 ytVol = from + (target - from) * (i / steps);
                 try { yt.setVolume(Math.round(ytVol)); } catch {}
-                if (i >= steps) {
-                    clearInterval(ytFadeT);
-                    done && done();
-                    // confere se o volume pegou mesmo neste aparelho
-                    clearTimeout(ytProva);
-                    ytProva = setTimeout(() => { try { if (!ytSurdo && narrando() && yt.getPlayerState() === 1 && !yt.isMuted() && yt.getVolume() > ytVol + 5) { ytSurdo = true; ytSync(); } } catch {} }, 1500);
-                }
+                if (i >= steps) { clearInterval(ytFadeT); done && done(); }
             }, 100);
         }
         function ytSync() {
@@ -1719,7 +1715,6 @@
                 ytFade(0, 1.5, () => { try { yt.pauseVideo(); } catch {} if (!musKey.startsWith('yt:')) $('musCard').hidden = true; });
                 return;
             }
-            if (ytSurdo && narrando()) { clearInterval(ytFadeT); ytVol = 0; try { yt.pauseVideo(); } catch {} $('musCard').hidden = true; return; }
             $('musCard').hidden = false;
             if (want !== ytCur) {
                 ytCur = want;
@@ -3593,7 +3588,19 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
                 $('narT').textContent = mm(el.currentTime);
                 if (Date.now() - salvo > 5000) { salvo = Date.now(); guarda(); }
             }
-            function mostra(on) { if ($('nar').hidden === !on) return; $('nar').hidden = !on; fit(); setTimeout(fit, 60); }
+            function mostra(on) { if ($('nar').hidden === !on) return; $('nar').hidden = !on; musica(); fit(); setTimeout(fit, 60); }
+            // 🎵 altura da música durante a narração
+            function musica() {
+                const n = opts.music === 'off' ? 0 : narMus(), t = ytSurdo && n ? 'Ligada' : MUS_NAR[n][0];
+                $('narMus').textContent = '🎵 ' + t;
+                $('narMus').setAttribute('aria-label', 'Música junto com a narração: ' + t.toLowerCase() + '. Toque para mudar');
+            }
+            $('narMus').addEventListener('click', () => {
+                const n = opts.music === 'off' ? 0 : narMus();
+                if (opts.music === 'off') { opts.music = 'baixa'; syncOpts(); }
+                opts.narMus = ytSurdo ? (n ? 0 : 1) : (n + 1) % MUS_NAR.length;
+                guarda(); musica(); updateUI();
+            });
             const estado = () => { const p = !el.paused; $('narPlay').innerHTML = p ? IC.pause : IC.play; $('narPlay').setAttribute('aria-label', p ? 'Pausar a narração' : 'Continuar a narração'); setAmbient(); setMusic(); botao(); };
             // os tempos vêm assim que o capítulo aparece: no iPhone o som só toca se começar na hora do toque
             const tempos = n => n.vem = n.vem || fetch(DIR + n.f + '.json?v=' + n.v).then(r => r.ok ? r.json() : null).then(d => { if (d) n.dados = d; else n.vem = null; return d; }).catch(() => { n.vem = null; return null; });
@@ -3667,7 +3674,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             return {
                 fala: () => !el.paused,
                 // chamado a cada página mostrada: se foi o leitor que virou, a narração não puxa de volta
-                pagina() { if (atual && !$('nar').hidden && !el.paused) { const a = alvo(); if (a >= 0 && !visiveis().includes(a) && !visiveis().includes(virou)) { segue = false; $('narVolta').hidden = false; } } botao(); pinta(); }
+                pagina() { musica(); if (atual && !$('nar').hidden && !el.paused) { const a = alvo(); if (a >= 0 && !visiveis().includes(a) && !visiveis().includes(virou)) { segue = false; $('narVolta').hidden = false; } } botao(); pinta(); }
             };
         })();
 
