@@ -3545,7 +3545,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             el.preload = 'metadata';
             // 🎵 respiros (iPhone): a voz espera uns segundos e a música toca sozinha na abertura, nas trocas de cena e nas ilustrações
             const RESP = { abre: 6, cena: 7, img: 5 }, CENA = /^(\*\s*){3,}$|^[~#=]{3,}$|^⸻$/;
-            let cortes = new Map(), resp = 0, falhou = 0, respT = 0, marcado = 0, feito = -1;
+            let cortes = new Map(), resp = 0, aoFim = null, falhou = 0, respT = 0, marcado = 0, feito = -1;
             const comRespiro = () => { const c = atual && BOOK.chapters[capDe(atual)], k = c && c.music ? c.music : BOOK.music; return ytSurdo && opts.music !== 'off' && iosMus() === 2 && falhou < 2 && String(k).startsWith('yt:'); };
             function achaCortes() {
                 const c = BOOK.chapters[capDe(atual)], k = contaChave(), tipo = new Map(), fim = atual.d - 60;
@@ -3574,15 +3574,51 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
                     if (document.hidden || (des ? Date.now() - des > RESP[tipo] * 1000 : Date.now() - ini > 4000)) { if (!des && !document.hidden) falhou++; volta(); }
                 }, 200);
             }
-            const larga = () => { clearInterval(respT); clearTimeout(marcado); marcado = 0; resp = 0; };
-            function volta() { if (!resp) return; larga(); i = -1; el.play().catch(() => { estado(); showTip('🎧 Toque no play pra continuar a narração'); }); anda(); }
+            // 🖼️ ilustrações: a voz espera uns segundos em cada página de imagem que fica entre um parágrafo e o outro
+            const IMG_S = 5;
+            const ehImg = ix => { const p = P[ix]; return !!p && (/^(bleed|plate|duo|spreadL|spreadR)$/.test(p.kind) || (p.kind === 'text' && /<img/.test(p.html) && !/data-k=/.test(p.html))) && (mode === 'spread' || seq.includes(ix)); };
+            const vista = ix => mode === 'spread' ? spreadOf(ix) : seqOf(ix);
+            // páginas só de imagem entre a fala n-1 e a fala n (n depois da última = fim do capítulo); as que já aparecem junto do texto não contam
+            function imagens(n) {
+                const ci = capDe(atual), doCap = P.map((p, ix) => p.ch === ci ? ix : -1).filter(ix => ix >= 0), l = [];
+                const pg = f => !f || f[1] === 'abre' ? [] : paginas(f[1]), A = pg(falas[n - 1]), B = pg(falas[n]);
+                if (ci < 0 || !doCap.length || (falas[n] && !B.length)) return l;
+                const a = A.length ? A[A.length - 1][0] : doCap[0], b = B.length ? B[0][0] : doCap[doCap.length - 1] + 1;
+                for (let ix = a + 1; ix < b; ix++) {
+                    const v = vista(ix);
+                    if (P[ix].ch === ci && ehImg(ix) && v !== vista(a) && !(B.length && v === vista(b)) && !l.some(x => vista(x) === v)) l.push(ix);
+                }
+                return l;
+            }
+            function mostraImagens(l, fim) {
+                larga();
+                resp = 2; aoFim = fim || null; el.pause();
+                $('narQuem').textContent = '🖼️ Ilustração';
+                let q = 0, des = 0, ini = 0;
+                const vai = () => { des = 0; ini = Date.now(); virou = l[q]; jumpIdx(l[q]); };
+                vai(); estado();
+                respT = setInterval(() => {
+                    const vis = !busy && visiveis().includes(l[q]);
+                    if (document.hidden) { volta(); return; }
+                    if (!des) {
+                        // conta só depois que a folha virou e a imagem abriu (no máximo 6 segundos esperando)
+                        if (vis && [slotL, slotR].every(s => [...s.querySelectorAll('img')].every(m => m.complete)) || Date.now() - ini > 6000) des = Date.now();
+                        else if (!vis && !busy && !drag && (Date.now() - ini) % 900 < 120) jumpIdx(l[q]);
+                    } else if (!vis && !busy && !drag) { segue = false; volta(); } // o leitor virou a página: a voz continua sem puxar de volta
+                    else if (Date.now() - des >= IMG_S * 1000) { if (++q < l.length) vai(); else volta(); }
+                }, 120);
+            }
+            const larga = () => { clearInterval(respT); clearTimeout(marcado); marcado = 0; resp = 0; aoFim = null; };
+            function volta() { if (!resp) return; const f = aoFim; larga(); if (f) { f(); return; } i = -1; el.play().catch(() => { estado(); showTip('🎧 Toque no play pra continuar a narração'); }); anda(); }
             // marca a pausa para o silêncio logo antes da próxima fala
             function vigia() {
                 const n = i + 1;
-                if (marcado || resp || el.paused || feito === n || !cortes.has(n) || document.hidden || !comRespiro()) return;
+                if (marcado || resp || el.paused || feito === n || !falas[n] || document.hidden) return;
                 const falta = (falas[n][0] - 0.2 - el.currentTime) / el.playbackRate;
                 if (falta > 0.7 || falta < -0.1) return;
-                marcado = setTimeout(() => { marcado = 0; if (el.paused || Math.abs(el.currentTime - falas[n][0]) > 0.8) return; feito = n; respira(cortes.get(n)); }, Math.max(0, falta * 1000));
+                const im = segue ? imagens(n) : [], mus = cortes.has(n) && comRespiro();
+                if (!im.length && !mus) return;
+                marcado = setTimeout(() => { marcado = 0; if (el.paused || Math.abs(el.currentTime - falas[n][0]) > 0.8) return; feito = n; if (im.length) { mostraImagens(im); el.currentTime = falas[n][0] - 0.01; } else respira(cortes.get(n)); }, Math.max(0, falta * 1000));
             }
             document.addEventListener('visibilitychange', () => { if (document.hidden) volta(); });
             const tocando = () => !el.paused || !!resp;
@@ -3614,7 +3650,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             function alvo() {
                 const f = falas[i];
                 if (!f || !atual) return -1;
-                if (f[1] === 'abre') { const ci = capDe(atual); return P.findIndex(p => p.ch === ci && p.kind === 'text'); }
+                if (f[1] === 'abre') { const ci = capDe(atual), c = P.findIndex(p => p.ch === ci && p.kind === 'chcover'); return c >= 0 ? c : P.findIndex(p => p.ch === ci && p.kind === 'text'); } // o título é lido na capa do capítulo
                 const ps = paginas(f[1]);
                 if (ps.length < 2) return ps.length ? ps[0][0] : -1;
                 const fim = falas[i + 1] ? falas[i + 1][0] : el.duration || f[0] + 1, tot = ps.reduce((s, x) => s + x[1], 0);
@@ -3638,7 +3674,7 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
                 $('narVolta').hidden = segue;
             }
             function anda() {
-                if (!atual || $('nar').hidden) return;
+                if (!atual || $('nar').hidden || resp === 2) return;
                 const t = el.currentTime + 0.05;
                 let n = Math.max(0, i);
                 if (!falas[n] || falas[n][0] > t) n = 0;
@@ -3712,9 +3748,9 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
                 b.setAttribute('aria-pressed', aqui && tocando() ? 'true' : 'false');
                 b.setAttribute('aria-label', aqui && tocando() ? 'Pausar a narração' : 'Ouvir este capítulo');
             }
-            const alterna = () => { if (resp) { larga(); i = -1; anda(); estado(); return; } if (el.paused) el.play().catch(() => {}); else el.pause(); };
+            const alterna = () => { if (resp) { const im = resp === 2; larga(); if (!im) { i = -1; anda(); } estado(); return; } if (el.ended) { proximo(); return; } if (el.paused) el.play().catch(() => {}); else el.pause(); };
             function fecha() { larga(); guarda(); el.pause(); mostra(false); pinta(); botao(); setMusic(); }
-            const pula = s => { if (resp && s > 0) { volta(); return; } feito = -1; el.currentTime = Math.max(0, Math.min((el.duration || 1e9) - 0.2, el.currentTime + s)); segue = true; anda(); };
+            const pula = s => { if (resp && s > 0) { volta(); return; } if (resp === 2) { aoFim = null; el.currentTime = Math.max(0, el.currentTime + s); feito = -1; segue = true; volta(); return; } feito = -1; el.currentTime = Math.max(0, Math.min((el.duration || 1e9) - 0.2, el.currentTime + s)); segue = true; anda(); };
             $('narBtn').addEventListener('click', () => {
                 const ci = capAberto();
                 if (ci < 0) return;
@@ -3731,17 +3767,18 @@ return { keys: TH.map(t => t.k), th: k => MAP[k] };
             $('narVolta').addEventListener('click', () => { segue = true; acompanha(); });
             $('narVel').addEventListener('click', () => { const v = VEL[(VEL.indexOf(el.playbackRate) + 1) % VEL.length]; el.playbackRate = el.defaultPlaybackRate = v; $('narVel').textContent = String(v).replace('.', ',') + '×'; guarda(); });
             $('narBarra').addEventListener('input', () => { puxando = true; $('narT').textContent = mm($('narBarra').value / 1000 * (el.duration || 0)); });
-            $('narBarra').addEventListener('change', () => { puxando = false; if (el.duration) { feito = -1; el.currentTime = $('narBarra').value / 1000 * el.duration; segue = true; if (resp) volta(); else anda(); } });
+            $('narBarra').addEventListener('change', () => { puxando = false; if (el.duration) { feito = -1; el.currentTime = $('narBarra').value / 1000 * el.duration; segue = true; aoFim = null; if (resp) volta(); else anda(); } });
             el.addEventListener('timeupdate', anda);
             el.addEventListener('play', () => { if (resp && !el.paused) larga(); }); // play pela tela bloqueada no meio de um respiro
             ['play', 'pause'].forEach(e => el.addEventListener(e, estado));
             el.addEventListener('pause', guarda);
             el.addEventListener('error', () => { if (atual) showTip('🎧 O áudio não carregou. Confira a internet e tente de novo.'); });
-            el.addEventListener('ended', () => { const px = casa().get(capDe(atual) + 1); if (px) { abre(px, 0); return; } fecha(); opts.nar = { v: el.playbackRate }; el.currentTime = 0; guarda(); });
+            const proximo = () => { const px = casa().get(capDe(atual) + 1); if (px) { abre(px, 0); return; } fecha(); opts.nar = { v: el.playbackRate }; el.currentTime = 0; guarda(); };
+            el.addEventListener('ended', () => { const im = segue && !document.hidden ? imagens(falas.length) : []; if (im.length) mostraImagens(im, proximo); else proximo(); });
             if ('mediaSession' in navigator) { const m = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch {} }; m('play', () => el.play()); m('pause', () => el.pause()); m('seekbackward', () => pula(-15)); m('seekforward', () => pula(15)); }
             if (!PREVIEW) fetch(DIR + 'indice.json?t=' + Date.now()).then(r => r.ok ? r.json() : []).then(l => { lista = Array.isArray(l) ? l : []; livro = null; if (P.length) botao(); }).catch(() => {});
             return {
-                fala: () => !el.paused,
+                fala: () => !el.paused || (resp === 2 && !comRespiro()), // na ilustração a música continua baixinha
                 aberta: () => !!atual && !$('nar').hidden,
                 // chamado a cada página mostrada: se foi o leitor que virou, a narração não puxa de volta
                 pagina() { musica(); if (atual && !$('nar').hidden && tocando()) { const a = alvo(); if (a >= 0 && !visiveis().includes(a) && !visiveis().includes(virou)) { segue = false; $('narVolta').hidden = false; } } botao(); pinta(); }
